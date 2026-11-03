@@ -89,9 +89,9 @@ export async function chargerActivites(evenementId: string): Promise<DonneesActi
 /**
  * Propose une activité.
  *
- * La route n'exige que le nom et le type ; tout le reste a des valeurs par
- * défaut côté serveur, notamment les dizaines de drapeaux de contrainte, qu'on
- * se garde bien de réécrire depuis ici.
+ * La route n'exige que le nom et le type. Les contraintes sont néanmoins
+ * toutes émises explicitement : voir contraintesVersBase, certains défauts de
+ * la route contredisant le sens de la case correspondante.
  */
 export async function proposerActivite(
   evenementId: string,
@@ -104,6 +104,9 @@ export async function proposerActivite(
     lng: number | null
     dureeMinutes: number | null
     coutParPersonne: number | null
+    ambiance: number
+    horaires: Horaires
+    contraintesCochees: Set<string>
   },
 ): Promise<void> {
   const reponse = await fetch(`/api/events/${evenementId}/activities`, {
@@ -118,6 +121,10 @@ export async function proposerActivite(
       address_lng: activite.lng,
       duration_minutes: activite.dureeMinutes,
       cost_per_person: activite.coutParPersonne,
+      social_level: activite.ambiance,
+      // Un objet vide vaut « aucune restriction d'horaire » côté moteur.
+      opening_hours: Object.keys(activite.horaires).length > 0 ? activite.horaires : null,
+      ...contraintesVersBase(activite.contraintesCochees),
     }),
   })
 
@@ -140,4 +147,96 @@ export async function supprimerActivite(evenementId: string, activiteId: string)
         : donnees.error ?? `Suppression impossible (${reponse.status}).`
     )
   }
+}
+
+// ─── Horaires d'ouverture ────────────────────────────────────────────────────
+
+/** Clés de jour telles que stockées dans opening_hours. */
+export const JOURS = [
+  { cle: 'lun', libelle: 'Lun' },
+  { cle: 'mar', libelle: 'Mar' },
+  { cle: 'mer', libelle: 'Mer' },
+  { cle: 'jeu', libelle: 'Jeu' },
+  { cle: 'ven', libelle: 'Ven' },
+  { cle: 'sam', libelle: 'Sam' },
+  { cle: 'dim', libelle: 'Dim' },
+]
+
+export type Horaires = Record<string, { open: string; close: string }>
+
+/**
+ * Un objet vide signifie « ouvert sans restriction » : le moteur ne filtre
+ * alors sur aucun horaire. Ne déclarer les jours que lorsqu'ils comptent.
+ */
+export const HORAIRES_LIBRES: Horaires = {}
+
+// ─── Contraintes de l'activité ───────────────────────────────────────────────
+
+/**
+ * Caractéristiques d'une activité susceptibles d'exclure quelqu'un.
+ *
+ * Chaque case pose la question du côté du problème — « comporte des
+ * escaliers », « pas d'option vegan » — parce que c'est ainsi qu'on y pense en
+ * remplissant le formulaire. Mais la base, elle, stocke souvent l'inverse :
+ * gluten_ok vaut true quand une option sans gluten existe. `cocheDonne` porte
+ * cette traduction en un seul endroit plutôt que de la disperser dans l'écran,
+ * où une inversion oubliée exclurait silencieusement les mauvaises personnes.
+ */
+export type ContrainteActivite = {
+  champ: string
+  libelle: string
+  categorie: string
+  cocheDonne: boolean
+}
+
+export const CONTRAINTES_ACTIVITE: ContrainteActivite[] = [
+  { champ: 'no_stairs',        libelle: 'Escaliers, non accessible PMR',   categorie: 'Mobilité',       cocheDonne: false },
+  { champ: 'is_intense',       libelle: 'Effort physique intense',         categorie: 'Mobilité',       cocheDonne: true  },
+  { champ: 'is_high_altitude', libelle: 'En hauteur, vertige',             categorie: 'Mobilité',       cocheDonne: true  },
+  { champ: 'is_aquatic',       libelle: 'Activité aquatique',              categorie: 'Mobilité',       cocheDonne: true  },
+
+  { champ: 'pets_allowed',     libelle: "Animaux d'assistance refusés",    categorie: 'Accompagnement', cocheDonne: false },
+  { champ: 'has_pets',         libelle: 'Animaux présents sur place',      categorie: 'Accompagnement', cocheDonne: true  },
+  { champ: 'kid_ok',           libelle: 'Non adapté aux enfants',          categorie: 'Accompagnement', cocheDonne: false },
+
+  { champ: 'gluten_ok',        libelle: "Pas d'option sans gluten",        categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'seafood_ok',       libelle: 'Fruits de mer inévitables',       categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'halal_ok',         libelle: 'Pas de viande confessionnelle',   categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'alcohol_free',     libelle: 'Alcool servi, ambiance bar',      categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'pregnancy_ok',     libelle: 'Déconseillé pendant la grossesse', categorie: 'Alimentaire',   cocheDonne: false },
+  { champ: 'vegan_ok',         libelle: "Pas d'option vegan",              categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'nut_ok',           libelle: 'Présence de noix',                categorie: 'Alimentaire',    cocheDonne: false },
+  { champ: 'diab_ok',          libelle: "Pas d'option régime médical",     categorie: 'Alimentaire',    cocheDonne: false },
+
+  { champ: 'is_loud',          libelle: 'Lieu bruyant',                    categorie: 'Environnement',  cocheDonne: true  },
+  { champ: 'has_strobe',       libelle: 'Effets stroboscopiques',          categorie: 'Environnement',  cocheDonne: true  },
+  { champ: 'smoke_free',       libelle: 'Tabac toléré sur place',          categorie: 'Environnement',  cocheDonne: false },
+]
+
+export const CATEGORIES_ACTIVITE = ['Mobilité', 'Accompagnement', 'Alimentaire', 'Environnement']
+
+/** Ambiance sociale de l'activité, même échelle que celle du profil. */
+export const AMBIANCES = [
+  { valeur: 1, libelle: 'Calme' },
+  { valeur: 2, libelle: 'Cosy' },
+  { valeur: 3, libelle: 'Équilibré' },
+  { valeur: 4, libelle: 'Vivant' },
+  { valeur: 5, libelle: 'Festif' },
+]
+
+/**
+ * Traduit les cases cochées en valeurs de base.
+ *
+ * Toutes les contraintes sont émises, cochées ou non : les valeurs par défaut
+ * de la route contredisent parfois le sens de la case — pets_allowed et
+ * halal_ok y valent false alors qu'une case décochée signifie « admis » et
+ * « disponible ». Être explicite évite de dépendre de ces défauts.
+ */
+export function contraintesVersBase(cochees: Set<string>): Record<string, boolean> {
+  return Object.fromEntries(
+    CONTRAINTES_ACTIVITE.map(c => [
+      c.champ,
+      cochees.has(c.champ) ? c.cocheDonne : !c.cocheDonne,
+    ])
+  )
 }

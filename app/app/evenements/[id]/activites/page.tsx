@@ -12,9 +12,9 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../../_components/Ecran'
 import {
-  DUREES, PHASE_ACTIVITES,
+  AMBIANCES, CATEGORIES_ACTIVITE, CONTRAINTES_ACTIVITE, DUREES, JOURS, PHASE_ACTIVITES,
   chargerActivites, formaterCout, formaterDuree, proposerActivite, supprimerActivite,
-  type Activite, type DonneesActivites, type TypePrefereGroupe,
+  type Activite, type DonneesActivites, type Horaires, type TypePrefereGroupe,
 } from '../../../_lib/activites'
 import { TYPES_ACTIVITE_PAR_DEFAUT, rechercherAdresse, type AdresseTrouvee } from '../../../_lib/profil'
 
@@ -379,6 +379,10 @@ function Formulaire({
   const [rechercheEnCours, setRechercheEnCours] = useState(false)
   const [duree, setDuree] = useState<number | null>(120)
   const [cout, setCout] = useState('')
+  const [ambiance, setAmbiance] = useState(3)
+  const [horaires, setHoraires] = useState<Horaires>({})
+  const [contraintes, setContraintes] = useState<Set<string>>(new Set())
+  const [detailsOuverts, setDetailsOuverts] = useState(false)
   const [envoi, setEnvoi] = useState<'repos' | 'encours' | string>('repos')
 
   // Types racine, plus les sous-types déjà créés ailleurs dans l'événement :
@@ -417,6 +421,9 @@ function Formulaire({
         lng: adresse?.lng ?? null,
         dureeMinutes: duree,
         coutParPersonne: cout === '' ? null : Number(cout),
+        ambiance,
+        horaires,
+        contraintesCochees: contraintes,
       })
       onCreee()
     } catch (e) {
@@ -606,6 +613,137 @@ function Formulaire({
         style={champStyle}
       />
 
+      <button
+        type="button"
+        onClick={() => setDetailsOuverts(o => !o)}
+        aria-expanded={detailsOuverts}
+        style={{
+          width: '100%', marginTop: 'var(--app-space-4)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: 'var(--app-space-2)', minHeight: 40,
+          padding: '0 var(--app-space-3)',
+          borderRadius: 'var(--app-radius-sm)',
+          border: '1.5px solid var(--app-border)',
+          background: 'transparent', color: 'var(--app-text-muted)',
+          fontSize: 'var(--app-text-sm)', fontWeight: 600, cursor: 'pointer',
+        }}
+      >
+        <span style={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
+          Horaires et contraintes
+          {(Object.keys(horaires).length > 0 || contraintes.size > 0) && (
+            <span style={{ color: 'var(--app-primary)', fontWeight: 700 }}>
+              {' · '}{Object.keys(horaires).length + contraintes.size} renseigné
+              {Object.keys(horaires).length + contraintes.size > 1 ? 's' : ''}
+            </span>
+          )}
+        </span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          style={{ flexShrink: 0, transform: detailsOuverts ? 'rotate(180deg)' : 'none' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      {detailsOuverts && (
+        <div style={{ marginTop: 'var(--app-space-4)', display: 'grid', gap: 'var(--app-space-5)' }}>
+          <div>
+            <span style={{
+              display: 'block', marginBottom: 'var(--app-space-2)',
+              fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
+            }}>
+              Ambiance
+            </span>
+            <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap' }}>
+              {AMBIANCES.map(a => {
+                const actif = ambiance === a.valeur
+                return (
+                  <button
+                    key={a.valeur}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => setAmbiance(a.valeur)}
+                    style={{
+                      flex: '1 1 0', minWidth: 62, minHeight: 36,
+                      display: 'flex', flexDirection: 'column',
+                      alignItems: 'center', justifyContent: 'center',
+                      borderRadius: 'var(--app-radius-sm)',
+                      border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
+                      background: actif ? 'rgba(139, 92, 246, 0.16)' : 'transparent',
+                      color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
+                      fontSize: 10, fontWeight: actif ? 700 : 600,
+                      cursor: 'pointer', overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {a.libelle}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Ouverture horaires={horaires} onChange={setHoraires} />
+
+          <div>
+            <span style={{
+              display: 'block', fontSize: 'var(--app-text-sm)',
+              color: 'var(--app-text-muted)', marginBottom: 4,
+            }}>
+              Ce qui pourrait exclure quelqu&apos;un
+            </span>
+            <p style={{
+              fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+              margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+            }}>
+              Cochez ce qui s&apos;applique. Ces caractéristiques écartent
+              l&apos;activité pour les personnes concernées, elles ne la
+              dévaluent pas.
+            </p>
+
+            <div style={{ display: 'grid', gap: 'var(--app-space-4)' }}>
+              {CATEGORIES_ACTIVITE.map(categorie => (
+                <div key={categorie} style={{ minWidth: 0 }}>
+                  <span style={{
+                    display: 'block', fontSize: 10, fontWeight: 700,
+                    textTransform: 'uppercase', letterSpacing: '0.06em',
+                    color: 'var(--app-text-dim)', marginBottom: 'var(--app-space-2)',
+                  }}>
+                    {categorie}
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
+                    {CONTRAINTES_ACTIVITE.filter(c => c.categorie === categorie).map(c => {
+                      const actif = contraintes.has(c.champ)
+                      return (
+                        <button
+                          key={c.champ}
+                          type="button"
+                          aria-pressed={actif}
+                          onClick={() => setContraintes(s => {
+                            const n = new Set(s)
+                            if (actif) n.delete(c.champ); else n.add(c.champ)
+                            return n
+                          })}
+                          style={{
+                            minHeight: 36, padding: '0 var(--app-space-3)',
+                            borderRadius: 'var(--app-radius-full)',
+                            border: `1.5px solid ${actif ? 'var(--app-warning)' : 'var(--app-border)'}`,
+                            background: actif ? 'rgba(251, 191, 36, 0.16)' : 'transparent',
+                            color: actif ? 'var(--app-warning)' : 'var(--app-text-muted)',
+                            fontSize: 'var(--app-text-xs)', fontWeight: actif ? 700 : 500,
+                            cursor: 'pointer', minWidth: 0, overflowWrap: 'anywhere',
+                          }}
+                        >
+                          {c.libelle}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {typeof envoi === 'string' && envoi !== 'repos' && envoi !== 'encours' && (
         <p style={{
           fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)',
@@ -639,6 +777,103 @@ function Formulaire({
         </button>
       </div>
     </Carte>
+  )
+}
+
+/**
+ * Horaires d'ouverture.
+ *
+ * Aucun jour coché vaut « ouvert sans restriction » : le moteur ne filtre
+ * alors sur rien. Déclarer un jour n'a de sens que s'il contraint vraiment —
+ * d'où le choix de ne rien cocher par défaut plutôt que de pré-remplir sept
+ * jours que personne ne relira.
+ */
+function Ouverture({
+  horaires, onChange,
+}: {
+  horaires: Horaires
+  onChange: (h: Horaires) => void
+}) {
+  function basculer(cle: string) {
+    const suivant = { ...horaires }
+    if (suivant[cle]) delete suivant[cle]
+    else suivant[cle] = { open: '10:00', close: '19:00' }
+    onChange(suivant)
+  }
+
+  const aucun = Object.keys(horaires).length === 0
+
+  return (
+    <div style={{ minWidth: 0 }}>
+      <span style={{
+        display: 'block', fontSize: 'var(--app-text-sm)',
+        color: 'var(--app-text-muted)', marginBottom: 4,
+      }}>
+        Jours et horaires d&apos;ouverture
+      </span>
+      <p style={{
+        fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+        margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+      }}>
+        {aucun
+          ? "Aucun jour coché : l'activité est considérée ouverte sans restriction."
+          : 'Seuls les jours cochés sont retenus ; les autres excluent l’activité.'}
+      </p>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
+        {JOURS.map(j => {
+          const actif = horaires[j.cle] !== undefined
+          return (
+            <button
+              key={j.cle}
+              type="button"
+              aria-pressed={actif}
+              onClick={() => basculer(j.cle)}
+              style={{
+                flex: '1 1 0', minWidth: 44, minHeight: 36,
+                borderRadius: 'var(--app-radius-sm)',
+                border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
+                background: actif ? 'var(--app-primary)' : 'transparent',
+                color: actif ? 'var(--app-on-primary)' : 'var(--app-text-muted)',
+                fontSize: 'var(--app-text-xs)', fontWeight: actif ? 700 : 500,
+                cursor: 'pointer',
+              }}
+            >
+              {j.libelle}
+            </button>
+          )
+        })}
+      </div>
+
+      {JOURS.filter(j => horaires[j.cle]).map(j => (
+        <div key={j.cle} style={{
+          display: 'flex', alignItems: 'center', gap: 'var(--app-space-2)',
+          marginTop: 'var(--app-space-2)', flexWrap: 'wrap',
+        }}>
+          <span style={{
+            flex: '0 0 auto', width: 34,
+            fontSize: 'var(--app-text-xs)', fontWeight: 700, color: 'var(--app-text)',
+          }}>
+            {j.libelle}
+          </span>
+          <input
+            type="time"
+            value={horaires[j.cle].open}
+            onChange={e => onChange({ ...horaires, [j.cle]: { ...horaires[j.cle], open: e.target.value } })}
+            aria-label={`Ouverture ${j.libelle}`}
+            style={{ ...champStyle, flex: '1 1 0', minWidth: 98, width: 'auto' }}
+          />
+          <span style={{ color: 'var(--app-text-dim)' }}>→</span>
+          <input
+            type="time"
+            value={horaires[j.cle].close}
+            onChange={e => onChange({ ...horaires, [j.cle]: { ...horaires[j.cle], close: e.target.value } })}
+            aria-label={`Fermeture ${j.libelle}`}
+            style={{ ...champStyle, flex: '1 1 0', minWidth: 98, width: 'auto' }}
+          />
+        </div>
+      ))}
+    </div>
   )
 }
 
