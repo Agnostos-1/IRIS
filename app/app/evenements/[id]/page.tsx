@@ -12,10 +12,11 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../_components/Ecran'
 import Invitation from '../../_components/Invitation'
+import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
 
-type DateProposee = string | { date?: string; label?: string }
+type DateProposee = string | { date?: string; label?: string; startTime?: string; endTime?: string }
 
 type Evenement = {
   id: string
@@ -130,6 +131,7 @@ export default function DetailEvenementApp() {
           disponibilites={etat.disponibilites}
           budgetMedian={etat.budgetMedian}
           onEvenementChange={evenement => setEtat(e => e.nom === 'pret' ? { ...e, evenement } : e)}
+          onRecharger={charger}
         />
       )}
     </div>
@@ -137,12 +139,13 @@ export default function DetailEvenementApp() {
 }
 
 function Contenu({
-  evenement, disponibilites, budgetMedian, onEvenementChange,
+  evenement, disponibilites, budgetMedian, onEvenementChange, onRecharger,
 }: {
   evenement: Evenement
   disponibilites: Disponibilite[]
   budgetMedian: number | null
   onEvenementChange: (evenement: Evenement) => void
+  onRecharger: () => void
 }) {
   const phase  = phaseDe(evenement.phase)
   const etape  = Math.min(Math.max(evenement.phase, 0), DERNIERE_PHASE)
@@ -336,6 +339,27 @@ function Contenu({
             d'abord voir où en est l'événement et répondre. */}
         {evenement.inviteCode && !evenement.cancelledAt && jePeuxInviter && (
           <Invitation code={evenement.inviteCode} nomEvenement={evenement.name} />
+        )}
+
+        {jeSuisOrganisateur && !evenement.cancelledAt && (
+          <ClotureDePhase
+            evenementId={evenement.id}
+            phase={evenement.phase}
+            creneaux={evenement.proposedDates
+              .map(d => typeof d === 'string'
+                ? { date: d, label: d, startTime: '10:00', endTime: '18:00' }
+                : {
+                    date: d.date ?? '',
+                    label: d.label ?? d.date ?? '',
+                    // Un créneau absent retombe sur la journée par défaut :
+                    // mieux vaut une fenêtre large qu'une date refusée faute
+                    // d'horaires, le moteur filtrant de toute façon ensuite.
+                    startTime: d.startTime ?? '10:00',
+                    endTime: d.endTime ?? '18:00',
+                  })
+              .filter(c => c.date)}
+            onAvance={onRecharger}
+          />
         )}
 
         {jeSuisOrganisateur && !evenement.cancelledAt && (

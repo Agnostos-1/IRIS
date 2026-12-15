@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+'use client'
+
+import { useState } from 'react'
+import { Carte } from './Ecran'
+import type { Creneau } from '../_lib/evenement'
+import {
+  cloturerActivites, cloturerDisponibilites,
+  type RattachementGroupe,
+} from '../_lib/phases-cloture'
+
+type Etape =
+  | { nom: 'repos' }
+  | { nom: 'encours' }
+  | { nom: 'confirmation'; manquants: number; total: number }
+  | { nom: 'rattachement'; extras: { id: string; displayName: string }[]; groupes: { id: string; name: string }[] }
+  | { nom: 'echec'; message: string }
+
+/**
+ * Avancement de l'événement, réservé à l'organisateur.
+ *
+ * Sans cet écran, un événement créé depuis l'application y restait bloqué à
+ * la phase Disponibilités : seul le site pouvait le faire avancer.
+ */
+export default function ClotureDePhase({
+  evenementId, phase, creneaux, onAvance,
+}: {
+  evenementId: string
+  phase: number
+  creneaux: Creneau[]
+  onAvance: () => void
+}) {
+  const [etape, setEtape] = useState<Etape>({ nom: 'repos' })
+  const [choisi, setChoisi] = useState<string>('')
+  const [confirmeActivites, setConfirmeActivites] = useState(false)
+
+  const creneau = creneaux.find(c => c.date === choisi) ?? null
+
+  async function cloturerDispos(forcer: boolean, rattachement: RattachementGroupe | null = null) {
+    if (!creneau) return
+    setEtape({ nom: 'encours' })
+    try {
+      const resultat = await cloturerDisponibilites(evenementId, creneau, { forcer, rattachement })
+      if (resultat.nom === 'confirmation') {
+        setEtape({ nom: 'confirmation', manquants: resultat.manquants, total: resultat.total })
+      } else if (resultat.nom === 'rattachement') {
+        setEtape({ nom: 'rattachement', extras: resultat.extras, groupes: resultat.groupes })
+      } else {
+        onAvance()
+      }
+    } catch (e) {
+      setEtape({ nom: 'echec', message: messageDe(e) })
+    }
+  }
+
+  async function cloturerActivitesMaintenant() {
+    setEtape({ nom: 'encours' })
+    try {
+      await cloturerActivites(evenementId)
+      onAvance()
+    } catch (e) {
+      setEtape({ nom: 'echec', message: messageDe(e) })
+      setConfirmeActivites(false)
+    }
+  }
+
+  // ── Phase Disponibilités ───────────────────────────────────────────────────
+  if (phase === 2) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', borderColor: 'var(--app-border-strong)' }}>
+        <Titre>Clôturer les disponibilités</Titre>
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+        }}>
+          Choisissez la date retenue. Elle sera verrouillée, et l&apos;événement
+          passera à la proposition d&apos;activités.
+        </p>
+
+        {etape.nom === 'rattachement' ? (
+          <Rattachement
+            extras={etape.extras}
+            groupes={etape.groupes}
+            onChoix={r => cloturerDispos(true, r)}
+          />
+        ) : etape.nom === 'confirmation' ? (
+          <>
+            <p style={{
+              fontSize: 'var(--app-text-sm)', color: 'var(--app-warning)',
+              margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+            }}>
+              {etape.manquants} participant{etape.manquants > 1 ? 's' : ''} sur {etape.total} n&apos;
+              {etape.manquants > 1 ? 'ont' : 'a'} pas encore répondu. Clôturer
+              maintenant les exclura du calcul.
+            </p>
+            <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
+              <button type="button" onClick={() => setEtape({ nom: 'repos' })} style={boutonSecondaire}>
+                Attendre
+              </button>
+              <button type="button" onClick={() => cloturerDispos(true)} style={boutonPrincipal(true)}>
+                Clôturer quand même
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div style={{ display: 'grid', gap: 'var(--app-space-2)', marginBottom: 'var(--app-space-3)' }}>
+              {creneaux.map(c => {
+                const actif = choisi === c.date
+                return (
+                  <button
+                    key={c.date}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => { setChoisi(c.date); setEtape({ nom: 'repos' }) }}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                      gap: 'var(--app-space-2)', textAlign: 'left',
+                      padding: 'var(--app-space-3)',
+                      borderRadius: 'var(--app-radius-sm)',
+                      border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
+                      background: actif ? 'rgba(139, 92, 246, 0.14)' : 'transparent',
+                      color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
+                      fontSize: 'var(--app-text-sm)', fontWeight: actif ? 700 : 500,
+                      cursor: 'pointer', minWidth: 0,
+                    }}
+                  >
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{c.label}</span>
+                    <span style={{ flexShrink: 0, fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)' }}>
+                      {c.startTime} – {c.endTime}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => cloturerDispos(false)}
+              disabled={!creneau || etape.nom === 'encours'}
+              style={boutonPrincipal(creneau !== null && etape.nom !== 'encours')}
+            >
+              {etape.nom === 'encours' ? 'Clôture…' : 'Clôturer et passer aux activités'}
+            </button>
+          </>
+        )}
+
+        {etape.nom === 'echec' && <Erreur message={etape.message} />}
+      </Carte>
+    )
+  }
+
+  // ── Phase Activités ────────────────────────────────────────────────────────
+  if (phase === 3) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', borderColor: 'var(--app-border-strong)' }}>
+        <Titre>Clôturer les activités</Titre>
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+        }}>
+          Plus aucune activité ne pourra être proposée. Le moteur commencera à
+          combiner celles qui tiennent ensemble.
+        </p>
+
+        {!confirmeActivites ? (
+          <button
+            type="button"
+            onClick={() => setConfirmeActivites(true)}
+            style={boutonPrincipal(true)}
+          >
+            Clôturer et générer les scénarios
+          </button>
+        ) : (
+          <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
+            <button type="button" onClick={() => setConfirmeActivites(false)} style={boutonSecondaire}>
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={cloturerActivitesMaintenant}
+              disabled={etape.nom === 'encours'}
+              style={boutonPrincipal(etape.nom !== 'encours')}
+            >
+              {etape.nom === 'encours' ? 'Clôture…' : 'Confirmer'}
+            </button>
+          </div>
+        )}
+
+        {etape.nom === 'echec' && <Erreur message={etape.message} />}
+      </Carte>
+    )
+  }
+
+  // Au-delà, l'avancement dépend des écrans de scénarios, de Pareto et de vote.
+  return (
+    <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+      <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
+        La suite — scénarios, filtre d&apos;équité et vote — se pilote depuis le
+        site pour l&apos;instant.
+      </span>
+    </Carte>
+  )
+}
+
+/**
+ * Rattachement des participants hors groupe.
+ *
+ * L'historique d'équité se calcule par groupe : laisser quelqu'un hors groupe
+ * revient à ce que sa participation ne compte jamais dans son coefficient.
+ */
+function Rattachement({
+  extras, groupes, onChoix,
+}: {
+  extras: { id: string; displayName: string }[]
+  groupes: { id: string; name: string }[]
+  onChoix: (r: RattachementGroupe | null) => void
+}) {
+  const [nouveauNom, setNouveauNom] = useState('')
+  const [creation, setCreation] = useState(groupes.length === 0)
+
+  return (
+    <>
+      <p style={{
+        fontSize: 'var(--app-text-sm)', color: 'var(--app-text)',
+        margin: '0 0 var(--app-space-2)', lineHeight: 1.5,
+      }}>
+        {extras.length} personne{extras.length > 1 ? 's' : ''} {extras.length > 1 ? 'ont' : 'a'} participé
+        sans appartenir à un groupe : {extras.map(e => e.displayName).join(', ')}.
+      </p>
+      <p style={{
+        fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+        margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+      }}>
+        L&apos;équité se calcule par groupe : hors groupe, leur participation ne
+        comptera jamais dans leur coefficient.
+      </p>
+
+      {!creation && groupes.length > 0 && (
+        <div style={{ display: 'grid', gap: 'var(--app-space-2)', marginBottom: 'var(--app-space-3)' }}>
+          {groupes.map(g => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => onChoix({ type: 'existing', groupId: g.id })}
+              style={{
+                textAlign: 'left', padding: 'var(--app-space-3)',
+                borderRadius: 'var(--app-radius-sm)',
+                border: '1.5px solid var(--app-border-strong)',
+                background: 'transparent', color: 'var(--app-text)',
+                fontSize: 'var(--app-text-sm)', fontWeight: 600,
+                cursor: 'pointer', minWidth: 0, overflowWrap: 'anywhere',
+              }}
+            >
+              Ajouter à « {g.name} »
+            </button>
+          ))}
+        </div>
+      )}
+
+      {creation ? (
+        <div style={{ marginBottom: 'var(--app-space-3)' }}>
+          <input
+            type="text"
+            value={nouveauNom}
+            onChange={e => setNouveauNom(e.target.value)}
+            placeholder="Nom du nouveau groupe"
+            autoFocus
+            style={champStyle}
+          />
+          <button
+            type="button"
+            onClick={() => onChoix({ type: 'new', groupName: nouveauNom.trim() })}
+            disabled={!nouveauNom.trim()}
+            style={{ ...boutonPrincipal(Boolean(nouveauNom.trim())), marginTop: 'var(--app-space-2)' }}
+          >
+            Créer et rattacher
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setCreation(true)}
+          style={{ ...boutonSecondaire, width: '100%', marginBottom: 'var(--app-space-3)' }}
+        >
+          Créer un groupe pour elles
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => onChoix(null)}
+        style={{
+          width: '100%', minHeight: 36,
+          borderRadius: 'var(--app-radius-sm)', border: 'none',
+          background: 'transparent', color: 'var(--app-text-dim)',
+          fontSize: 'var(--app-text-xs)', cursor: 'pointer',
+        }}
+      >
+        Clôturer sans les rattacher
+      </button>
+    </>
+  )
+}
+
+function Titre({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 style={{
+      fontSize: 'var(--app-text-xs)', fontWeight: 700, textTransform: 'uppercase',
+      letterSpacing: '0.06em', color: 'var(--app-text-dim)',
+      margin: '0 0 var(--app-space-2)',
+    }}>
+      {children}
+    </h2>
+  )
+}
+
+function Erreur({ message }: { message: string }) {
+  return (
+    <p style={{
+      fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)',
+      margin: 'var(--app-space-3) 0 0', overflowWrap: 'anywhere', lineHeight: 1.5,
+    }}>
+      {message}
+    </p>
+  )
+}
+
+function messageDe(e: unknown): string {
+  return e instanceof Error && e.message ? e.message : 'Opération impossible.'
+}
+
+const champStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '10px 12px',
+  borderRadius: 'var(--app-radius-sm)',
+  border: '1.5px solid var(--app-border-strong)',
+  background: 'var(--app-bg-elev)',
+  color: 'var(--app-text)',
+  outline: 'none',
+  boxSizing: 'border-box',
+}
+
+const boutonSecondaire: React.CSSProperties = {
+  flex: '0 0 auto',
+  padding: '0 var(--app-space-4)',
+  borderRadius: 'var(--app-radius-sm)',
+  border: '1.5px solid var(--app-border-strong)',
+  background: 'transparent',
+  color: 'var(--app-text-muted)',
+  fontSize: 'var(--app-text-sm)',
+  fontWeight: 600,
+  cursor: 'pointer',
+}
+
+function boutonPrincipal(actif: boolean): React.CSSProperties {
+  return {
+    flex: 1, minWidth: 0, width: '100%',
+    borderRadius: 'var(--app-radius-sm)', border: 'none',
+    background: actif ? 'var(--app-grad)' : 'var(--app-surface-2)',
+    color: actif ? 'var(--app-on-primary)' : 'var(--app-text-dim)',
+    fontSize: 'var(--app-text-sm)', fontWeight: 700,
+    cursor: actif ? 'pointer' : 'default',
+  }
+}

@@ -7,6 +7,8 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { estMobile } from '@/lib/appareil'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -102,6 +104,18 @@ export default async function JoinPage({
       .eq('status', 'invited')
   }
 
-  // Redirige vers la page de l'événement
-  redirect(`/event/${ev.id}`)
+  // Redirige vers la page de l'événement — dans l'application sur téléphone,
+  // sur le site ailleurs.
+  //
+  // C'est ici que se joue l'adressage des deux interfaces : un lien
+  // d'invitation arrive par QR, par partage ou par message, et aboutit donc
+  // sur n'importe quel appareil. Sans cet aiguillage, quelqu'un qui scanne le
+  // QR depuis l'application retombe sur le site, hors de la portée du
+  // manifeste, c'est-à-dire dans un onglet de navigateur et sur des pages non
+  // adaptées au petit écran.
+  //
+  // Les deux destinations montrent le même événement : une reconnaissance
+  // d'appareil erronée envoie vers l'autre interface, sans rien casser.
+  const surMobile = estMobile((await headers()).get('user-agent'))
+  redirect(surMobile ? `/app/evenements/${ev.id}` : `/event/${ev.id}`)
 }
