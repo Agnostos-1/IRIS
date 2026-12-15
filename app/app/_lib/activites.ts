@@ -240,3 +240,53 @@ export function contraintesVersBase(cochees: Set<string>): Record<string, boolea
     ])
   )
 }
+
+// ─── Sous-types ──────────────────────────────────────────────────────────────
+
+export type SousType = {
+  name: string
+  parentType: string
+  /** Vrai si ce sous-type figure déjà dans le profil de l'utilisateur. */
+  isLocal: boolean
+}
+
+/**
+ * Met un nom de type en forme : espaces réduits, initiale de chaque mot en
+ * majuscule. Reprise à l'identique de la page web, et appliquée par la route
+ * de profil : sans elle, « laser game » et « Laser Game » coexisteraient comme
+ * deux sous-types distincts.
+ */
+export function normaliserNomType(nom: string): string {
+  return nom
+    .trim()
+    .split(/\s+/)
+    .map(mot => mot.charAt(0).toUpperCase() + mot.slice(1).toLowerCase())
+    .join(' ')
+}
+
+/** Sous-types déjà connus pour un type parent donné. */
+export async function listerSousTypes(parent: string, recherche = ''): Promise<SousType[]> {
+  const url = `/api/activity-subtypes?parent=${encodeURIComponent(parent)}`
+    + (recherche ? `&q=${encodeURIComponent(recherche)}` : '')
+  const reponse = await fetch(url)
+  if (!reponse.ok) throw new Error('Sous-types indisponibles')
+  const d = await reponse.json()
+  return d.subtypes ?? []
+}
+
+/**
+ * Résout ce qui part en base à partir du parent choisi et d'un éventuel
+ * sous-type.
+ *
+ * Un sous-type devient le type de l'activité, le parent passant dans
+ * type_parent. Sans sous-type, le parent est le type et type_parent reste nul.
+ */
+export function resoudreType(
+  parent: string,
+  sousType: string,
+): { type: string; typeParent: string | null } {
+  const nom = normaliserNomType(sousType)
+  return nom
+    ? { type: nom, typeParent: parent }
+    : { type: parent, typeParent: null }
+}

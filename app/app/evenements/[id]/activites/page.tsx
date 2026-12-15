@@ -14,7 +14,8 @@ import { Carte } from '../../../_components/Ecran'
 import {
   AMBIANCES, CATEGORIES_ACTIVITE, CONTRAINTES_ACTIVITE, DUREES, JOURS, PHASE_ACTIVITES,
   chargerActivites, formaterCout, formaterDuree, proposerActivite, supprimerActivite,
-  type Activite, type DonneesActivites, type Horaires, type TypePrefereGroupe,
+  listerSousTypes, normaliserNomType, resoudreType,
+  type Activite, type DonneesActivites, type Horaires, type SousType, type TypePrefereGroupe,
 } from '../../../_lib/activites'
 import { TYPES_ACTIVITE_PAR_DEFAUT, rechercherAdresse, type AdresseTrouvee } from '../../../_lib/profil'
 
@@ -371,8 +372,10 @@ function Formulaire({
   onCreee: () => void
 }) {
   const [nom, setNom] = useState('')
-  const [type, setType] = useState('')
-  const [typeParent, setTypeParent] = useState<string | null>(null)
+  const [parent, setParent] = useState('')
+  const [sousType, setSousType] = useState('')
+  const [sousTypesProposes, setSousTypesProposes] = useState<SousType[]>([])
+  const [detailsOuverts, setDetailsOuverts] = useState(false)
   const [adresse, setAdresse] = useState<AdresseTrouvee | null>(null)
   const [requete, setRequete] = useState('')
   const [resultats, setResultats] = useState<AdresseTrouvee[]>([])
@@ -386,14 +389,16 @@ function Formulaire({
 
   // Types racine, plus les sous-types déjà créés ailleurs dans l'événement :
   // reproposer un sous-type connu évite d'en créer un doublon mal orthographié.
-  const choix = [
-    ...TYPES_ACTIVITE_PAR_DEFAUT.map(t => ({ cle: t.cle, libelle: t.libelle, parent: null as string | null })),
-    ...sousTypesConnus
-      .filter(s => !TYPES_ACTIVITE_PAR_DEFAUT.some(t => t.cle === s))
-      .map(s => ({ cle: s, libelle: s, parent: null as string | null })),
-  ]
+  // Les sous-types connus sont volontairement exclus du choix de type racine :
+  // un sous-type stocké à plat dans activity_prefs ne doit jamais devenir
+  // sélectionnable comme racine, sous peine de créer un type parallèle au
+  // sien. C'est précisément à cela que sert knownSubtypeNames.
+  const typesRacine = TYPES_ACTIVITE_PAR_DEFAUT.filter(
+    t => !sousTypesConnus.includes(t.cle)
+  )
 
-  const valide = nom.trim().length > 0 && type.trim().length > 0
+  const { type, typeParent } = resoudreType(parent, sousType)
+  const valide = nom.trim().length > 0 && parent.length > 0
 
   async function chercher() {
     if (requete.trim().length < 3) return
@@ -455,14 +460,22 @@ function Formulaire({
         Type
       </span>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
-        {choix.map(c => {
-          const actif = type === c.cle
+        {typesRacine.map(t => {
+          const actif = parent === t.cle
           return (
             <button
-              key={c.cle}
+              key={t.cle}
               type="button"
               aria-pressed={actif}
-              onClick={() => { setType(c.cle); setTypeParent(c.parent); setEnvoi('repos') }}
+              onClick={() => {
+                setParent(t.cle)
+                setSousType('')
+                setSousTypesProposes([])
+                setEnvoi('repos')
+                // Suggestions scopées au parent : proposer un sous-type déjà
+                // enregistré évite d'en créer un doublon mal orthographié.
+                listerSousTypes(t.cle).then(setSousTypesProposes).catch(() => {})
+              }}
               style={{
                 minHeight: 36, padding: '0 var(--app-space-3)',
                 borderRadius: 'var(--app-radius-full)',
@@ -473,11 +486,71 @@ function Formulaire({
                 cursor: 'pointer', minWidth: 0, overflowWrap: 'anywhere',
               }}
             >
-              {c.libelle}
+              {t.libelle}
             </button>
           )
         })}
       </div>
+
+      {parent && (
+        <div style={{ marginTop: 'var(--app-space-4)' }}>
+          <label htmlFor="sous-type" style={{
+            display: 'block', fontSize: 'var(--app-text-sm)',
+            color: 'var(--app-text-muted)', marginBottom: 4,
+          }}>
+            Préciser un sous-type, facultatif
+          </label>
+          <p style={{
+            fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+            margin: '0 0 var(--app-space-2)', lineHeight: 1.5,
+          }}>
+            Par exemple « Laser Game » plutôt que « Jeux ». Chacun pourra ensuite
+            noter ce sous-type indépendamment de son type parent.
+          </p>
+          <input
+            id="sous-type"
+            type="text"
+            value={sousType}
+            onChange={e => { setSousType(e.target.value); setEnvoi('repos') }}
+            placeholder={`Sous-type de « ${parent} »`}
+            style={champStyle}
+          />
+          {sousType.trim() && normaliserNomType(sousType) !== sousType && (
+            <p style={{
+              fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+              margin: '4px 0 0',
+            }}>
+              Sera enregistré comme « {normaliserNomType(sousType)} ».
+            </p>
+          )}
+
+          {sousTypesProposes.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)', marginTop: 'var(--app-space-2)' }}>
+              {sousTypesProposes.map(s => {
+                const actif = normaliserNomType(sousType) === s.name
+                return (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onClick={() => { setSousType(actif ? '' : s.name); setEnvoi('repos') }}
+                    style={{
+                      minHeight: 32, padding: '0 var(--app-space-3)',
+                      borderRadius: 'var(--app-radius-full)',
+                      border: `1px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
+                      background: 'transparent',
+                      color: actif ? 'var(--app-primary)' : 'var(--app-text-dim)',
+                      fontSize: 'var(--app-text-xs)', fontWeight: actif ? 700 : 500,
+                      cursor: 'pointer', minWidth: 0, overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {s.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <span style={{
         display: 'block', marginTop: 'var(--app-space-4)', marginBottom: 'var(--app-space-2)',
@@ -630,11 +703,47 @@ function Formulaire({
         style={champStyle}
       />
 
-      {/* Ambiance, horaires et contraintes restent visibles : repliés derrière
-          un bouton, ces champs passaient inaperçus — et une contrainte qu'on ne
-          voit pas est une contrainte qu'on ne renseigne pas, donc quelqu'un
-          d'exclu plus tard sans que personne ne l'ait voulu. */}
-      <div style={{ marginTop: 'var(--app-space-5)', display: 'grid', gap: 'var(--app-space-5)' }}>
+      {/* Repliés pour ne pas noyer le formulaire, mais derrière un bouton
+          nettement marqué : à la première version il passait inaperçu, et une
+          contrainte qu'on ne voit pas est une contrainte qu'on ne renseigne
+          pas — donc quelqu'un d'exclu plus tard sans que personne ne l'ait
+          voulu. Le compteur signale ce qui est déjà rempli. */}
+      <button
+        type="button"
+        onClick={() => setDetailsOuverts(o => !o)}
+        aria-expanded={detailsOuverts}
+        style={{
+          width: '100%', marginTop: 'var(--app-space-5)',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: 'var(--app-space-2)', minHeight: 46,
+          padding: '0 var(--app-space-4)',
+          borderRadius: 'var(--app-radius-sm)',
+          border: '1.5px solid var(--app-primary)',
+          background: 'rgba(139, 92, 246, 0.12)',
+          color: 'var(--app-text)',
+          fontSize: 'var(--app-text-sm)', fontWeight: 700, cursor: 'pointer',
+        }}
+      >
+        <span style={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
+          Ambiance, horaires et contraintes
+          <span style={{
+            display: 'block', fontSize: 'var(--app-text-xs)', fontWeight: 500,
+            color: 'var(--app-text-dim)', marginTop: 1,
+          }}>
+            {Object.keys(horaires).length + contraintes.size > 0
+              ? `${Object.keys(horaires).length + contraintes.size} renseigné${Object.keys(horaires).length + contraintes.size > 1 ? 's' : ''}`
+              : 'Facultatif, mais évite des exclusions non voulues'}
+          </span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          style={{ flexShrink: 0, transform: detailsOuverts ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      {detailsOuverts && (
+        <div style={{ marginTop: 'var(--app-space-4)', display: 'grid', gap: 'var(--app-space-5)' }}>
           <div>
             <span style={{
               display: 'block', marginBottom: 'var(--app-space-2)',
@@ -730,7 +839,8 @@ function Formulaire({
               ))}
             </div>
           </div>
-      </div>
+        </div>
+      )}
 
       {typeof envoi === 'string' && envoi !== 'repos' && envoi !== 'encours' && (
         <p style={{
