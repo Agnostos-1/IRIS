@@ -382,7 +382,6 @@ function Formulaire({
   const [ambiance, setAmbiance] = useState(3)
   const [horaires, setHoraires] = useState<Horaires>({})
   const [contraintes, setContraintes] = useState<Set<string>>(new Set())
-  const [detailsOuverts, setDetailsOuverts] = useState(false)
   const [envoi, setEnvoi] = useState<'repos' | 'encours' | string>('repos')
 
   // Types racine, plus les sous-types déjà créés ailleurs dans l'événement :
@@ -564,35 +563,53 @@ function Formulaire({
         </>
       )}
 
-      <span style={{
+      <label htmlFor="duree" style={{
         display: 'block', marginTop: 'var(--app-space-4)', marginBottom: 'var(--app-space-2)',
         fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
       }}>
-        Durée estimée
-      </span>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
-        {DUREES.map(d => {
-          const actif = duree === d.minutes
-          return (
-            <button
-              key={d.minutes}
-              type="button"
-              aria-pressed={actif}
-              onClick={() => setDuree(d.minutes)}
-              style={{
-                flex: 1, minWidth: 62, minHeight: 36,
-                borderRadius: 'var(--app-radius-sm)',
-                border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
-                background: actif ? 'rgba(139, 92, 246, 0.16)' : 'transparent',
-                color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
-                fontSize: 'var(--app-text-xs)', fontWeight: actif ? 700 : 600,
-                cursor: 'pointer',
-              }}
-            >
-              {d.libelle}
-            </button>
-          )
-        })}
+        Durée estimée, en minutes
+      </label>
+      <input
+        id="duree"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        step={5}
+        value={duree ?? ''}
+        onChange={e => setDuree(e.target.value === '' ? null : Number(e.target.value))}
+        placeholder="Laisser vide si vous ne savez pas"
+        style={champStyle}
+      />
+      {duree !== null && duree > 0 && (
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: '4px 0 0',
+        }}>
+          Soit {formaterDuree(duree)}.
+        </p>
+      )}
+      {/* Raccourcis : saisir un nombre au clavier sur téléphone est pénible,
+          mais la valeur reste entièrement libre. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)', marginTop: 'var(--app-space-2)' }}>
+        {DUREES.map(d => (
+          <button
+            key={d.minutes}
+            type="button"
+            onClick={() => setDuree(d.minutes)}
+            style={{
+              flex: 1, minWidth: 58, minHeight: 32,
+              borderRadius: 'var(--app-radius-full)',
+              border: `1px solid ${duree === d.minutes ? 'var(--app-primary)' : 'var(--app-border)'}`,
+              background: 'transparent',
+              color: duree === d.minutes ? 'var(--app-primary)' : 'var(--app-text-dim)',
+              fontSize: 'var(--app-text-xs)',
+              fontWeight: duree === d.minutes ? 700 : 500,
+              cursor: 'pointer',
+            }}
+          >
+            {d.libelle}
+          </button>
+        ))}
       </div>
 
       <label htmlFor="cout" style={{
@@ -613,39 +630,11 @@ function Formulaire({
         style={champStyle}
       />
 
-      <button
-        type="button"
-        onClick={() => setDetailsOuverts(o => !o)}
-        aria-expanded={detailsOuverts}
-        style={{
-          width: '100%', marginTop: 'var(--app-space-4)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          gap: 'var(--app-space-2)', minHeight: 40,
-          padding: '0 var(--app-space-3)',
-          borderRadius: 'var(--app-radius-sm)',
-          border: '1.5px solid var(--app-border)',
-          background: 'transparent', color: 'var(--app-text-muted)',
-          fontSize: 'var(--app-text-sm)', fontWeight: 600, cursor: 'pointer',
-        }}
-      >
-        <span style={{ minWidth: 0, overflowWrap: 'anywhere', textAlign: 'left' }}>
-          Horaires et contraintes
-          {(Object.keys(horaires).length > 0 || contraintes.size > 0) && (
-            <span style={{ color: 'var(--app-primary)', fontWeight: 700 }}>
-              {' · '}{Object.keys(horaires).length + contraintes.size} renseigné
-              {Object.keys(horaires).length + contraintes.size > 1 ? 's' : ''}
-            </span>
-          )}
-        </span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-          style={{ flexShrink: 0, transform: detailsOuverts ? 'rotate(180deg)' : 'none' }}>
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-
-      {detailsOuverts && (
-        <div style={{ marginTop: 'var(--app-space-4)', display: 'grid', gap: 'var(--app-space-5)' }}>
+      {/* Ambiance, horaires et contraintes restent visibles : repliés derrière
+          un bouton, ces champs passaient inaperçus — et une contrainte qu'on ne
+          voit pas est une contrainte qu'on ne renseigne pas, donc quelqu'un
+          d'exclu plus tard sans que personne ne l'ait voulu. */}
+      <div style={{ marginTop: 'var(--app-space-5)', display: 'grid', gap: 'var(--app-space-5)' }}>
           <div>
             <span style={{
               display: 'block', marginBottom: 'var(--app-space-2)',
@@ -741,8 +730,7 @@ function Formulaire({
               ))}
             </div>
           </div>
-        </div>
-      )}
+      </div>
 
       {typeof envoi === 'string' && envoi !== 'repos' && envoi !== 'encours' && (
         <p style={{
