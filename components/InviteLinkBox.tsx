@@ -8,6 +8,7 @@
 'use client'
 
 import { useState } from 'react'
+import { cheminInvitation } from '@/lib/invitation'
 
 interface InviteLinkBoxProps {
   inviteCode: string
@@ -18,8 +19,8 @@ export default function InviteLinkBox({ inviteCode, eventName }: InviteLinkBoxPr
   const [copied, setCopied] = useState(false)
 
   const link = typeof window !== 'undefined'
-    ? `${window.location.origin}/join/${inviteCode}`
-    : `https://iris-app.vercel.app/join/${inviteCode}`
+    ? `${window.location.origin}${cheminInvitation(inviteCode)}`
+    : `https://iris-app.vercel.app${cheminInvitation(inviteCode)}`
 
   async function handleCopy() {
     try {

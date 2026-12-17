@@ -178,7 +178,7 @@ export default function LoginPage() {
         </div>
 
         {/* Bandeau contextuel si arrivée via lien d'invitation */}
-        {next.startsWith('/join/') && (
+        {(next.startsWith('/join/') || next.startsWith('/app/rejoindre/')) && (
           <div style={{
             padding: '10px 14px', borderRadius: 10,
             background: '#EDE9FE', border: '1px solid #DDD6FE',

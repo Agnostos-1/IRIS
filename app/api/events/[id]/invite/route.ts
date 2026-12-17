@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendEventInviteEmail } from '@/lib/email/send'
+import { cheminInvitation } from '@/lib/invitation'
 
 // ─── POST /api/events/[id]/invite ──────────────────────────────────────────────
 // Invitation par email directement à CET événement (pas au groupe) — n'a de sens
@@ -68,7 +69,7 @@ export async function POST(
   const { data: inviter } = await adminSupabase
     .from('users').select('display_name, email').eq('id', user.id).single()
   const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}/join/${event.invite_code}`
+  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitation(event.invite_code)}`
 
   sendEventInviteEmail({
     to: clean, inviterName, eventName: event.name, joinUrl, isExistingUser: !!existing,

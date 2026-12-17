@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { estMobile } from '@/lib/appareil'
+import { rejoindreParLienEvenement } from '@/lib/invitation'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
@@ -70,49 +71,18 @@ export default async function JoinPage({
     redirect(`/auth/login?next=/join/${code}`)
   }
 
-  // L'utilisateur est connecté — rejoindre l'événement par CE lien (celui de
-  // l'événement, pas d'un groupe) ne doit jamais faire adhérer à un groupe.
-  // C'est précisément ce que le mécanisme "extra" existe pour couvrir : la
-  // personne devient un participant individuel de CET événement, et c'est
-  // ensuite à l'organisateur de décider — via la pop-up dédiée à la clôture des
-  // disponibilités — de la rattacher ou non à un groupe existant/nouveau.
-  const { data: evFull } = await adminSupabase
-    .from('events')
-    .select('extra_emails')
-    .eq('id', ev.id)
-    .single()
-
-  const extras: string[] = evFull?.extra_emails ?? []
-  if (user.email && !extras.includes(user.email)) {
-    await adminSupabase
-      .from('events')
-      .update({ extra_emails: [...extras, user.email] })
-      .eq('id', ev.id)
-  }
-
-  // Si cette personne a déjà une invitation de groupe en attente pour un groupe lié
-  // à cet événement (ex. ajoutée par l'organisateur mais jamais passée par le lien de
-  // groupe), on la finalise ici — on ne crée jamais de nouvelle adhésion par ce lien
-  // (cf. commentaire ci-dessus), on complète seulement une invitation déjà existante.
-  const eventGroupIds: string[] = ev.group_ids?.length ? ev.group_ids : (ev.group_id ? [ev.group_id] : [])
-  if (eventGroupIds.length > 0) {
-    await adminSupabase
-      .from('group_members')
-      .update({ status: 'active', joined_at: new Date().toISOString() })
-      .eq('user_id', user.id)
-      .in('group_id', eventGroupIds)
-      .eq('status', 'invited')
-  }
+  // L'utilisateur est connecté : la règle d'adhésion est partagée avec
+  // /app/rejoindre, voir lib/invitation.ts.
+  await rejoindreParLienEvenement(adminSupabase, ev, user)
 
   // Redirige vers la page de l'événement — dans l'application sur téléphone,
   // sur le site ailleurs.
   //
-  // C'est ici que se joue l'adressage des deux interfaces : un lien
-  // d'invitation arrive par QR, par partage ou par message, et aboutit donc
-  // sur n'importe quel appareil. Sans cet aiguillage, quelqu'un qui scanne le
-  // QR depuis l'application retombe sur le site, hors de la portée du
-  // manifeste, c'est-à-dire dans un onglet de navigateur et sur des pages non
-  // adaptées au petit écran.
+  // Les nouveaux liens passent par /app/rejoindre, qui ouvre directement
+  // l'application installée. Cet aiguillage reste utile pour les liens /join
+  // déjà diffusés et pour le champ « Rejoindre » de la page d'accueil : sans
+  // lui, un téléphone retomberait sur les pages du site, non adaptées au petit
+  // écran.
   //
   // Les deux destinations montrent le même événement : une reconnaissance
   // d'appareil erronée envoie vers l'autre interface, sans rien casser.

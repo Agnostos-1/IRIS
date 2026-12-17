@@ -30,7 +30,11 @@ export async function proxy(request: NextRequest) {
 
   // Routes protégées — redirige vers /auth/login si non connecté
   const protectedPaths = ['/dashboard', '/event', '/group', '/app']
-  const isProtected = protectedPaths.some(p =>
+  // Le lien d'invitation de l'application gère lui-même la connexion, comme
+  // /join : il doit d'abord renvoyer un ordinateur vers le site, et ne
+  // demander la connexion qu'ensuite.
+  const estLienInvitation = request.nextUrl.pathname.startsWith('/app/rejoindre/')
+  const isProtected = !estLienInvitation && protectedPaths.some(p =>
     request.nextUrl.pathname.startsWith(p)
   )
 

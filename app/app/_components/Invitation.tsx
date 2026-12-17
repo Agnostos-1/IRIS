@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Carte } from './Ecran'
+import { cheminInvitation } from '@/lib/invitation'
 
 /**
  * Invitation sans courriel.
@@ -29,10 +30,11 @@ export default function Invitation({
   const [erreur, setErreur] = useState<string | null>(null)
 
   // Construit depuis l'origine courante : le lien doit rester valable aussi
-  // bien en production que depuis un tunnel de test.
+  // bien en production que depuis un tunnel de test. Le chemin est sous /app
+  // pour que le lien s'ouvre dans l'application installée (lib/invitation.ts).
   const lien = typeof window !== 'undefined'
-    ? `${window.location.origin}/join/${code}`
-    : `/join/${code}`
+    ? `${window.location.origin}${cheminInvitation(code)}`
+    : cheminInvitation(code)
 
   const partageDisponible = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
@@ -54,12 +56,11 @@ export default function Invitation({
 
   async function copier() {
     setErreur(null)
-    try {
-      await navigator.clipboard.writeText(lien)
+    if (await copierTexte(lien)) {
       setCopie(true)
       setTimeout(() => setCopie(false), 2000)
-    } catch {
-      setErreur('Copie impossible. Sélectionnez le code ci-dessous à la main.')
+    } else {
+      setErreur('Copie impossible. Sélectionnez le lien ci-dessous à la main.')
     }
   }
 
@@ -118,29 +119,78 @@ export default function Invitation({
         </p>
       )}
 
+      {/* Le lien complet : c'est ce que la personne sélectionne à la main si
+          la copie échoue. */}
       <div style={{ marginTop: 'var(--app-space-4)' }}>
-        <span style={{
-          display: 'block', fontSize: 10, textTransform: 'uppercase',
-          letterSpacing: '0.06em', color: 'var(--app-text-dim)', marginBottom: 4,
-        }}>
-          Code à saisir
-        </span>
+        <span style={etiquette}>Lien d&apos;invitation</span>
         <code style={{
-          display: 'block', padding: 'var(--app-space-3)',
-          borderRadius: 'var(--app-radius-sm)',
-          background: 'var(--app-surface-2)',
-          border: '1px solid var(--app-border)',
-          color: 'var(--app-text)',
+          ...encadre,
+          fontSize: 'var(--app-text-xs)', fontWeight: 600,
+        }}>
+          {lien}
+        </code>
+      </div>
+
+      {/* Le code seul, pour le transmettre de vive voix : il se saisit dans
+          le champ « Rejoindre » de la page d'accueil du site. */}
+      <div style={{ marginTop: 'var(--app-space-3)' }}>
+        <span style={etiquette}>Code à saisir sur le site</span>
+        <code style={{
+          ...encadre,
           fontSize: 'var(--app-text-base)', fontWeight: 700,
           letterSpacing: '0.08em', textAlign: 'center',
-          // Un code long ne doit pas élargir la carte.
-          overflowWrap: 'anywhere', userSelect: 'all',
         }}>
           {code}
         </code>
       </div>
     </Carte>
   )
+}
+
+/**
+ * Copie dans le presse-papiers, avec repli.
+ *
+ * L'API moderne n'existe que dans un contexte sécurisé (HTTPS ou localhost).
+ * Sur une adresse de réseau local en HTTP — le cas des tests depuis un
+ * téléphone —, navigator.clipboard vaut undefined. On se replie alors sur
+ * l'ancienne commande de copie : obsolète, mais toujours prise en charge, et
+ * sans exigence de contexte sécurisé.
+ *
+ * Renvoie false si rien n'a fonctionné, pour que l'écran le dise plutôt que
+ * d'afficher « Lien copié » à tort.
+ */
+async function copierTexte(texte: string): Promise<boolean> {
+  if (navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(texte)
+      return true
+    } catch {
+      // Refus possible (permission, document sans focus) : on tente le repli.
+    }
+  }
+
+  const focusPrecedent = document.activeElement as HTMLElement | null
+  const zone = document.createElement('textarea')
+  zone.value = texte
+  zone.setAttribute('readonly', '')
+  // Hors de l'écran et en position fixe : la zone doit être sélectionnable
+  // sans être vue, et sans faire défiler la page vers elle.
+  zone.style.position = 'fixed'
+  zone.style.top = '0'
+  zone.style.left = '-9999px'
+  document.body.appendChild(zone)
+  zone.select()
+  zone.setSelectionRange(0, texte.length)
+
+  let reussi = false
+  try {
+    reussi = document.execCommand('copy')
+  } catch {
+    reussi = false
+  }
+  document.body.removeChild(zone)
+  focusPrecedent?.focus()
+  return reussi
 }
 
 /**
@@ -235,6 +285,21 @@ function IconePartage() {
       <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
     </svg>
   )
+}
+
+const etiquette: React.CSSProperties = {
+  display: 'block', fontSize: 10, textTransform: 'uppercase',
+  letterSpacing: '0.06em', color: 'var(--app-text-dim)', marginBottom: 4,
+}
+
+const encadre: React.CSSProperties = {
+  display: 'block', padding: 'var(--app-space-3)',
+  borderRadius: 'var(--app-radius-sm)',
+  background: 'var(--app-surface-2)',
+  border: '1px solid var(--app-border)',
+  color: 'var(--app-text)',
+  // Un lien ou un code long ne doit pas élargir la carte.
+  overflowWrap: 'anywhere', userSelect: 'all',
 }
 
 const boutonPlein: React.CSSProperties = {
