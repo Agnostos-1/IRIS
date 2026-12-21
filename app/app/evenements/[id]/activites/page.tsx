@@ -18,6 +18,7 @@ import {
   type Activite, type DonneesActivites, type Horaires, type SousType, type TypePrefereGroupe,
 } from '../../../_lib/activites'
 import { TYPES_ACTIVITE_PAR_DEFAUT, rechercherAdresse, type AdresseTrouvee } from '../../../_lib/profil'
+import { GENERIC_MEAL_WINDOWS, isMealActivity } from '@/lib/iris/scenario-engine'
 
 type Etat =
   | { nom: 'chargement' }
@@ -779,7 +780,11 @@ function Formulaire({
             </div>
           </div>
 
-          <Ouverture horaires={horaires} onChange={setHoraires} />
+          <Ouverture
+            horaires={horaires}
+            onChange={setHoraires}
+            repas={isMealActivity({ type, type_parent: typeParent })}
+          />
 
           <div>
             <span style={{
@@ -878,24 +883,38 @@ function Formulaire({
   )
 }
 
+/** 660 → « 11 h », 1439 → « 23 h 59 ». */
+function heureLisible(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`
+}
+
 /**
  * Horaires d'ouverture.
  *
  * Aucun jour coché vaut « ouvert sans restriction » : le moteur ne filtre
- * alors sur rien. Déclarer un jour n'a de sens que s'il contraint vraiment —
- * d'où le choix de ne rien cocher par défaut plutôt que de pré-remplir sept
- * jours que personne ne relira.
+ * alors sur rien — sauf pour un repas, qu'il place aux heures de service.
+ * Déclarer un jour n'a de sens que s'il contraint vraiment — d'où le choix de
+ * ne rien cocher par défaut plutôt que de pré-remplir sept jours que personne
+ * ne relira.
+ *
+ * La règle « repas » vient du moteur lui-même (isMealActivity), pour que ce
+ * que dit l'écran ne puisse pas diverger de ce que calcule le moteur.
  */
 function Ouverture({
-  horaires, onChange,
+  horaires, onChange, repas,
 }: {
   horaires: Horaires
   onChange: (h: Horaires) => void
+  repas: boolean
 }) {
   function basculer(cle: string) {
     const suivant = { ...horaires }
     if (suivant[cle]) delete suivant[cle]
-    else suivant[cle] = { open: '10:00', close: '19:00' }
+    // Mêmes valeurs que le site : un service de midi à la fin du soir pour un
+    // repas, une journée ordinaire sinon.
+    else suivant[cle] = repas ? { open: '12:00', close: '23:00' } : { open: '10:00', close: '19:00' }
     onChange(suivant)
   }
 
@@ -913,9 +932,11 @@ function Ouverture({
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
       }}>
-        {aucun
-          ? "Aucun jour coché : l'activité est considérée ouverte sans restriction."
-          : 'Seuls les jours cochés sont retenus ; les autres excluent l’activité.'}
+        {!aucun
+          ? 'Seuls les jours cochés sont retenus ; les autres excluent l’activité.'
+          : repas
+            ? `Aucun jour coché : le repas est placé aux heures de service, ${GENERIC_MEAL_WINDOWS.map(f => `${heureLisible(f.open)} – ${heureLisible(f.close)}`).join(' et ')}.`
+            : "Aucun jour coché : l'activité est considérée ouverte sans restriction."}
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>

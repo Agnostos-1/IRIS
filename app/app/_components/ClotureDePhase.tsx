@@ -7,8 +7,10 @@
 
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { Carte } from './Ecran'
+import { PHASE_SCENARIOS } from '../_lib/scenarios'
 import type { Creneau } from '../_lib/evenement'
 import {
   cloturerActivites, cloturerDisponibilites,
@@ -20,6 +22,7 @@ type Etape =
   | { nom: 'encours' }
   | { nom: 'confirmation'; manquants: number; total: number }
   | { nom: 'rattachement'; extras: { id: string; displayName: string }[]; groupes: { id: string; name: string }[] }
+  | { nom: 'profils'; incomplets: { id: string; displayName: string }[] }
   | { nom: 'echec'; message: string }
 
 /**
@@ -42,6 +45,10 @@ export default function ClotureDePhase({
 
   const creneau = creneaux.find(c => c.date === choisi) ?? null
 
+  // Après un succès, l'état revient au repos AVANT de recharger l'événement.
+  // Sans cela, « encours » survivait au changement de phase, et la carte
+  // suivante affichait d'emblée un bouton « Clôture… » grisé et inerte. La
+  // page remonte aussi ce composant à chaque phase (key), par sécurité.
   async function cloturerDispos(forcer: boolean, rattachement: RattachementGroupe | null = null) {
     if (!creneau) return
     setEtape({ nom: 'encours' })
@@ -52,6 +59,7 @@ export default function ClotureDePhase({
       } else if (resultat.nom === 'rattachement') {
         setEtape({ nom: 'rattachement', extras: resultat.extras, groupes: resultat.groupes })
       } else {
+        setEtape({ nom: 'repos' })
         onAvance()
       }
     } catch (e) {
@@ -59,11 +67,17 @@ export default function ClotureDePhase({
     }
   }
 
-  async function cloturerActivitesMaintenant() {
+  async function cloturerActivitesMaintenant(forcer = false) {
     setEtape({ nom: 'encours' })
     try {
-      await cloturerActivites(evenementId)
-      onAvance()
+      const resultat = await cloturerActivites(evenementId, { forcer })
+      if (resultat.nom === 'profils') {
+        setEtape({ nom: 'profils', incomplets: resultat.incomplets })
+      } else {
+        setEtape({ nom: 'repos' })
+        setConfirmeActivites(false)
+        onAvance()
+      }
     } catch (e) {
       setEtape({ nom: 'echec', message: messageDe(e) })
       setConfirmeActivites(false)
@@ -95,9 +109,12 @@ export default function ClotureDePhase({
               fontSize: 'var(--app-text-sm)', color: 'var(--app-warning)',
               margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
             }}>
-              {etape.manquants} participant{etape.manquants > 1 ? 's' : ''} sur {etape.total} n&apos;
-              {etape.manquants > 1 ? 'ont' : 'a'} pas encore répondu. Clôturer
-              maintenant les exclura du calcul.
+              {/* Chaîne JavaScript et non texte JSX : SWC, le compilateur de
+                  Next.js, supprime l'espace de tête d'un texte qui suit une
+                  expression quand il contient une entité et passe à la
+                  ligne — d'où « sur 10n'ont » à l'écran. */}
+              {`${etape.manquants} participant${etape.manquants > 1 ? 's' : ''} sur ${etape.total} n'${etape.manquants > 1 ? 'ont' : 'a'} pas encore répondu. `}
+              Clôturer maintenant les exclura du calcul.
             </p>
             <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
               <button type="button" onClick={() => setEtape({ nom: 'repos' })} style={boutonSecondaire}>
@@ -169,7 +186,34 @@ export default function ClotureDePhase({
           combiner celles qui tiennent ensemble.
         </p>
 
-        {!confirmeActivites ? (
+        {etape.nom === 'profils' ? (
+          <>
+            <p style={{
+              fontSize: 'var(--app-text-sm)', color: 'var(--app-warning)',
+              margin: '0 0 var(--app-space-3)', lineHeight: 1.5, overflowWrap: 'anywhere',
+            }}>
+              {etape.incomplets.length > 1
+                ? `${etape.incomplets.length} participants n'ont pas terminé leur profil`
+                : "Un participant n'a pas terminé son profil"}
+              {etape.incomplets.length > 0 && ` : ${etape.incomplets.map(p => p.displayName).join(', ')}`}.
+              {etape.incomplets.length > 1
+                ? ' Leurs préférences seraient remplacées par des valeurs neutres, ce qui fausse le calcul.'
+                : ' Ses préférences seraient remplacées par des valeurs neutres, ce qui fausse le calcul.'}
+            </p>
+            <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
+              <button
+                type="button"
+                onClick={() => { setEtape({ nom: 'repos' }); setConfirmeActivites(false) }}
+                style={boutonSecondaire}
+              >
+                Attendre
+              </button>
+              <button type="button" onClick={() => cloturerActivitesMaintenant(true)} style={boutonPrincipal(true)}>
+                Clôturer quand même
+              </button>
+            </div>
+          </>
+        ) : !confirmeActivites ? (
           <button
             type="button"
             onClick={() => setConfirmeActivites(true)}
@@ -184,7 +228,9 @@ export default function ClotureDePhase({
             </button>
             <button
               type="button"
-              onClick={cloturerActivitesMaintenant}
+              // Jamais la fonction seule : l'événement du clic arriverait en
+              // guise de « forcer », toujours vrai, et sauterait la confirmation.
+              onClick={() => cloturerActivitesMaintenant()}
               disabled={etape.nom === 'encours'}
               style={boutonPrincipal(etape.nom !== 'encours')}
             >
@@ -198,12 +244,42 @@ export default function ClotureDePhase({
     )
   }
 
-  // Au-delà, l'avancement dépend des écrans de scénarios, de Pareto et de vote.
+  // ── Phase Scénarios ────────────────────────────────────────────────────────
+  // La validation se fait sur l'écran des scénarios : on ne valide pas une
+  // liste sans l'avoir sous les yeux.
+  if (phase === PHASE_SCENARIOS) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', borderColor: 'var(--app-border-strong)' }}>
+        <Titre>Valider les scénarios</Titre>
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+        }}>
+          Parcourez les scénarios possibles, puis validez la liste depuis leur
+          écran — ou rouvrez les activités si elle ne convient pas.
+        </p>
+        <Link
+          href={`/app/evenements/${evenementId}/scenarios`}
+          style={{
+            ...boutonPrincipal(true),
+            // Un lien n'hérite pas de la hauteur tactile minimale des boutons.
+            minHeight: 48,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          Ouvrir les scénarios
+        </Link>
+      </Carte>
+    )
+  }
+
+  // Au-delà, l'avancement dépend des écrans de Pareto et de vote.
   return (
     <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
       <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-        La suite — scénarios, filtre d&apos;équité et vote — se pilote depuis le
-        site pour l&apos;instant.
+        La suite — filtre d&apos;équité et vote — se pilote depuis le site pour
+        l&apos;instant.
       </span>
     </Carte>
   )
@@ -295,7 +371,7 @@ function Rattachement({
 
       <button
         type="button"
-        onClick={() => onChoix(null)}
+        onClick={() => onChoix({ type: 'none' })}
         style={{
           width: '100%', minHeight: 36,
           borderRadius: 'var(--app-radius-sm)', border: 'none',

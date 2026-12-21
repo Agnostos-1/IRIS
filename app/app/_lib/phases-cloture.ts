@@ -11,14 +11,18 @@ import type { Creneau } from './evenement'
  * Avancement des phases.
  *
  * Chaque transition passe par sa propre route : 2 vers 3 par close-phase,
- * 3 vers 4 par un PATCH sur les activités. Les suivantes dépendent des écrans
- * de scénarios, de Pareto et de vote, absents de l'application pour l'instant.
+ * 3 vers 4 par un PATCH sur les activités, 4 vers 5 depuis l'écran des
+ * scénarios (voir scenarios.ts). Les suivantes dépendent des écrans de Pareto
+ * et de vote, absents de l'application pour l'instant.
  * Toutes sont réservées à l'organisateur, le serveur le vérifiant.
  */
 
+// « none » est la seule façon de clôturer sans rattacher : le serveur lit un
+// groupAction absent comme « pas encore décidé » et redemande, sans fin.
 export type RattachementGroupe =
   | { type: 'existing'; groupId: string }
   | { type: 'new'; groupName: string }
+  | { type: 'none' }
 
 /** Ce que la clôture des disponibilités peut demander avant d'aboutir. */
 export type ResultatCloture =
@@ -76,24 +80,58 @@ export async function cloturerDisponibilites(
       groupes: donnees.ownedGroups ?? [],
     }
   }
-  return { nom: 'fait' }
+  return verifierAbouti(donnees)
 }
 
-/** Clôture la phase Activités. Exige que la précédente le soit déjà. */
-export async function cloturerActivites(evenementId: string): Promise<void> {
+/** Ce que la clôture des activités peut demander avant d'aboutir. */
+export type ResultatClotureActivites =
+  | { nom: 'fait' }
+  | { nom: 'profils'; incomplets: { id: string; displayName: string }[] }
+
+/**
+ * Clôture la phase Activités. Exige que la précédente le soit déjà.
+ *
+ * Une interruption possible, qui n'est pas une erreur : des participants ayant
+ * répondu n'ont pas terminé leur profil. Leurs préférences par défaut, neutres,
+ * fausseraient le calcul sans que personne le sache ; le serveur répond donc
+ * 200 en demandant confirmation, sans rien clôturer.
+ */
+export async function cloturerActivites(
+  evenementId: string,
+  options: { forcer?: boolean } = {},
+): Promise<ResultatClotureActivites> {
   const reponse = await fetch(`/api/events/${evenementId}/activities`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'close_phase2' }),
+    body: JSON.stringify({ action: 'close_phase2', force: options.forcer ?? false }),
   })
 
+  const donnees = await reponse.json().catch(() => ({}))
+
   if (!reponse.ok) {
-    const donnees = await reponse.json().catch(() => ({}))
     throw new Error(
       reponse.status === 403 ? "Seul l'organisateur peut clôturer cette phase."
       : donnees.error ?? `Clôture impossible (${reponse.status}).`
     )
   }
+
+  if (donnees.needsProfileConfirmation) {
+    return { nom: 'profils', incomplets: donnees.incompleteProfiles ?? [] }
+  }
+  return verifierAbouti(donnees)
+}
+
+/**
+ * Ces routes répondent 200 aussi bien pour « c'est fait » que pour « il faut
+ * d'abord confirmer ». Une réponse 200 sans indicateur connu et sans ok n'est
+ * donc pas un succès : la traiter comme tel laisserait l'écran attendre une
+ * avancée qui n'a pas eu lieu.
+ */
+function verifierAbouti(donnees: { ok?: boolean }): { nom: 'fait' } {
+  if (donnees.ok !== true) {
+    throw new Error('Réponse inattendue du serveur : la phase n\u2019a pas été clôturée.')
+  }
+  return { nom: 'fait' }
 }
 
 function minutesEntre(debut: string, fin: string): number {

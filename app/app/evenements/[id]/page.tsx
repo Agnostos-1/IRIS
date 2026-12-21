@@ -15,6 +15,7 @@ import Invitation from '../../_components/Invitation'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
+import { PHASE_SCENARIOS } from '../../_lib/scenarios'
 
 type DateProposee = string | { date?: string; label?: string; startTime?: string; endTime?: string }
 
@@ -299,6 +300,21 @@ function Contenu({
           </Link>
         )}
 
+        {evenement.phase === PHASE_SCENARIOS && !evenement.cancelledAt && (
+          <Link
+            href={`/app/evenements/${evenement.id}/scenarios`}
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              minHeight: 52, borderRadius: 'var(--app-radius)',
+              background: 'var(--app-grad)', color: 'var(--app-on-primary)',
+              fontSize: 'var(--app-text-sm)', fontWeight: 700,
+              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            Voir les scénarios possibles
+          </Link>
+        )}
+
         {evenement.proposedDates.length > 0 && (
           <Bloc titre="Dates proposées">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
@@ -343,6 +359,9 @@ function Contenu({
 
         {jeSuisOrganisateur && !evenement.cancelledAt && (
           <ClotureDePhase
+            // Remonté à chaque phase : l'état d'une clôture ne doit jamais
+            // déborder sur la carte de la phase suivante.
+            key={evenement.phase}
             evenementId={evenement.id}
             phase={evenement.phase}
             creneaux={evenement.proposedDates

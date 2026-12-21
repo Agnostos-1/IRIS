@@ -195,12 +195,20 @@ export function isMealType(type: string): boolean {
   return MEAL_TYPES.some(t => type?.toLowerCase().includes(t.toLowerCase()))
 }
 
+// Un sous-type hérite du caractère « repas » de son parent : un « Japonais »
+// rangé sous « Restaurant » reste un restaurant. Sans cela, faute d'horaires
+// saisis, il était traité comme ouvert toute la journée et pouvait être placé
+// à 10 h.
+export function isMealActivity(act: Pick<DBActivity, 'type' | 'type_parent'>): boolean {
+  return isMealType(act.type) || (act.type_parent != null && isMealType(act.type_parent))
+}
+
 // ─── Opening / service windows ────────────────────────────────────────────────
 
 export function activityWindows(act: DBActivity, dayKey: string): { open: number; close: number }[] {
   const oh = act.opening_hours
   if (!oh || Object.keys(oh).length === 0) {
-    return isMealType(act.type) ? GENERIC_MEAL_WINDOWS : [{ open: 0, close: 24 * 60 }]
+    return isMealActivity(act) ? GENERIC_MEAL_WINDOWS : [{ open: 0, close: 24 * 60 }]
   }
   const h = oh[dayKey]
   if (!h) return []
