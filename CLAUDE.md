@@ -225,6 +225,11 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   c'est là qu'arrive un invité. « Plus tard » la range deux semaines. Lien aussi dans
   l'onglet Plus. Le lien d'invitation n'est pas détourné vers la page d'installation.
 - Plus tard : le bouton deviendra un lien vers la fiche Play Store (TWA).
+- Démarrage de l'appli installée : fond blanc dans le manifeste (l'écran de démarrage
+  d'Android posait l'icône blanche sur du noir), puis `Demarrage.tsx` prend le relais
+  avec le même logo, la spirale tournant autour de la pupille fixe, jusqu'à ce que la
+  page réponde ; seulement en `display-mode: standalone`. Icônes nettoyées de leurs
+  grains et logo de démarrage générés par `node scripts/icones-appli.mjs`.
 - Non vérifié sur téléphone.
 
 ## Connexion dans l'appli (depuis le 22/12/2026)

@@ -217,3 +217,76 @@
     animation: none !important;
   }
 }
+
+/* ── Écran de démarrage ───────────────────────────────────────────────────
+ * Seulement dans l'appli installée (display-mode: standalone). Il prend le
+ * relais de l'écran de démarrage d'Android, même fond blanc et même logo, et
+ * fait tourner la spirale autour de la pupille, fixe, jusqu'à ce que la page
+ * réponde (voir Demarrage.tsx). Le logo et la position de sa pupille viennent
+ * de demarrage-logo.css, généré par scripts/icones-appli.mjs.
+ */
+.iris-demarrage { display: none; }
+
+@media (display-mode: standalone) {
+  .iris-demarrage {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    background: #FFFFFF;
+    transition: opacity 280ms ease, visibility 0s linear 280ms;
+    /* Filet : si le script ne s'exécute jamais, l'écran s'efface seul. */
+    animation: iris-demarrage-secours 280ms ease 10s forwards;
+  }
+}
+
+.iris-demarrage.iris-demarrage-fini {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.iris-demarrage-logo {
+  --iris-demarrage-taille: 144px;
+  position: relative;
+  width: var(--iris-demarrage-taille);
+  height: var(--iris-demarrage-taille);
+}
+
+.iris-demarrage-logo > span {
+  position: absolute;
+  inset: 0;
+  background: var(--iris-demarrage-image) center / contain no-repeat;
+}
+
+/* Rayons en fraction du logo : la pupille mesure 0,140, le trait coloré le
+ * plus proche commence à 0,189 ; la pupille est décalée de 0,017 du centre de
+ * rotation. La coupure à 0,144-0,150 laisse la pupille entière d'un côté et
+ * tous les traits de l'autre, quel que soit l'angle. */
+.iris-demarrage-spirale {
+  -webkit-mask-image: radial-gradient(circle at var(--iris-demarrage-pupille),
+    transparent calc(var(--iris-demarrage-taille) * 0.144), #000 calc(var(--iris-demarrage-taille) * 0.150));
+  mask-image: radial-gradient(circle at var(--iris-demarrage-pupille),
+    transparent calc(var(--iris-demarrage-taille) * 0.144), #000 calc(var(--iris-demarrage-taille) * 0.150));
+  animation: iris-demarrage-tour 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.iris-demarrage-pupille {
+  -webkit-mask-image: radial-gradient(circle at var(--iris-demarrage-pupille),
+    #000 calc(var(--iris-demarrage-taille) * 0.144), transparent calc(var(--iris-demarrage-taille) * 0.150));
+  mask-image: radial-gradient(circle at var(--iris-demarrage-pupille),
+    #000 calc(var(--iris-demarrage-taille) * 0.144), transparent calc(var(--iris-demarrage-taille) * 0.150));
+}
+
+@keyframes iris-demarrage-tour {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes iris-demarrage-secours {
+  to { opacity: 0; visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-demarrage-spirale { animation: none; }
+}

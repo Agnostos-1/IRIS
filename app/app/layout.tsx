@@ -7,6 +7,7 @@
 
 import type { Metadata, Viewport } from 'next'
 import BottomNav from './_components/BottomNav'
+import Demarrage from './_components/Demarrage'
 import RegisterSW from './_components/RegisterSW'
 import './app-theme.css'
 
@@ -64,6 +65,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       <BottomNav />
       <RegisterSW />
+      <Demarrage />
     </div>
   )
 }
