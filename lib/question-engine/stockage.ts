@@ -63,6 +63,13 @@ export interface EtatParcours {
   repondues: number
   /** Dernière réponse, pour pouvoir l'annuler. */
   derniere: { question: string; reponse: string } | null
+  /**
+   * Profil de départ et réponses enregistrées : l'appli refait le même calcul
+   * (`prochaineQuestion`) pour afficher la question suivante sans attendre le
+   * serveur, et se recale sur ces valeurs en cas d'écart.
+   */
+  depart: ProfilDepart
+  reponses: Reponse[]
 }
 
 export type Resultat<T> =
@@ -94,12 +101,15 @@ export function etatDe(parcours: LigneParcours, lignes: LigneReponse[]): EtatPar
   const perime = parcours.version_banque !== VERSION_BANQUE
   const termine = parcours.termine_le !== null
   const derniere = lignes.at(-1)
+  const reponses = reponsesDe(parcours, lignes)
   return {
     parcours: { id: parcours.id, origine: parcours.origine, commence_le: parcours.commence_le, termine },
     perime,
-    question: perime || termine ? null : prochaineQuestion(parcours.depart, reponsesDe(parcours, lignes)),
+    question: perime || termine ? null : prochaineQuestion(parcours.depart, reponses),
     repondues: lignes.length,
     derniere: derniere ? { question: derniere.question, reponse: derniere.reponse } : null,
+    depart: parcours.depart,
+    reponses,
   }
 }
 

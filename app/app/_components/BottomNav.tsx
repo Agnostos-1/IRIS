@@ -54,6 +54,10 @@ const ONGLETS: Onglet[] = [
 export default function BottomNav() {
   const chemin = usePathname()
 
+  // Écrans plein écran : le jeu de cartes occupe tout l'écran, sans onglets
+  // (un appui sur un onglet en plein geste ferait quitter la partie).
+  if (chemin.startsWith('/app/profil/affiner')) return null
+
   return (
     <nav
       aria-label="Navigation principale"

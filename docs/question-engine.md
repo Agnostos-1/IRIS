@@ -230,6 +230,50 @@ compte de test, le 22/12/2026 : index et clés effectifs, valeur interdite
 refusée, clé publique des navigateurs refusée en lecture comme en écriture,
 effacement en cascade ; tout a été supprimé ensuite.
 
+## Écran de jeu (étape 4)
+
+Page `/app/profil/affiner` de l'appli (`app/app/_components/JeuCartes.tsx`,
+logique dans `app/app/_lib/jeu.ts`). `?origine=premier_lancement` est prévu pour
+l'étape 6 ; sans lui, la partie est une partie « Affiner ». L'écran occupe tout
+l'écran : barre d'onglets masquée, rafraîchissement par glissement désactivé
+(il entrerait en conflit avec le geste *Bof*).
+
+Gestes, chacun doublé d'un bouton :
+- carte seule : gauche *Pas pour moi*, bas *Bof*, droite *Ça me tente*, haut
+  *J'adore* ; la carte part au-delà d'un seuil (110 px au plus) ou sur un geste
+  vif, sinon elle revient. Bouton *Passer* en dessous ;
+- paire : glisser vers l'option préférée, ou la toucher ; boutons *Les deux me
+  vont*, *Aucun des deux*, *Passer* ;
+- au clavier : flèches, et retour arrière pour annuler.
+
+En tête : quitter, progression en cinq segments (un par étape du parcours,
+celui des goûts deux fois plus long) et annulation de la dernière réponse.
+
+Fluidité : la carte suivante est calculée sur le téléphone, avec le même code
+que le serveur, à partir du profil de départ et des réponses que les routes
+renvoient. Elle s'affiche donc sans attendre le réseau. Les envois partent en
+file, un à la fois, et chaque réponse du serveur est comparée à l'état attendu.
+Au moindre écart (coupure malgré un second essai, refus, partie close ailleurs,
+banque changée), l'appli reprend l'état du serveur et prévient que les
+dernières réponses vont être redemandées. Quitter attend la fin des envois
+(1,5 s au plus) ; la partie reprend ensuite là où elle en était.
+
+En fin de parcours, *Terminer* clôt la partie. Rien n'est encore appliqué au
+profil : c'est l'étape 5.
+
+Le jeu tutoie, comme les textes de la banque (décision du 22/12/2026), alors
+que le reste de l'appli vouvoie encore.
+
+Illustrations : `public/question-engine/<nom>.webp`. Tant qu'un fichier manque,
+la carte affiche un fond teinté avec le nom du type.
+
+Contrôlé dans le navigateur en taille téléphone, avec un faux serveur :
+parcours complet (34 réponses), quatre gestes, boutons, clavier, annulation,
+reprise après rechargement, serveur lent (1,5 s par appel), coupure sur une
+réponse alors que la suivante était déjà partie, thèmes clair et sombre. Le
+test des routes vérifie que la question calculée sur le téléphone est celle du
+serveur à chacun des 36 pas d'un parcours. Reste le test sur un vrai téléphone.
+
 ## Illustrations à générer
 
 21 images : une par type (16) et 5 variantes d'ambiance (restaurant et bar).
@@ -370,6 +414,10 @@ Générés depuis `banque.ts`. Tous provisoires.
 - Sous-types et types personnalisés : hors v1, le moteur reprend déjà la note du
   type parent. Les données sont à nettoyer avant de les intégrer (doublons,
   emoji dans une clé, sous-type « Sport » rangé sous Sport).
+- Étape 6 : quand la connexion a expiré, le proxy renvoie vers la page de
+  connexion avec le chemin seul dans `next`, sans ses paramètres :
+  `?origine=premier_lancement` serait perdu. Le premier lancement pourrait
+  plutôt être reconnu par le serveur (aucun parcours encore fait).
 - Les vitesses affichées dans la page Profil de l'appli (transports ~20 km/h,
   voiture ~30 km/h) diffèrent de celles du moteur (22 et 35 km/h).
 
@@ -378,7 +426,8 @@ Générés depuis `banque.ts`. Tous provisoires.
 1. Banque de questions et correspondance avec le profil — *fait*.
 2. Moteur de mise à jour et simulation par profils virtuels — *fait*.
 3. Stockage des réponses (table dédiée, SQL à exécuter) et route protégée — *fait*.
-4. Écran de glisser dans l'appli, textes provisoires, boutons équivalents.
+4. Écran de glisser dans l'appli, textes provisoires, boutons équivalents — *fait*
+   (test sur téléphone à faire).
 5. Récapitulatif « avant → après » et écriture du profil.
 6. Branchement : premier lancement (faits, puis jeu, puis récapitulatif) et
    bouton « Affiner mes préférences » dans le profil.
