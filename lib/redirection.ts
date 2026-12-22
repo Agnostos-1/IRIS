@@ -60,3 +60,21 @@ export function destinationInterne(
   if (!chemin.startsWith('/') || chemin.startsWith('//')) return parDefaut
   return chemin
 }
+
+/**
+ * Ajoute la destination `next` à un chemin d'authentification (« /auth/callback »,
+ * « /auth/login?error=… ») pour qu'elle survive à un aller-retour : lien reçu
+ * par email, échec du lien, nouvelle demande.
+ *
+ * Rien n'est ajouté quand la destination est celle par défaut : l'adresse reste
+ * alors exactement celle d'avant. Supabase compare l'adresse de retour d'un
+ * email à sa liste de Redirect URLs, et une entrée sans joker (comme
+ * http://localhost:3000/auth/callback) refuse la même adresse suivie de
+ * « ?next=… » : le lien renverrait vers la Site URL, donc la prod.
+ */
+export function avecNext(chemin: string, next: string | null | undefined): string {
+  const destination = destinationInterne(next)
+  if (destination === DESTINATION_PAR_DEFAUT) return chemin
+  const separateur = chemin.includes('?') ? '&' : '?'
+  return `${chemin}${separateur}next=${encodeURIComponent(destination)}`
+}

@@ -11,7 +11,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
-import { destinationInterne } from '@/lib/redirection'
+import { avecNext, destinationInterne } from '@/lib/redirection'
 
 function LoadingScreen() {
   return (
@@ -120,7 +120,7 @@ function ConfirmContent() {
             Ce lien de connexion a expiré ou a déjà été utilisé.
             Les liens magic link sont valables 1 heure.
           </p>
-          <a href="/auth/login" style={{
+          <a href={avecNext('/auth/login', next)} style={{
             display: 'inline-block',
             padding: '10px 24px',
             borderRadius: 10,

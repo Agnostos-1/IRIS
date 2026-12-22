@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
 import Link from 'next/link'
-import { destinationInterne } from '@/lib/redirection'
+import { avecNext, destinationInterne } from '@/lib/redirection'
 
 type Mode = 'password' | 'magic'
 type Status = 'idle' | 'loading' | 'sent' | 'error' | 'confirm-email'
@@ -48,6 +48,10 @@ export default function LoginPage() {
   // sortir du site après la connexion.
   const recherche = useSyncExternalStore(aucunAbonnement, rechercheNavigateur, rechercheServeur)
   const next = destinationInterne(new URLSearchParams(recherche).get('next'))
+  // Adresse de retour des emails (confirmation d'inscription, lien magique) :
+  // `next` y voyage, sans quoi on retombait sur /dashboard une fois le lien
+  // ouvert, en perdant l'invitation ou la page demandée.
+  const retourEmail = () => `${window.location.origin}${avecNext('/auth/callback', next)}`
 
   async function handlePassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -69,7 +73,7 @@ export default function LoginPage() {
         const { error } = await supabase.auth.signUp({
           email:    mail,
           password: passwd,
-          options:  { emailRedirectTo: `${window.location.origin}/auth/callback` },
+          options:  { emailRedirectTo: retourEmail() },
         })
         if (error) {
           setStatus('error')
@@ -120,7 +124,7 @@ export default function LoginPage() {
       const { error } = await supabase.auth.signInWithOtp({
         email: mail,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: retourEmail(),
           shouldCreateUser: true,
         },
       })
