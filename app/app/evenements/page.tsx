@@ -42,7 +42,7 @@ export default function EvenementsApp() {
         // dormait en arrière-plan, cas courant sur téléphone.
         throw new Error(
           reponse.status === 401
-            ? 'Votre session a expiré. Reconnectez-vous.'
+            ? 'Ta session a expiré. Reconnecte-toi.'
             : `Le serveur a répondu ${reponse.status}.`
         )
       }
@@ -55,7 +55,7 @@ export default function EvenementsApp() {
         nom: 'erreur',
         message: e instanceof Error && e.message
           ? e.message
-          : 'Connexion impossible. Vérifiez votre réseau.',
+          : 'Connexion impossible. Vérifie ton réseau.',
       })
     }
   }, [])
@@ -69,7 +69,7 @@ export default function EvenementsApp() {
   useEffect(() => { charger() }, [charger])
 
   return (
-    <Ecran titre="Événements" sousTitre="Ceux auxquels vous participez">
+    <Ecran titre="Événements" sousTitre="Ceux auxquels tu participes">
       <Link
         href="/app/evenements/nouveau"
         style={{
@@ -114,8 +114,8 @@ export default function EvenementsApp() {
             fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
             margin: 0, lineHeight: 1.6,
           }}>
-            Aucun événement pour l&apos;instant. Dès qu&apos;on vous invite à un
-            événement, ou que vous en créez un, il apparaît ici.
+            Aucun événement pour l&apos;instant. Dès qu&apos;on t&apos;invite à un
+            événement, ou que tu en crées un, il apparaît ici.
           </p>
         </Carte>
       )}
@@ -145,7 +145,7 @@ function Liste({ evenements }: { evenements: Evenement[] }) {
       {miens.length === 0 && (
         <Carte>
           <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', margin: 0, lineHeight: 1.6 }}>
-            Aucun événement en cours auquel vous participez.
+            Aucun événement en cours auquel tu participes.
           </p>
         </Carte>
       )}
@@ -179,8 +179,8 @@ function Liste({ evenements }: { evenements: Evenement[] }) {
           {ouvert && (
             <div style={{ display: 'grid', gap: 'var(--app-space-3)', marginTop: 'var(--app-space-2)' }}>
               <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', margin: 0, lineHeight: 1.6 }}>
-                Les disponibilités sont closes et vous ne participez pas : pas de réponse
-                à temps, ou indisponible à la date retenue. Vous pouvez en suivre le
+                Les disponibilités sont closes et tu ne participes pas : pas de réponse
+                à temps, ou indisponible à la date retenue. Tu peux en suivre le
                 déroulement.
               </p>
               {indisponibles.map(evenement => (

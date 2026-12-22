@@ -122,7 +122,7 @@ export async function chargerFiltre(evenementId: string): Promise<DonneesFiltre>
   const d = await reponse.json().catch(() => ({}))
   if (!reponse.ok) {
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : reponse.status === 404 ? 'Cet événement est introuvable.'
       : d.error ?? `Le serveur a répondu ${reponse.status}.`
     )

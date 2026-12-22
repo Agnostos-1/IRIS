@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
             </p>
             <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>
               Si un compte existe pour <strong style={{ color: '#4C1D95' }}>{email}</strong>,
-              vous recevrez un lien pour réinitialiser votre mot de passe.
+              tu recevras un lien pour réinitialiser ton mot de passe.
             </p>
             <Link href="/auth/login" style={{ fontSize: 13, color: '#7C3AED', textDecoration: 'underline' }}>
               Retour à la connexion
@@ -70,14 +70,14 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleSubmit}>
             <p style={{ fontSize: 13, color: '#64748B', marginBottom: 20, lineHeight: 1.6 }}>
-              Entrez votre adresse email et nous vous enverrons un lien pour réinitialiser votre mot de passe.
+              Entre ton adresse email et nous t&apos;enverrons un lien pour réinitialiser ton mot de passe.
             </p>
             <div style={{ marginBottom: 16 }}>
               <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>
                 Email
               </label>
               <input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="vous@exemple.com" required autoFocus
+                placeholder="toi@exemple.com" required autoFocus
                 disabled={status === 'loading'}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 10,

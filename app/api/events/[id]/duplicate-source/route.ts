@@ -44,7 +44,7 @@ export async function GET(
   try {
     autorise = await aAcces(adminSupabase, event, user)
   } catch {
-    return NextResponse.json({ error: 'Vérification de l\u2019accès impossible. Réessayez.' }, { status: 500 })
+    return NextResponse.json({ error: 'Vérification de l\u2019accès impossible. Réessaie.' }, { status: 500 })
   }
   if (!autorise) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
   const isOrganizer = event.created_by === user.id

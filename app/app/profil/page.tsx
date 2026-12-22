@@ -46,7 +46,7 @@ export default function ProfilApp() {
       const reponse = await fetch('/api/profile')
       if (!reponse.ok) {
         throw new Error(
-          reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+          reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
           : reponse.status === 404 ? 'Profil introuvable.'
           : `Le serveur a répondu ${reponse.status}.`
         )
@@ -111,7 +111,7 @@ export default function ProfilApp() {
   return (
     <Ecran
       titre="Profil"
-      sousTitre={enregistre?.display_name ?? 'Vos préférences et vos contraintes'}
+      sousTitre={enregistre?.display_name ?? 'Tes préférences et tes contraintes'}
     >
       {etat.nom === 'chargement' && (
         <Carte>
@@ -250,7 +250,7 @@ export default function ProfilApp() {
                   fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
                   margin: '4px 0 0', lineHeight: 1.5,
                 }}>
-                  Au-delà, votre score de distance chute fortement.
+                  Au-delà, ton score de distance chute fortement.
                 </p>
               </div>
             </Bloc>
@@ -550,14 +550,14 @@ function Preferences({
   const types = listerTypesActivite(prefs)
 
   return (
-    <Bloc titre="Vos goûts par type d'activité">
+    <Bloc titre="Tes goûts par type d'activité">
       <p style={{
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-4)', lineHeight: 1.5,
       }}>
-        Ces valeurs seront estimées à partir de vos réponses au questionnaire,
-        puis affinées par vos choix réels. Vous pouvez les régler vous-même à
-        tout moment : votre réglage fait foi.
+        Ces valeurs seront estimées à partir de tes réponses au questionnaire,
+        puis affinées par tes choix réels. Tu peux les régler toi-même à
+        tout moment : ton réglage fait foi.
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-4)' }}>
@@ -624,7 +624,7 @@ function Adresse({
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
       }}>
-        Point depuis lequel les distances sont calculées. Vous pourrez en
+        Point depuis lequel les distances sont calculées. Tu pourras en
         indiquer une autre ponctuellement, événement par événement.
       </p>
       <ChampAdresse libelle={zone} lat={lat} lng={lng} onChange={onChange} />
@@ -638,12 +638,12 @@ function Equite({ fairness }: { fairness: { riGlobal: number; hasHistory: boolea
   const arrondi = Math.round(ri * 100) / 100
 
   const explication = !fairness.hasHistory
-    ? "Vous n'avez pas encore d'historique : le coefficient reste neutre jusqu'à votre premier événement terminé."
+    ? "Tu n'as pas encore d'historique : le coefficient reste neutre jusqu'à ton premier événement terminé."
     : arrondi > 1
-    ? 'Vous avez été moins bien servi que la médiane par le passé. IRIS vous favorisera légèrement lors des prochains événements.'
+    ? 'Tu as été moins bien servi que la médiane par le passé. IRIS te favorisera légèrement lors des prochains événements.'
     : arrondi < 1
-    ? 'Vous avez été mieux servi que la médiane par le passé. Un léger rééquilibrage s\'appliquera lors des prochains événements.'
-    : 'Vous êtes actuellement dans la médiane du groupe.'
+    ? 'Tu as été mieux servi que la médiane par le passé. Un léger rééquilibrage s\'appliquera lors des prochains événements.'
+    : 'Tu es actuellement dans la médiane du groupe.'
 
   return (
     <Carte style={{

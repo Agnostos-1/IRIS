@@ -268,7 +268,7 @@ function FactorBadge({ label, value, weight, extra }: { label: string; value: nu
 function MyCalculationDetail({ f, organizerBudget }: { f: Finalist; organizerBudget: PageData['organizerBudget'] }) {
   if (!f.myUtility) return (
     <p style={{ fontSize: 12, color: '#94A3B8', fontStyle: 'italic' }}>
-      Vous n'êtes pas participant actif de ce scénario.
+      Tu n'es pas participant actif de ce scénario.
     </p>
   )
   const u = f.myUtility
@@ -293,8 +293,8 @@ function MyCalculationDetail({ f, organizerBudget }: { f: Finalist; organizerBud
           Coefficient d'équité appliqué : <strong>{u.ri.toFixed(2)}</strong>
           {u.ri === 1.0
             ? ' — neutre pour ce calcul.'
-            : u.ri > 1 ? ' — vous êtes légèrement favorisé suite à votre historique passé.' : ' — léger rééquilibrage suite à votre historique passé.'}
-          {' '}<span style={{ fontSize: 10, opacity: 0.8 }}>(combine l'historique de tous vos groupes liés à cet événement)</span>
+            : u.ri > 1 ? ' — tu es légèrement favorisé suite à ton historique passé.' : ' — léger rééquilibrage suite à ton historique passé.'}
+          {' '}<span style={{ fontSize: 10, opacity: 0.8 }}>(combine l'historique de tous tes groupes liés à cet événement)</span>
         </span>
       </div>
 
@@ -305,7 +305,7 @@ function MyCalculationDetail({ f, organizerBudget }: { f: Finalist; organizerBud
         }}>
           <span style={{ fontSize: 15 }}>⚡</span>
           <span style={{ fontSize: 12, color: '#713F12' }}>
-            Votre disponibilité conditionnelle (<strong>{u.probability}%</strong>) réduit votre poids dans le score de groupe à <strong>{Math.round(u.weight * 100)}%</strong> de celui d'une présence certaine — votre propre score individuel n'en est en revanche pas affecté.
+            Ta disponibilité conditionnelle (<strong>{u.probability}%</strong>) réduit ton poids dans le score de groupe à <strong>{Math.round(u.weight * 100)}%</strong> de celui d'une présence certaine — ton propre score individuel n'en est en revanche pas affecté.
           </span>
         </div>
       )}
@@ -341,7 +341,7 @@ function MyCalculationDetail({ f, organizerBudget }: { f: Finalist; organizerBud
               <td style={{ padding: '6px 8px', fontSize: 12, textAlign: 'center', color: '#4C1D95', fontWeight: 600 }}>
                 {pct(a.fA)}
                 {a.fAInherited && (
-                  <span title="Valeur héritée de votre note du type parent — jamais confirmée spécifiquement pour ce sous-type"
+                  <span title="Valeur héritée de ta note du type parent — jamais confirmée spécifiquement pour ce sous-type"
                     style={{
                       marginLeft: 4, fontSize: 9, color: '#B45309', background: '#FEF3C7',
                       padding: '1px 5px', borderRadius: 5, cursor: 'help',
@@ -598,7 +598,7 @@ export default function ParetoPage() {
             marginBottom: 20, padding: '8px 14px', borderRadius: 10,
             background: '#F5F3FF', border: '1px solid #DDD6FE', fontSize: 12,
           }}>
-            <span style={{ color: '#7C3AED', fontWeight: 700 }}>⚖️ Détail de votre Rᵢ :</span>
+            <span style={{ color: '#7C3AED', fontWeight: 700 }}>⚖️ Détail de ton Rᵢ :</span>
             {myRiBreakdown.perGroup.map(g => (
               <span key={g.groupId} style={{ color: '#4C1D95' }}>
                 👥 {g.groupName} <strong>{g.ri.toFixed(2)}</strong>

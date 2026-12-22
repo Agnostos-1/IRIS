@@ -147,7 +147,7 @@ export default function NouvelEvenementApp() {
           }}>
             Un événement appartient toujours à un groupe — c&apos;est ce qui permet
             de suivre l&apos;historique et de calculer l&apos;équité entre participants.
-            Créez-en un pour commencer.
+            Crées-en un pour commencer.
           </p>
           <CreationGroupe
             onCree={groupe => {
@@ -182,7 +182,7 @@ export default function NouvelEvenementApp() {
               value={description}
               onChange={e => setDescription(e.target.value)}
               rows={3}
-              placeholder="Ce que vous avez en tête, le contexte, ce qu'il faut prévoir…"
+              placeholder="Ce que tu as en tête, le contexte, ce qu'il faut prévoir…"
               style={{ ...champStyle, resize: 'vertical', lineHeight: 1.5 }}
             />
           </Bloc>
@@ -278,7 +278,7 @@ export default function NouvelEvenementApp() {
                 fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
                 margin: 'var(--app-space-3) 0 0', lineHeight: 1.5,
               }}>
-                Proposez une ou plusieurs dates. Les participants indiqueront
+                Propose une ou plusieurs dates. Les participants indiqueront
                 ensuite lesquelles leur conviennent.
               </p>
             ) : (
@@ -341,7 +341,7 @@ export default function NouvelEvenementApp() {
             <span style={{
               fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6,
             }}>
-              Une fois l&apos;événement créé, vous pourrez inviter par lien, par
+              Une fois l&apos;événement créé, tu pourras inviter par lien, par
               QR code ou par partage — et régler budget, échéance et relance
               depuis sa page.
             </span>
@@ -520,7 +520,7 @@ function CreationGroupe({ onCree }: { onCree: (groupe: Groupe) => void }) {
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: 'var(--app-space-2) 0 var(--app-space-3)', lineHeight: 1.5,
       }}>
-        Vous pourrez ensuite inviter ses membres par lien, depuis la page du
+        Tu pourras ensuite inviter ses membres par lien, depuis la page du
         groupe. C&apos;est le moyen le plus simple : pas de courriel à saisir, et
         rien qui risque d&apos;atterrir en indésirable.
       </p>

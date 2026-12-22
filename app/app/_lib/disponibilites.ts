@@ -72,7 +72,7 @@ export async function enregistrerDisponibilites(
     const donnees = await reponse.json().catch(() => ({}))
     throw new Error(
       reponse.status === 401
-        ? 'Votre session a expiré. Reconnectez-vous.'
+        ? 'Ta session a expiré. Reconnecte-toi.'
         : donnees.error ?? `Enregistrement impossible (${reponse.status}).`
     )
   }
@@ -96,7 +96,7 @@ export async function enregistrerBudgetDepart(
     const donnees = await reponse.json().catch(() => ({}))
     throw new Error(
       reponse.status === 401
-        ? 'Votre session a expiré. Reconnectez-vous.'
+        ? 'Ta session a expiré. Reconnecte-toi.'
         : donnees.error ?? `Enregistrement impossible (${reponse.status}).`
     )
   }

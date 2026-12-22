@@ -49,7 +49,7 @@ export default async function JoinPage({
           </h1>
           <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>
             Ce lien d'invitation est invalide ou a expiré.
-            Vérifiez l'URL ou contactez l'organisateur.
+            Vérifie l'URL ou contacte l'organisateur.
           </p>
           <Link href="/" style={{
             display: 'inline-block', padding: '10px 22px', borderRadius: 10,

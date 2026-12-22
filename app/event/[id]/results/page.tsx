@@ -494,9 +494,9 @@ export default function ResultsPage() {
 
           <p style={{ fontSize: 13, color: '#4C1D95', margin: '0 0 12px', lineHeight: 1.6 }}>
             {!myUtility || myUtility.ri === 1.0
-              ? 'Aucune compensation ne vous a été appliquée pour ce résultat — coefficient neutre (1.0) au global.'
+              ? 'Aucune compensation ne t\u2019a été appliquée pour ce résultat — coefficient neutre (1.0) au global.'
               : myUtility.ri > 1
-              ? `Un coefficient d'équité combiné de ${myUtility.ri.toFixed(2)} a été appliqué en votre faveur pour ce résultat.`
+              ? `Un coefficient d'équité combiné de ${myUtility.ri.toFixed(2)} a été appliqué en ta faveur pour ce résultat.`
               : `Un coefficient d'équité combiné de ${myUtility.ri.toFixed(2)} a été appliqué pour ce résultat, en légère faveur des autres.`}
             {' '}Le détail exact, groupe par groupe et au global, est ci-dessous.
           </p>
@@ -567,7 +567,7 @@ export default function ResultsPage() {
               )}
 
               <p style={{ fontSize: 10, color: '#94A3B8', margin: '8px 0 0' }}>
-                "Appliqué" = ce qui a servi au calcul de ce résultat. "Mis à jour" = ce qui s'appliquera au prochain événement. Une hausse (🟢) vous favorisera davantage la prochaine fois ; une baisse (🟠) tempérera légèrement en faveur des autres.
+                "Appliqué" = ce qui a servi au calcul de ce résultat. "Mis à jour" = ce qui s'appliquera au prochain événement. Une hausse (🟢) te favorisera davantage la prochaine fois ; une baisse (🟠) tempérera légèrement en faveur des autres.
               </p>
               <p style={{ fontSize: 10, color: '#94A3B8', margin: '4px 0 0' }}>
                 Ce coefficient se base sur la médiane ci-dessus, pas sur la "Satisfaction du groupe" affichée en haut de page (moyenne géométrique pondérée, utilisée pour choisir le scénario) — les deux mesures sont différentes et ne bougent pas forcément ensemble.

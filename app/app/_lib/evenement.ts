@@ -60,8 +60,8 @@ export async function listerGroupes(): Promise<Groupe[]> {
   if (!reponse.ok) {
     throw new Error(
       reponse.status === 401
-        ? 'Votre session a expiré. Reconnectez-vous.'
-        : `Impossible de charger vos groupes (${reponse.status}).`
+        ? 'Ta session a expiré. Reconnecte-toi.'
+        : `Impossible de charger tes groupes (${reponse.status}).`
     )
   }
   const donnees: {

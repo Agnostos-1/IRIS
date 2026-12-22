@@ -301,7 +301,7 @@ export async function POST(
   const finalists = figes.finalists
 
   if (!figes.voterIds.includes(user.id)) {
-    return NextResponse.json({ error: 'Vous ne faites pas partie des participants de ce vote.' }, { status: 403 })
+    return NextResponse.json({ error: 'Tu ne fais pas partie des participants de ce vote.' }, { status: 403 })
   }
 
   const validIds = new Set([...finalists.map(f => f.scenario.id), NONE_OPTION])

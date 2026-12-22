@@ -68,7 +68,7 @@ function InvitationIntrouvable() {
           margin: '0 0 var(--app-space-4)', lineHeight: 1.5,
         }}>
           Ce lien d&apos;invitation est invalide ou l&apos;événement n&apos;existe plus.
-          Vérifiez le lien ou demandez-en un nouveau à l&apos;organisateur.
+          Vérifie le lien ou demandes-en un nouveau à l&apos;organisateur.
         </p>
         <Link href="/app" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',

@@ -65,7 +65,7 @@ export default function DetailEvenementApp() {
       const reponse = await fetch(`/api/events/${params.id}`)
       if (!reponse.ok) {
         throw new Error(
-          reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+          reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
           : reponse.status === 404 ? 'Cet événement est introuvable.'
           : `Le serveur a répondu ${reponse.status}.`
         )
@@ -238,8 +238,8 @@ function Contenu({
         <Carte style={{ marginBottom: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
           <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
             {evenement.myParticipation === 'sansReponse'
-              ? 'Vous ne participez pas à cet événement : vous n\u2019aviez pas répondu avant la clôture des disponibilités. Vous pouvez suivre son déroulement.'
-              : 'Vous ne participez pas à cet événement : vous n\u2019étiez pas disponible à la date retenue. Vous pouvez suivre son déroulement.'}
+              ? 'Tu ne participes pas à cet événement : tu n\u2019avais pas répondu avant la clôture des disponibilités. Tu peux suivre son déroulement.'
+              : 'Tu ne participes pas à cet événement : tu n\u2019étais pas disponible à la date retenue. Tu peux suivre son déroulement.'}
           </span>
         </Carte>
       )}

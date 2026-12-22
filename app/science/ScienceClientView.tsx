@@ -48,7 +48,7 @@ export function ScienceClientView({ initialData }: { initialData: any }) {
             Documentation Scientifique Approfondie
           </h2>
           <p className="text-slate-500 text-sm mt-2">
-            Étude détaillée des 5 piliers axiomatiques fondant le protocole IRIS. Cliquez sur les bulles du graphe interactif ci-dessus pour accéder directement aux sections de recherche.
+            Étude détaillée des 5 piliers axiomatiques fondant le protocole IRIS. Clique sur les bulles du graphe interactif ci-dessus pour accéder directement aux sections de recherche.
           </p>
         </div>
 

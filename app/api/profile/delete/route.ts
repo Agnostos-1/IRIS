@@ -40,7 +40,7 @@ export async function DELETE(request: Request) {
   const missingGroup = (ownedGroups ?? []).find(g => !transferredGroupIds.has(g.id))
   const missingEvent = (ownedEvents ?? []).find(e => !transferredEventIds.has(e.id))
   if (missingGroup || missingEvent) {
-    return NextResponse.json({ error: 'Certains groupes ou événements que vous possédez n\'ont pas de transfert prévu.' }, { status: 400 })
+    return NextResponse.json({ error: 'Certains groupes ou événements que tu possèdes n\'ont pas de transfert prévu.' }, { status: 400 })
   }
 
   // Applique les transferts

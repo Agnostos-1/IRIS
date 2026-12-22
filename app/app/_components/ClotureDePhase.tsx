@@ -95,7 +95,7 @@ export default function ClotureDePhase({
           fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
           margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
         }}>
-          Choisissez la date retenue. Elle sera verrouillée, et l&apos;événement
+          Choisis la date retenue. Elle sera verrouillée, et l&apos;événement
           passera à la proposition d&apos;activités.
         </p>
 
@@ -257,8 +257,8 @@ export default function ClotureDePhase({
           fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
           margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
         }}>
-          Parcourez les scénarios possibles, puis validez la liste depuis leur
-          écran — ou rouvrez les activités si elle ne convient pas.
+          Parcours les scénarios possibles, puis valide la liste depuis leur
+          écran — ou rouvre les activités si elle ne convient pas.
         </p>
         <Link
           href={`/app/evenements/${evenementId}/scenarios`}
@@ -287,8 +287,8 @@ export default function ClotureDePhase({
           fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
           margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
         }}>
-          Le filtre d&apos;équité a retenu les finalistes. Ouvrez le vote depuis
-          leur écran — ou retenez directement le scénario s&apos;il est seul.
+          Le filtre d&apos;équité a retenu les finalistes. Ouvre le vote depuis
+          leur écran — ou retiens directement le scénario s&apos;il est seul.
         </p>
         <Link
           href={`/app/evenements/${evenementId}/filtre`}
@@ -311,7 +311,7 @@ export default function ClotureDePhase({
       <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
         <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
           Le vote se clôt tout seul, dès que tout le monde a voté ou à
-          l&apos;échéance. Vous n&apos;avez rien à faire de plus.
+          l&apos;échéance. Tu n&apos;as rien à faire de plus.
         </span>
       </Carte>
     )

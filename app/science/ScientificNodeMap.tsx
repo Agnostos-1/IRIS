@@ -124,7 +124,7 @@ export default function ScientificNodeMap() {
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-violet-700">Carte interactive</div>
             <h3 className="text-xl font-bold text-slate-900">Les fondements scientifiques d’IRIS</h3>
-            <p className="text-sm text-slate-500 mt-1">Survolez chaque discipline pour découvrir sa contribution au modèle.</p>
+            <p className="text-sm text-slate-500 mt-1">Survole chaque discipline pour découvrir sa contribution au modèle.</p>
           </div>
           <div className="hidden md:flex items-center gap-4 text-xs text-slate-500">
             <span>● Discipline</span>
@@ -417,7 +417,7 @@ export default function ScientificNodeMap() {
             <div>
               <h3 className="text-xl font-bold text-slate-900 mb-3">Explorer le modèle</h3>
               <p className="text-sm text-slate-500 leading-relaxed">
-                Survolez une discipline du diagramme pour découvrir ses fondements scientifiques, ses limites et la façon dont elle contribue à l'algorithme IRIS.
+                Survole une discipline du diagramme pour découvrir ses fondements scientifiques, ses limites et la façon dont elle contribue à l'algorithme IRIS.
               </p>
             </div>
           </div>

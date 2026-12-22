@@ -567,8 +567,8 @@ export default function ScenariosPage() {
           <div style={{ marginTop: 32, padding: '20px 22px', borderRadius: 14, background: 'white', border: '2px solid #DDD6FE' }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, color: '#4C1D95', margin: '0 0 8px' }}>Panel organisateur</h2>
             <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 16px', lineHeight: 1.6 }}>
-              La liste des scénarios vous convient ? Validez pour passer au filtre
-              Pareto (calcul des utilités et sélection des finalistes). Sinon, revenez
+              La liste des scénarios te convient ? Valide pour passer au filtre
+              Pareto (calcul des utilités et sélection des finalistes). Sinon, reviens
               aux activités pour ajuster la liste. Une fois validée, personne ne
               pourra plus revenir en arrière, sauf s&apos;il ne reste aucun finaliste.
             </p>

@@ -109,7 +109,7 @@ export default function ReglagesOrganisateur({
 
           <Interrupteur
             titre="Invitations ouvertes"
-            aide="Permet à tous les participants d'inviter, et pas seulement à vous."
+            aide="Permet à tous les participants d'inviter, et pas seulement à toi."
             actif={brouillon.openInvite}
             onChange={v => modifier({ openInvite: v })}
           />
@@ -149,7 +149,7 @@ export default function ReglagesOrganisateur({
             actif={brouillon.autoReminder}
             onChange={v => modifier({ autoReminder: v })}
             desactive={!brouillon.deadline}
-            raisonDesactive="Fixez d'abord une échéance."
+            raisonDesactive="Fixe d'abord une échéance."
           />
 
           <div style={{ minWidth: 0 }}>

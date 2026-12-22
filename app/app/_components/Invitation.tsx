@@ -43,14 +43,14 @@ export default function Invitation({
     try {
       await navigator.share({
         title: `Invitation IRIS — ${nomEvenement}`,
-        text: `Rejoignez « ${nomEvenement} » sur IRIS pour indiquer vos disponibilités.`,
+        text: `Rejoins « ${nomEvenement} » sur IRIS pour indiquer tes disponibilités.`,
         url: lien,
       })
     } catch (e) {
       // L'abandon volontaire de la feuille de partage lève aussi une erreur :
       // on ne la signale pas comme un échec.
       if (e instanceof DOMException && e.name === 'AbortError') return
-      setErreur("Le partage n'a pas abouti. Copiez le lien à la place.")
+      setErreur("Le partage n'a pas abouti. Copie le lien à la place.")
     }
   }
 
@@ -60,7 +60,7 @@ export default function Invitation({
       setCopie(true)
       setTimeout(() => setCopie(false), 2000)
     } else {
-      setErreur('Copie impossible. Sélectionnez le lien ci-dessous à la main.')
+      setErreur('Copie impossible. Sélectionne le lien ci-dessous à la main.')
     }
   }
 
@@ -78,7 +78,7 @@ export default function Invitation({
         margin: '0 0 var(--app-space-4)', lineHeight: 1.5,
       }}>
         Aucun courriel n&apos;est envoyé : la personne reçoit le lien par le moyen
-        que vous choisissez.
+        que tu choisis.
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>

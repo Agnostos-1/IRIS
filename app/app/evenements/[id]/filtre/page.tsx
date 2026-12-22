@@ -139,7 +139,7 @@ function Contenu({ donnees }: { donnees: DonneesFiltre }) {
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-5)', lineHeight: 1.6,
       }}>
-        Vous voyez votre propre satisfaction et celle du groupe, jamais celle
+        Tu vois ta propre satisfaction et celle du groupe, jamais celle
         d&apos;un autre participant.
       </p>
 
@@ -232,21 +232,21 @@ function MonCoefficient({ monRi }: { monRi: DonneesFiltre['monRi'] }) {
   return (
     <Carte style={{ padding: 'var(--app-space-4)' }}>
       <h2 style={{ ...titreSection, margin: '0 0 var(--app-space-3)' }}>
-        Votre coefficient d&apos;équité (Rᵢ)
+        Ton coefficient d&apos;équité (Rᵢ)
       </h2>
       <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>
         {monRi.perGroup.map(g => (
           <LigneValeur key={g.groupId} cle={g.groupName} valeur={coefficient(g.ri)} />
         ))}
-        <LigneValeur cle="Tous vos événements" valeur={coefficient(monRi.global)} />
+        <LigneValeur cle="Tous tes événements" valeur={coefficient(monRi.global)} />
       </div>
       <p style={{
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: 'var(--app-space-3) 0 0', lineHeight: 1.6,
       }}>
-        À 1,00, il est neutre. Au-dessus, vos derniers événements vous ont moins
-        satisfait que la médiane des participants : votre score est un peu relevé.
-        En dessous, ils vous ont davantage satisfait : il est un peu modéré.
+        À 1,00, il est neutre. Au-dessus, tes derniers événements t&apos;ont moins
+        satisfait que la médiane des participants : ton score est un peu relevé.
+        En dessous, ils t&apos;ont davantage satisfait : il est un peu modéré.
       </p>
     </Carte>
   )
@@ -312,7 +312,7 @@ function CarteFinaliste({
           display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--app-space-2)',
           marginTop: 'var(--app-space-3)',
         }}>
-          <Score libelle="Vous" valeur={f.myUtility ? pourcent(f.myUtility.value) : '—'} />
+          <Score libelle="Toi" valeur={f.myUtility ? pourcent(f.myUtility.value) : '—'} />
           <Score libelle="Groupe" valeur={pourcent(f.groupScore)} />
         </div>
 
@@ -365,7 +365,7 @@ function DetailCalcul({
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: 'var(--app-space-4) 0 0', lineHeight: 1.6,
       }}>
-        Vous ne participez pas à ce scénario : il n&apos;a pas de score pour vous.
+        Tu ne participes pas à ce scénario : il n&apos;a pas de score pour toi.
       </p>
     )
   }
@@ -381,7 +381,7 @@ function DetailCalcul({
   return (
     <div style={{ marginTop: 'var(--app-space-5)' }}>
       <h3 style={{ ...titreSection, margin: '0 0 var(--app-space-3)' }}>
-        Votre détail de calcul
+        Ton détail de calcul
       </h3>
 
       {u.availStatus === 'cond' && (
@@ -389,9 +389,9 @@ function DetailCalcul({
           fontSize: 'var(--app-text-xs)', color: 'var(--app-warning)',
           margin: '0 0 var(--app-space-3)', lineHeight: 1.6,
         }}>
-          Votre disponibilité est conditionnelle
+          Ta disponibilité est conditionnelle
           {u.probability != null ? ` (${Math.round(u.probability * 100)} % de chances)` : ''}
-          {' '}: votre avis pèse un peu moins dans le score du groupe. Votre propre
+          {' '}: ton avis pèse un peu moins dans le score du groupe. Ton propre
           score n&apos;en est pas affecté.
         </p>
       )}
@@ -470,7 +470,7 @@ function DetailCalcul({
           borderTop: '1px solid var(--app-border-strong)', paddingTop: 6, marginTop: 2,
           fontSize: 'var(--app-text-sm)', fontWeight: 800, color: 'var(--app-text)',
         }}>
-          <span>Votre score</span>
+          <span>Ton score</span>
           <span>{pourcent(u.value)}</span>
         </div>
         {plafonne && (
@@ -612,7 +612,7 @@ function Legende() {
       </span>
       <span style={item}>
         <span style={{ width: 3, height: 14, borderRadius: 2, background: 'var(--app-accent)' }} />
-        Vous
+        Toi
       </span>
       <span style={item}>
         <span style={{ width: 2, height: 14, borderRadius: 1, background: 'var(--app-text)' }} />
@@ -665,7 +665,7 @@ function LigneScenario({ scenario: s, seuil }: { scenario: ScenarioEvalue; seuil
       </div>
       <div style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)', marginTop: 4 }}>
         Groupe {pourcent(s.groupScore)}
-        {s.myScore != null ? ` · Vous ${pourcent(s.myScore)}` : ' · Vous n\u2019y participez pas'}
+        {s.myScore != null ? ` · Toi ${pourcent(s.myScore)}` : ' · Tu n\u2019y participes pas'}
       </div>
     </div>
   )
@@ -709,7 +709,7 @@ function Poursuite({
   }
 
   const explication = aucun
-    ? 'Aucun scénario ne peut être retenu. Rouvrez les activités pour en proposer d\u2019autres ; un budget relevé depuis le site comptera à la prochaine validation des scénarios.'
+    ? 'Aucun scénario ne peut être retenu. Rouvre les activités pour en proposer d\u2019autres ; un budget relevé depuis le site comptera à la prochaine validation des scénarios.'
     : gagnantDirect
     ? 'Un seul finaliste : il peut être retenu sans vote. N\u2019importe quel participant peut le faire.'
     : `N\u2019importe quel participant peut ouvrir le vote : chacun classera les ${finalistes.length} finalistes.`

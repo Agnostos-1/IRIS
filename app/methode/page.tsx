@@ -282,7 +282,7 @@ export default async function MethodePage() {
 		  </h2>
 
 		  <p className="text-slate-600 text-base md:text-lg leading-relaxed">
-			IRIS ne demande pas uniquement quelles activités vous aimez. Le système cherche à comprendre les critères qui influencent réellement vos choix afin de comparer des scénarios très différents sur une base commune.
+			IRIS ne demande pas uniquement quelles activités tu aimes. Le système cherche à comprendre les critères qui influencent réellement tes choix afin de comparer des scénarios très différents sur une base commune.
 		  </p>
 		</div>
 
@@ -841,7 +841,7 @@ export default async function MethodePage() {
 			</h4>
 
 			<p className="leading-relaxed text-slate-600 text-sm md:text-base mb-6">
-			  Les compromis passés au sein d&apos;un groupe donné pèsent le plus dans son propre calcul. Ce que vous avez cédé dans un cercle d&apos;amis reste d&apos;abord une affaire de ce cercle-là.
+			  Les compromis passés au sein d&apos;un groupe donné pèsent le plus dans son propre calcul. Ce que tu as cédé dans un cercle d&apos;amis reste d&apos;abord une affaire de ce cercle-là.
 			</p>
 		  </div>
 
@@ -869,14 +869,14 @@ export default async function MethodePage() {
 			</h4>
 
 			<p className="leading-relaxed text-slate-600 text-sm md:text-base mb-6">
-			  IRIS peut prendre en compte l&apos;ensemble de vos participations. Une personne qui fait de nombreux compromis transversaux voit cet effort lissé et valorisé au fil du temps.
+			  IRIS peut prendre en compte l&apos;ensemble de tes participations. Une personne qui fait de nombreux compromis transversaux voit cet effort lissé et valorisé au fil du temps.
 
 			</p>
 		  </div>
 
 		  <div className="pt-4 border-t border-purple-100/60 text-xs font-semibold text-purple-700 flex items-center gap-2">
 			<span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
-			Poids complémentaire : votre historique sur tous vos groupes
+			Poids complémentaire : ton historique sur tous tes groupes
 		  </div>
 		</div>
 

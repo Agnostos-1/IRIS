@@ -219,8 +219,8 @@ export default function HomePage() {
               {
                 n: '1',
                 icon: '📅',
-                title: 'Créez l\'événement',
-                desc: 'Proposez des dates, invitez votre groupe par lien, QR code ou notification.',
+                title: 'Crée l\'événement',
+                desc: 'Propose des dates, invite ton groupe par lien, QR code ou notification.',
               },
               {
                 n: '2',

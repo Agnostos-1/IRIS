@@ -516,8 +516,8 @@ export default async function HomePage() {
             Explorer la méthode par l&apos;usage
           </h2>
           <p style={{ fontSize: 16, lineHeight: 1.8, color: '#64748B', maxWidth: 620, margin: '0 auto 36px' }}>
-            La meilleure façon de comprendre IRIS reste de l&apos;utiliser. Créez un
-            événement, invitez quelques participants, et observez comment des préférences
+            La meilleure façon de comprendre IRIS reste de l&apos;utiliser. Crée un
+            événement, invite quelques participants, et observe comment des préférences
             individuelles se transforment en décision collective lisible et transparente.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 14, flexWrap: 'wrap' }}>

@@ -121,7 +121,7 @@ export async function calculerFiltre(
   const result = computeParetoResult(scenarios, riMap, budgetGlobal)
   if (scenarios.length === 0) {
     // Le message du moteur parlerait d'une marge élargie : il n'y a rien à filtrer.
-    result.message = 'Aucun scénario possible avec ces activités : rouvrez les activités pour en proposer d\u2019autres.'
+    result.message = 'Aucun scénario possible avec ces activités : rouvre les activités pour en proposer d\u2019autres.'
   }
 
   return { result, totalScenarios: scenarios.length, effectiveGroupIds, budgetGlobal }

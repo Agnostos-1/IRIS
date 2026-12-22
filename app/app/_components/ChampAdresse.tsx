@@ -106,7 +106,7 @@ export default function ChampAdresse({
 
       {recherche === 'vide' && (
         <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)', margin: 'var(--app-space-3) 0 0' }}>
-          Aucune adresse trouvée. Essayez d&apos;être plus précis, avec la ville.
+          Aucune adresse trouvée. Essaie d&apos;être plus précis, avec la ville.
         </p>
       )}
       {recherche === 'echec' && (

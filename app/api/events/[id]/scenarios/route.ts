@@ -40,7 +40,7 @@ export async function GET(
 
   const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
   if (!activities?.length) {
-    return NextResponse.json({ error: 'Aucune activité — revenez à la phase Activités.' }, { status: 400 })
+    return NextResponse.json({ error: 'Aucune activité — reviens à la phase Activités.' }, { status: 400 })
   }
 
   const groupIds: string[] = event.group_ids ?? []
@@ -238,7 +238,7 @@ export async function PATCH(
 const PHASE_SCENARIOS = 4
 const PHASE_FILTRE = 5
 const PHASES_RETOUR_POSSIBLE = [4, 5]
-const AVANCE_ENTRE_TEMPS = 'L\u2019événement a avancé entre-temps. Rechargez la page.'
+const AVANCE_ENTRE_TEMPS = 'L\u2019événement a avancé entre-temps. Recharge la page.'
 
 function refusValidation(phase: number): string {
   if (phase < PHASE_SCENARIOS) return 'Les activités ne sont pas encore clôturées : il n\u2019y a pas de scénarios à valider.'

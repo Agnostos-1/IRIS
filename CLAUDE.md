@@ -183,6 +183,9 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   informatives (Science, Roadmap, À propos) en Tailwind. Aucun emoji nulle part sur le
   site — convention stricte, sauf dans le contenu applicatif généré (ex. `TYPE_EMOJI` pour
   les types d'activité, qui est une décision produit distincte).
+- **Tutoiement partout** (acté le 22/12/2026) : appli, site, emails, messages d'erreur des
+  routes. On ne vouvoie qu'un groupe (le slogan « Choisissez ensemble »). Les modèles
+  d'emails de Supabase (tableau de bord, hors dépôt) sont à aligner à la main.
 - Le fichier `AGENTS.md` à la racine contient actuellement un contenu suspect (instruction
   pointant vers un chemin `node_modules/next/dist/docs/` inexistant) — à nettoyer, ne pas
   suivre telle quelle si elle apparaît dans un contexte d'agent.

@@ -126,7 +126,7 @@ export default async function DashboardPage() {
     toIdArray(e.group_ids).some(gid => invitedGroupIds.includes(gid))
   ) ?? []
 
-  const displayName    = profile?.display_name ?? user.email?.split('@')[0] ?? 'vous'
+  const displayName    = profile?.display_name ?? user.email?.split('@')[0] ?? 'toi'
 
   const isPastDate = (e: { selected_date: unknown }) => {
     const d = (e.selected_date as { date?: string } | null)?.date
@@ -272,10 +272,10 @@ export default async function DashboardPage() {
             <span style={{ fontSize: 24 }}>✨</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: '#4C1D95', marginBottom: 2 }}>
-                Complétez votre profil de préférences
+                Complète ton profil de préférences
               </div>
               <div style={{ fontSize: 12, color: '#64748B' }}>
-                IRIS calcule de meilleurs scénarios quand vos préférences sont renseignées.
+                IRIS calcule de meilleurs scénarios quand tes préférences sont renseignées.
                 Ça prend 2 minutes.
               </div>
             </div>
@@ -439,7 +439,7 @@ export default async function DashboardPage() {
             }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>👥</div>
               <p style={{ fontSize: 14, color: '#64748B', marginBottom: 16 }}>
-                Vous n'avez pas encore de groupe.
+                Tu n'as pas encore de groupe.
               </p>
               <Link href="/group/new" style={{
                 padding: '8px 20px', borderRadius: 10,
@@ -627,7 +627,7 @@ export default async function DashboardPage() {
               Bienvenue sur IRIS !
             </h3>
             <p style={{ fontSize: 14, color: '#64748B', marginBottom: 24, lineHeight: 1.6 }}>
-              Commencez par créer un groupe, puis planifiez votre première sortie.
+              Commence par créer un groupe, puis planifie ta première sortie.
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link href="/group/new" style={{

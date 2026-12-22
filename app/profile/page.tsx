@@ -416,7 +416,7 @@ export default function ProfilePage() {
           </h1>
           <p style={{ fontSize: 14, color: '#64748B', margin: 0 }}>
             Ces informations permettent à IRIS de calculer les scénarios
-            les plus adaptés pour vous. Vous pouvez les ajuster
+            les plus adaptés pour toi. Tu peux les ajuster
             pour chaque événement.
           </p>
         </div>
@@ -430,18 +430,18 @@ export default function ProfilePage() {
             <span style={{ fontSize: 22 }}>⚖️</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#4C1D95' }}>
-                Votre coefficient d'équité global : {fairness.riGlobal.toFixed(2)}
+                Ton coefficient d'équité global : {fairness.riGlobal.toFixed(2)}
               </div>
               <div style={{ fontSize: 11, color: '#6D28D9', marginTop: 2 }}>
-                Calculé sur l'ensemble de vos participations, tous groupes confondus.
+                Calculé sur l'ensemble de tes participations, tous groupes confondus.
                 {' '}
                 {(() => {
                   const rounded = Math.round(fairness.riGlobal * 100) / 100
                   return rounded > 1
-                    ? 'Vous serez légèrement favorisé lors des prochains événements.'
+                    ? 'Tu seras légèrement favorisé lors des prochains événements.'
                     : rounded < 1
-                    ? 'Un léger rééquilibrage en votre défaveur s\'appliquera lors des prochains événements.'
-                    : 'Vous êtes actuellement dans la médiane.'
+                    ? 'Un léger rééquilibrage en ta défaveur s\'appliquera lors des prochains événements.'
+                    : 'Tu es actuellement dans la médiane.'
                 })()}
               </div>
             </div>
@@ -503,7 +503,7 @@ export default function ProfilePage() {
               fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 8,
             }}>
               Mon adresse de départ
-              <Tooltip text="Adresse ou ville d'où vous partez généralement. Utilisée pour calculer les distances vers les activités. Sélectionnez dans la liste pour géolocaliser précisément." />
+              <Tooltip text="Adresse ou ville d'où tu pars généralement. Utilisée pour calculer les distances vers les activités. Sélectionne dans la liste pour géolocaliser précisément." />
             </label>
             <AddressAutocomplete
               value={zone}
@@ -552,7 +552,7 @@ export default function ProfilePage() {
               fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 8,
             }}>
               Distance maximale confortable
-              <Tooltip text="Distance au-delà de laquelle votre score de satisfaction diminue exponentiellement. Paramètre Dm dans le calcul IRIS." />
+              <Tooltip text="Distance au-delà de laquelle ton score de satisfaction diminue exponentiellement. Paramètre Dm dans le calcul IRIS." />
             </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <input type="range" min={2} max={50} step={1} value={distanceMax}
@@ -567,7 +567,7 @@ export default function ProfilePage() {
               </span>
             </div>
             <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 4 }}>
-              Au-delà de {distanceMax} km, votre score distance chute significativement.
+              Au-delà de {distanceMax} km, ton score distance chute significativement.
             </p>
           </div>
         </section>
@@ -590,7 +590,7 @@ export default function ProfilePage() {
               fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 8,
             }}>
               Budget habituel par sortie (€/personne)
-              <Tooltip text="Votre budget typique pour une activité. Les activités plus chères que ce montant réduisent votre score budget. Peut être ajusté pour chaque événement." />
+              <Tooltip text="Ton budget typique pour une activité. Les activités plus chères que ce montant réduisent ton score budget. Peut être ajusté pour chaque événement." />
             </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <input
@@ -658,7 +658,7 @@ export default function ProfilePage() {
             Préférences par type d'activité
           </h2>
           <p style={{ fontSize: 12, color: '#94A3B8', margin: '0 0 16px' }}>
-            Votre attrait pour chaque catégorie (0 = ne m'intéresse pas, 100 = j'adore).
+            Ton attrait pour chaque catégorie (0 = ne m'intéresse pas, 100 = j'adore).
           </p>
 
           <div style={{ display: 'grid', gap: 12 }}>
@@ -715,7 +715,7 @@ export default function ProfilePage() {
           <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #F1F5F9' }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: '#64748B', marginBottom: 8, display: 'flex', alignItems: 'center' }}>
               + Ajouter un sous-type d'activité personnalisé
-              <Tooltip text="Un sous-type précise un type existant (ex. « Japonais » pour Restaurant, « Karting » pour Sport). Il hérite par défaut de votre note du type parent, modifiable ensuite librement. Les sous-types sont partagés entre tous les utilisateurs d'IRIS : s'il existe déjà, il vous sera proposé plutôt que d'en recréer un quasi-identique. Si vous participez à un événement où quelqu'un d'autre propose une activité de ce sous-type, il apparaîtra aussi dans votre propre profil, avec une note héritée de votre propre appréciation du type parent." />
+              <Tooltip text="Un sous-type précise un type existant (ex. « Japonais » pour Restaurant, « Karting » pour Sport). Il hérite par défaut de ta note du type parent, modifiable ensuite librement. Les sous-types sont partagés entre tous les utilisateurs d'IRIS : s'il existe déjà, il te sera proposé plutôt que d'en recréer un quasi-identique. Si tu participes à un événement où quelqu'un d'autre propose une activité de ce sous-type, il apparaîtra aussi dans ton propre profil, avec une note héritée de ta propre appréciation du type parent." />
             </div>
             <select value={newTypeParent} onChange={e => { setNewTypeParent(e.target.value); setNewTypeInput('') }}
               style={{
@@ -776,7 +776,7 @@ export default function ProfilePage() {
             </div>
 
             <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 5 }}>
-              Hérite par défaut de votre note actuelle pour "{newTypeParent}", modifiable ensuite ci-dessus.
+              Hérite par défaut de ta note actuelle pour "{newTypeParent}", modifiable ensuite ci-dessus.
             </p>
           </div>
         </section>
@@ -796,7 +796,7 @@ export default function ProfilePage() {
               textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0,
             }}>
               Poids des critères
-              <Tooltip text="Comment IRIS pondère les 5 dimensions dans le calcul de votre satisfaction. La somme doit être égale à 100." />
+              <Tooltip text="Comment IRIS pondère les 5 dimensions dans le calcul de ta satisfaction. La somme doit être égale à 100." />
             </h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{
@@ -818,7 +818,7 @@ export default function ProfilePage() {
             </div>
           </div>
           <p style={{ fontSize: 12, color: '#94A3B8', margin: '0 0 16px' }}>
-            Ajustez selon ce qui compte le plus pour vous.
+            Ajuste selon ce qui compte le plus pour toi.
           </p>
 
           <div style={{ display: 'grid', gap: 12 }}>
@@ -852,7 +852,7 @@ export default function ProfilePage() {
               fontSize: 12, color: '#991B1B',
             }}>
               ⚠️ La somme des poids doit être égale à 100. Actuellement : {weightsSum}.
-              Cliquez "Normaliser" pour ajuster automatiquement.
+              Clique "Normaliser" pour ajuster automatiquement.
             </div>
           )}
         </section>
@@ -941,8 +941,8 @@ export default function ProfilePage() {
                   Supprimer mon compte
                 </div>
                 <div style={{ fontSize: 12, color: '#94A3B8', lineHeight: 1.5 }}>
-                  Réinitialise votre profil et vos préférences. Votre coefficient d'équité
-                  et votre historique sont conservés pour préserver l'équité de vos groupes.
+                  Réinitialise ton profil et tes préférences. Ton coefficient d'équité
+                  et ton historique sont conservés pour préserver l'équité de tes groupes.
                 </div>
               </div>
               <button
@@ -967,7 +967,7 @@ export default function ProfilePage() {
                 background: '#FEF3C7', border: '1px solid #FDE68A',
                 marginBottom: 14, fontSize: 13, color: '#92400E', lineHeight: 1.6,
               }}>
-                ⚠️ Vous possédez {deletionImpact?.groups.length ?? 0} groupe{(deletionImpact?.groups.length ?? 0) > 1 ? 's' : ''} et organisez {deletionImpact?.events.length ?? 0} événement{(deletionImpact?.events.length ?? 0) > 1 ? 's' : ''} en cours. Choisissez qui reprend la main avant de continuer.
+                ⚠️ Tu possèdes {deletionImpact?.groups.length ?? 0} groupe{(deletionImpact?.groups.length ?? 0) > 1 ? 's' : ''} et organises {deletionImpact?.events.length ?? 0} événement{(deletionImpact?.events.length ?? 0) > 1 ? 's' : ''} en cours. Choisis qui reprend la main avant de continuer.
               </div>
 
               {(deletionImpact?.groups ?? []).map(g => (
@@ -1027,19 +1027,19 @@ export default function ProfilePage() {
                 marginBottom: 14, fontSize: 13, color: '#991B1B', lineHeight: 1.6,
               }}>
                 ⚠️ Cette action réinitialise :<br/>
-                • Votre nom affiché et vos préférences d'activité<br/>
-                • Vos contraintes et informations de profil<br/><br/>
-                <strong>Votre coefficient d'équité (Rᵢ) et votre historique de compensation sont conservés</strong> —
-                ils restent rattachés à ce compte pour préserver l'équité vis-à-vis des autres membres de vos groupes, même après réinitialisation.
-                Vous pourrez vous reconnecter normalement avec le même email et reconfigurer votre profil.<br/><br/>
-                Vos groupes et événements créés <strong>ne seront pas supprimés</strong> —
+                • Ton nom affiché et tes préférences d'activité<br/>
+                • Tes contraintes et informations de profil<br/><br/>
+                <strong>Ton coefficient d'équité (Rᵢ) et ton historique de compensation sont conservés</strong> —
+                ils restent rattachés à ce compte pour préserver l'équité vis-à-vis des autres membres de tes groupes, même après réinitialisation.
+                Tu pourras te reconnecter normalement avec le même email et reconfigurer ton profil.<br/><br/>
+                Tes groupes et événements créés <strong>ne seront pas supprimés</strong> —
                 ils resteront accessibles aux autres membres.
               </div>
               <label style={{
                 display: 'block', fontSize: 13, fontWeight: 600,
                 color: '#374151', marginBottom: 6,
               }}>
-                Tapez <strong>SUPPRIMER</strong> pour confirmer
+                Tape <strong>SUPPRIMER</strong> pour confirmer
               </label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input

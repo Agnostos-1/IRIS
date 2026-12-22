@@ -284,7 +284,7 @@ export async function POST(
       lignes: mesLignes ?? [],
     })
     if (statut !== 'participant') {
-      return NextResponse.json({ error: 'Vous ne participez pas à cet événement : vous ne pouvez plus y proposer d\u2019activité.' }, { status: 403 })
+      return NextResponse.json({ error: 'Tu ne participes pas à cet événement : tu ne peux plus y proposer d\u2019activité.' }, { status: 403 })
     }
   }
 
@@ -399,7 +399,7 @@ export async function PATCH(
     .select('id', { count: 'exact', head: true })
     .eq('event_id', eventId)
   if (!activityCount) {
-    return NextResponse.json({ error: 'Aucune activité proposée — ajoutez au moins une activité avant de clôturer cette phase.' }, { status: 400 })
+    return NextResponse.json({ error: 'Aucune activité proposée — ajoute au moins une activité avant de clôturer cette phase.' }, { status: 400 })
   }
 
   // Avertissement (pas un blocage) si des participants n'ont pas complété leur profil —

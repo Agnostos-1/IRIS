@@ -111,7 +111,7 @@ export default function ResetPasswordPage() {
                 Confirmer le mot de passe
               </label>
               <input type="password" value={password2} onChange={e => setPassword2(e.target.value)}
-                placeholder="Répétez le mot de passe" required
+                placeholder="Répète le mot de passe" required
                 disabled={status === 'loading'}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 10,

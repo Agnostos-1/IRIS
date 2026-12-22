@@ -239,7 +239,7 @@ export async function PATCH(
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Filtre introuvable.' }, { status: 500 })
   }
-  if (!fige) return NextResponse.json({ error: 'Filtre introuvable. Rechargez la page.' }, { status: 500 })
+  if (!fige) return NextResponse.json({ error: 'Filtre introuvable. Recharge la page.' }, { status: 500 })
 
   if (!peutPoursuivre(event, fige, user.id)) {
     return NextResponse.json({ error: 'Seuls les participants de l\u2019événement peuvent ouvrir le vote ou retenir le scénario.' }, { status: 403 })
@@ -254,7 +254,7 @@ export async function PATCH(
   // version figée, la même pour tout le monde.
   if (body.isDirectWinner) {
     if (finalistes.length !== 1) {
-      return NextResponse.json({ error: 'Il y a plusieurs finalistes : rechargez la page pour ouvrir le vote.' }, { status: 409 })
+      return NextResponse.json({ error: 'Il y a plusieurs finalistes : recharge la page pour ouvrir le vote.' }, { status: 409 })
     }
     const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
     try {
@@ -268,7 +268,7 @@ export async function PATCH(
   }
 
   if (finalistes.length === 1) {
-    return NextResponse.json({ error: 'Il ne reste qu\u2019un finaliste : rechargez la page pour le retenir directement.' }, { status: 409 })
+    return NextResponse.json({ error: 'Il ne reste qu\u2019un finaliste : recharge la page pour le retenir directement.' }, { status: 409 })
   }
 
   // Conditionnée à la phase dans la même requête : deux clics simultanés
@@ -280,7 +280,7 @@ export async function PATCH(
     .eq('phase', PHASE_FILTRE)
     .select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!ouvert?.length) return NextResponse.json({ error: 'L\u2019événement a avancé entre-temps. Rechargez la page.' }, { status: 409 })
+  if (!ouvert?.length) return NextResponse.json({ error: 'L\u2019événement a avancé entre-temps. Recharge la page.' }, { status: 409 })
   return NextResponse.json({ ok: true, phase: 6 })
 }
 

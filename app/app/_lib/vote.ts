@@ -66,7 +66,7 @@ export async function chargerVote(evenementId: string): Promise<DonneesVote> {
   const d = await reponse.json().catch(() => ({}))
   if (!reponse.ok) {
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : reponse.status === 404 ? 'Cet événement est introuvable.'
       : d.error ?? `Le serveur a répondu ${reponse.status}.`
     )
@@ -107,7 +107,7 @@ export async function voter(evenementId: string, classement: string[]): Promise<
   const d = await reponse.json().catch(() => ({}))
   if (!reponse.ok) {
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : d.error ?? `Le serveur a répondu ${reponse.status}.`
     )
   }

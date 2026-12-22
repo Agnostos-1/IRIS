@@ -47,7 +47,7 @@ export default async function SciencePage() {
               Les Fondements Scientifiques d'IRIS
             </h1>
             <p className="mx-auto max-w-4xl text-xl leading-relaxed text-slate-600">
-              IRIS opère à l'intersection de la microéconomie cardinale, de la théorie du choix social et de l'optimisation algorithmique. Découvrez le modèle rigoureux qui sous-tend nos arbitrages collectifs.
+              IRIS opère à l'intersection de la microéconomie cardinale, de la théorie du choix social et de l'optimisation algorithmique. Découvre le modèle rigoureux qui sous-tend nos arbitrages collectifs.
             </p>
           </div>
         </section>
@@ -181,10 +181,10 @@ export default async function SciencePage() {
               Table des Matières Interactive
             </div>
             <h2 className="text-4xl font-extrabold text-slate-900 mb-2">
-              Explorez les inspirations d'IRIS
+              Explore les inspirations d'IRIS
             </h2>
             <p className="text-slate-500 mb-12 max-w-2xl mx-auto text-base">
-              Cliquez sur les disciplines phares ou sur les relations vectorielles du graphe ci-dessous pour faire défiler et charger instantanément les justifications scientifiques, théorèmes appliqués et limites associées.
+              Clique sur les disciplines phares ou sur les relations vectorielles du graphe ci-dessous pour faire défiler et charger instantanément les justifications scientifiques, théorèmes appliqués et limites associées.
             </p>
             
             {/* Notre superbe carte SVG optimisée */}

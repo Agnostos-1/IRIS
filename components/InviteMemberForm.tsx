@@ -35,7 +35,7 @@ export default function InviteMemberForm({ groupId }: { groupId: string }) {
         setMsg(`${clean} a été ajouté au groupe.`)
       } else {
         setStatus('pending')
-        setMsg(`Aucun compte IRIS n'existe encore pour ${clean} — l'envoi automatique d'email n'est pas encore actif, transmettez-lui le lien d'invitation manuellement pour l'instant.`)
+        setMsg(`Aucun compte IRIS n'existe encore pour ${clean} — l'envoi automatique d'email n'est pas encore actif, transmets-lui le lien d'invitation manuellement pour l'instant.`)
       }
       setEmail('')
       // Reset après 3s

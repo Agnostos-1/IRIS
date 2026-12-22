@@ -97,7 +97,7 @@ export async function chargerResultats(evenementId: string): Promise<DonneesResu
   const d = await reponse.json().catch(() => ({}))
   if (!reponse.ok) {
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : reponse.status === 404 ? 'Cet événement est introuvable.'
       : d.error ?? `Le serveur a répondu ${reponse.status}.`
     )
@@ -204,10 +204,10 @@ export function estNeutre(ri: number): boolean {
 
 /** Ce que le coefficient appliqué a changé pour moi. */
 export function phraseCoefficient(ri: number): string {
-  if (estNeutre(ri)) return 'Aucune compensation ne vous a été appliquée pour ce résultat : coefficient neutre (1,00).'
+  if (estNeutre(ri)) return 'Aucune compensation ne t\u2019a été appliquée pour ce résultat : coefficient neutre (1,00).'
   const valeur = ri.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return ri > 1
-    ? `Un coefficient d\u2019équité de ${valeur} a été appliqué en votre faveur pour ce résultat.`
+    ? `Un coefficient d\u2019équité de ${valeur} a été appliqué en ta faveur pour ce résultat.`
     : `Un coefficient d\u2019équité de ${valeur} a été appliqué pour ce résultat, en légère faveur des autres.`
 }
 

@@ -179,7 +179,7 @@ export async function enregistrerProfil(profil: ProfilComplet): Promise<void> {
   if (!reponse.ok) {
     throw new Error(
       reponse.status === 401
-        ? 'Votre session a expiré. Reconnectez-vous.'
+        ? 'Ta session a expiré. Reconnecte-toi.'
         : `Enregistrement impossible (le serveur a répondu ${reponse.status}).`
     )
   }

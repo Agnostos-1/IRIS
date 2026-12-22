@@ -52,7 +52,7 @@ const surPoignee = ({ event }: { event: Event }) =>
   event.target instanceof Element && event.target.closest('[data-poignee]') !== null
 const verticalSeulement: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 const CONSIGNES = {
-  draggable: 'Pour déplacer un scénario : appuyez sur Espace ou Entrée pour le saisir, déplacez-le avec les flèches haut et bas, puis appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.',
+  draggable: 'Pour déplacer un scénario : appuie sur Espace ou Entrée pour le saisir, déplace-le avec les flèches haut et bas, puis appuie de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.',
 }
 
 /** Ce que la poignée reçoit de la liste triable : ses attributs, et de quoi se déclarer comme poignée. */
@@ -292,7 +292,7 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
         margin: '0 0 var(--app-space-5)', lineHeight: 1.6,
       }}>
         {peutVoter
-          ? 'Classez les finalistes, du préféré au moins aimé, en faisant glisser les cartes : saisissez la poignée, ou maintenez le doigt sur une carte. Le scénario qui bat tous les autres en duel l\u2019emporte.'
+          ? 'Classe les finalistes, du préféré au moins aimé, en faisant glisser les cartes : saisis la poignée, ou maintiens le doigt sur une carte. Le scénario qui bat tous les autres en duel l\u2019emporte.'
           : 'Les participants classent ces finalistes, du préféré au moins aimé.'}
       </p>
 
@@ -306,24 +306,24 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
           }}>
             <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text)', margin: 0, lineHeight: 1.6 }}>
               {aVote && aJour
-                ? 'Votre vote est enregistré. Vous pouvez le modifier jusqu\u2019à la clôture.'
+                ? 'Ton vote est enregistré. Tu peux le modifier jusqu\u2019à la clôture.'
                 : aVote
-                ? 'Vous avez modifié votre classement : enregistrez-le pour qu\u2019il compte.'
+                ? 'Tu as modifié ton classement : enregistre-le pour qu\u2019il compte.'
                 : parDefaut
-                ? 'Classement proposé d\u2019après votre satisfaction calculée. Si vous ne votez pas, c\u2019est lui qui comptera pour vous.'
-                : 'Vous n\u2019avez pas encore voté : enregistrez votre classement pour qu\u2019il compte.'}
+                ? 'Classement proposé d\u2019après ta satisfaction calculée. Si tu ne votes pas, c\u2019est lui qui comptera pour toi.'
+                : 'Tu n\u2019as pas encore voté : enregistre ton classement pour qu\u2019il compte.'}
             </p>
           </Carte>
         ) : (
           <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
             <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-              Vous ne faites pas partie des participants de ce vote : vous pouvez
+              Tu ne fais pas partie des participants de ce vote : tu peux
               consulter les finalistes, sans voter.
             </span>
           </Carte>
         )}
 
-        <h2 style={titreSection}>{peutVoter ? 'Votre classement' : 'Finalistes'}</h2>
+        <h2 style={titreSection}>{peutVoter ? 'Ton classement' : 'Finalistes'}</h2>
 
         {peutVoter ? (
           <DndContext
@@ -530,7 +530,7 @@ function CarteCandidat({
             display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)',
             marginTop: 'var(--app-space-3)',
           }}>
-            {c.monScore !== null && <Etiquette>{`Vous ${pourcent(c.monScore)}`}</Etiquette>}
+            {c.monScore !== null && <Etiquette>{`Toi ${pourcent(c.monScore)}`}</Etiquette>}
             <Etiquette>{`Groupe ${pourcent(c.groupScore)}`}</Etiquette>
             {rejete && <Etiquette ton="attention">Ne me convient pas</Etiquette>}
           </div>
@@ -564,7 +564,7 @@ function CarteCandidat({
             fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
             margin: 'var(--app-space-3) 0 0', lineHeight: 1.6,
           }}>
-            {`${pluriel(c.participantCount, 'participant', 'participants')} disponibles ce jour-là. Le détail de votre satisfaction est sur l\u2019écran du filtre d\u2019équité.`}
+            {`${pluriel(c.participantCount, 'participant', 'participants')} disponibles ce jour-là. Le détail de ta satisfaction est sur l\u2019écran du filtre d\u2019équité.`}
           </p>
         </div>
       )}
@@ -600,7 +600,7 @@ function CarteAucun({
                 fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)',
                 marginTop: 4, lineHeight: 1.5,
               }}>
-                Ce que vous placez en dessous ne vous convient pas. Si cette option
+                Ce que tu places en dessous ne te convient pas. Si cette option
                 l&apos;emporte, l&apos;événement revient aux activités.
               </div>
             </div>

@@ -23,7 +23,7 @@ export default function IrisScientificArchitecture() {
             L'Architecture Algorithmique d'IRIS
           </h2>
           <p className="mx-auto max-w-3xl text-lg leading-relaxed text-slate-600 mt-4">
-            Du recueil des disponibilités jusqu'au choix démocratique, découvrez les 9 étapes du pipeline de calcul et le modèle de compensation hybride.
+            Du recueil des disponibilités jusqu'au choix démocratique, découvre les 9 étapes du pipeline de calcul et le modèle de compensation hybride.
           </p>
         </div>
 

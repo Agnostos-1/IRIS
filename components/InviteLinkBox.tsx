@@ -111,7 +111,7 @@ export default function InviteLinkBox({ inviteCode, eventName }: InviteLinkBoxPr
       </div>
 
       <p style={{ fontSize: 11, color: '#7C3AED', marginTop: 6, lineHeight: 1.5 }}>
-        Partagez ce lien ou ce code par n'importe quel canal (SMS, WhatsApp, email…).
+        Partage ce lien ou ce code par n'importe quel canal (SMS, WhatsApp, email…).
         Les nouveaux arrivants sans compte IRIS seront invités à en créer un.
       </p>
     </div>

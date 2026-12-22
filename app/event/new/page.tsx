@@ -122,8 +122,8 @@ function AutoGroupPopup({ extraEmails, onConfirm, onSkip, onCancel, mode }: Auto
         </h2>
         <p style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginBottom: 20, lineHeight: 1.6 }}>
           {mode === 'required'
-            ? `Vous avez ${extraEmails.length} participant(s) sans groupe. Un groupe est nécessaire pour suivre l'historique et calculer l'équité entre participants.`
-            : `Vous avez ajouté ${extraEmails.length} participant(s) supplémentaire(s). Créer un groupe vous permettra de les retrouver facilement et de bénéficier de l'historique de compensation.`
+            ? `Tu as ${extraEmails.length} participant(s) sans groupe. Un groupe est nécessaire pour suivre l'historique et calculer l'équité entre participants.`
+            : `Tu as ajouté ${extraEmails.length} participant(s) supplémentaire(s). Créer un groupe te permettra de les retrouver facilement et de bénéficier de l'historique de compensation.`
           }
         </p>
 
@@ -407,8 +407,8 @@ function NewEventPageContent() {
 	  if (!hasGroups && !enoughPax) {
 		setErrorMsg(
 		  extraEmails.length === 1
-			? 'Ajoutez au moins un groupe ou un deuxième participant (minimum 2 sans groupe).'
-			: 'Sélectionnez au moins un groupe ou ajoutez des participants (minimum 2).'
+			? 'Ajoute au moins un groupe ou un deuxième participant (minimum 2 sans groupe).'
+			: 'Sélectionne au moins un groupe ou ajoute des participants (minimum 2).'
 		)
 		return
 	  }
@@ -563,7 +563,7 @@ function NewEventPageContent() {
             Créer un événement
           </h1>
           <p style={{ fontSize: 14, color: '#64748B', margin: 0 }}>
-            Proposez des dates à votre groupe — chaque participant indiquera
+            Propose des dates à ton groupe — chaque participant indiquera
             ses disponibilités et préférences.
           </p>
         </div>
@@ -579,7 +579,7 @@ function NewEventPageContent() {
               <span style={{ fontSize: 13, color: '#4C1D95' }}>
                 📋 Prérempli depuis « {duplicateSourceName} »
                 {duplicateActivityCount > 0 && ` — ${duplicateActivityCount} activité${duplicateActivityCount > 1 ? 's' : ''} sera${duplicateActivityCount > 1 ? 'ont' : ''} copiée${duplicateActivityCount > 1 ? 's' : ''}`}
-                . Choisissez de nouvelles dates ci-dessous, et vérifiez la liste des invités (les membres d'un groupe auquel vous n'appartenez pas apparaissent en participants individuels).
+                . Choisis de nouvelles dates ci-dessous, et vérifie la liste des invités (les membres d'un groupe auquel tu n'appartiens pas apparaissent en participants individuels).
               </span>
               <button type="button" onClick={() => { setDuplicateSourceId(null); setDuplicateSourceName(null); setDuplicateActivityCount(0) }} style={{
                 fontSize: 12, color: '#7C3AED', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
@@ -597,7 +597,7 @@ function NewEventPageContent() {
             <div style={{ padding: '12px 14px', borderRadius: 10, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <input type="text" value={duplicateQuery} onChange={e => setDuplicateQuery(e.target.value)}
-                  placeholder="Rechercher un de vos événements par nom…" autoFocus
+                  placeholder="Rechercher un de tes événements par nom…" autoFocus
                   style={{
                     flex: 1, padding: '8px 12px', borderRadius: 8, border: '1.5px solid #E2E8F0',
                     fontSize: 13, fontFamily: 'inherit', outline: 'none', color: '#1E293B', background: 'white',
@@ -639,7 +639,7 @@ function NewEventPageContent() {
             fontSize: 13, color: '#713F12',
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
-            <span>💡 Vous n'avez pas encore de groupe.</span>
+            <span>💡 Tu n'as pas encore de groupe.</span>
             <Link href="/group/new" style={{
               color: '#4C1D95', fontWeight: 700, textDecoration: 'none',
               background: '#EDE9FE', padding: '4px 10px', borderRadius: 6, fontSize: 12,
@@ -684,7 +684,7 @@ function NewEventPageContent() {
             <div style={sectionStyle}>
               <label style={labelStyle}>
                 Groupes invités
-                <Tooltip text="Sélectionnez un ou plusieurs groupes. Un participant commun à plusieurs groupes n'est compté qu'une fois. L'historique de chaque groupe contribue au calcul d'équité Rᵢ." />
+                <Tooltip text="Sélectionne un ou plusieurs groupes. Un participant commun à plusieurs groupes n'est compté qu'une fois. L'historique de chaque groupe contribue au calcul d'équité Rᵢ." />
               </label>
               <div style={{ display: 'grid', gap: 8 }}>
                 {allGroups.map(g => {
@@ -790,7 +790,7 @@ function NewEventPageContent() {
               <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 400, marginLeft: 6 }}>
                 optionnel
               </span>
-              <Tooltip text="Personnes hors des groupes sélectionnés. Leur historique personnel global est utilisé pour le calcul d'équité. Vous pourrez les regrouper dans un nouveau groupe à la soumission." />
+              <Tooltip text="Personnes hors des groupes sélectionnés. Leur historique personnel global est utilisé pour le calcul d'équité. Tu pourras les regrouper dans un nouveau groupe à la soumission." />
             </label>
 
             {extraEmails.length > 0 && (
@@ -883,7 +883,7 @@ function NewEventPageContent() {
               <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 400, marginLeft: 6 }}>
                 1 à 5 dates
               </span>
-              <Tooltip text="Pour chaque date, définissez la tranche horaire. Le moteur ne proposera que des scénarios tenant dans ce créneau, trajets compris." />
+              <Tooltip text="Pour chaque date, définis la tranche horaire. Le moteur ne proposera que des scénarios tenant dans ce créneau, trajets compris." />
             </label>
 
             {dates.length > 0 && (

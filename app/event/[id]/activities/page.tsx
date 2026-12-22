@@ -277,7 +277,7 @@ function AddressAutocomplete({ value, lat, lng, onChange, required }: AddressPro
       )}
       {!confirmed && inputValue.length >= 3 && !loading && !open && (
         <p style={{ fontSize: 11, color: '#F59E0B', marginTop: 3 }}>
-          Sélectionnez dans la liste pour géolocaliser, ou reformulez.
+          Sélectionne dans la liste pour géolocaliser, ou reformule.
         </p>
       )}
       {required && !confirmed && (
@@ -459,8 +459,8 @@ function ActivityCard({
                   </span>
                 )}
                 <Tooltip text={typeInProfile
-                  ? "Valeur issue de votre profil. Modifiez-la ici pour cet événement — vous pourrez mettre à jour votre profil à la fin de la phase."
-                  : "Ce type n'est pas dans votre profil. Indiquez votre appréciation — elle sera proposée à l'ajout dans votre profil."
+                  ? "Valeur issue de ton profil. Modifie-la ici pour cet événement — tu pourras mettre à jour ton profil à la fin de la phase."
+                  : "Ce type n'est pas dans ton profil. Indique ton appréciation — elle sera proposée à l'ajout dans ton profil."
                 } />
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -498,7 +498,7 @@ function ActivityCard({
           return (
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #F1F5F9' }}>
               <div style={{ fontSize: 11, fontWeight: 600, color: '#92400E', marginBottom: 7 }}>
-                ⚠️ Contraintes situationnelles — vous pouvez les désactiver pour cette activité :
+                ⚠️ Contraintes situationnelles — tu peux les désactiver pour cette activité :
               </div>
               <div style={{ display: 'grid', gap: 5 }}>
                 {overridableConflicts.map(([key, label]) => {
@@ -533,7 +533,7 @@ function ActivityCard({
         )}
         {userAvailabilities.length > 0 && availableDays.length === 0 && Object.keys(openingHours).length > 0 && (
           <div style={{ marginTop: 8, padding: '5px 10px', borderRadius: 8, background: '#FFF7ED', border: '1px solid #FED7AA', fontSize: 12, color: '#92400E' }}>
-            ⚠️ Aucun de vos créneaux ne correspond aux horaires de cette activité.
+            ⚠️ Aucun de tes créneaux ne correspond aux horaires de cette activité.
           </div>
         )}
       </div>
@@ -821,7 +821,7 @@ function ActivityForm({
     if (!form.name.trim())         { setError('Le nom est requis.'); return }
     if (!type)                     { setError('Le type est requis.'); return }
     if (!form.address.trim())      { setError("L'adresse est requise."); return }
-    if (form.address_lat === null) { setError("Sélectionnez l'adresse dans la liste pour la géolocaliser."); return }
+    if (form.address_lat === null) { setError("Sélectionne l'adresse dans la liste pour la géolocaliser."); return }
     if (!form.duration_minutes)    { setError('La durée est requise.'); return }
 
     setSaving(true); setError(null)
@@ -845,7 +845,7 @@ function ActivityForm({
       }
       onSubmit(json.activity)
     } catch (e) {
-      setError('Erreur réseau. Vérifiez votre connexion.')
+      setError('Erreur réseau. Vérifie ta connexion.')
       setSaving(false)
     }
   }
@@ -931,11 +931,11 @@ function ActivityForm({
             <label style={labelStyle}>Type d'activité *</label>
             <select value={form.activity_type} onChange={e => { setField('activity_type', e.target.value); setField('subtype_query', ''); setField('subtype_selected', '') }}
               style={{ ...inputStyle, background: 'white' }}>
-              <option value="">-- Choisissez un type --</option>
+              <option value="">-- Choisis un type --</option>
               {allTypes.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
             <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 4 }}>
-              Un type totalement nouveau (rare) se crée depuis votre page Profil, pas ici — pour garder le catalogue cohérent entre tous les participants.
+              Un type totalement nouveau (rare) se crée depuis ta page Profil, pas ici — pour garder le catalogue cohérent entre tous les participants.
             </p>
 
             {/* Sous-type — optionnel, précise le type choisi */}
@@ -986,7 +986,7 @@ function ActivityForm({
                             borderBottom: '1px solid #F1F5F9',
                           }}>
                           {s.name}
-                          {s.isLocal && <span style={{ fontSize: 10, color: '#7C3AED', background: '#EDE9FE', padding: '1px 6px', borderRadius: 6 }}>déjà dans votre profil</span>}
+                          {s.isLocal && <span style={{ fontSize: 10, color: '#7C3AED', background: '#EDE9FE', padding: '1px 6px', borderRadius: 6 }}>déjà dans ton profil</span>}
                         </button>
                       ))}
                       {!subtypeLoading && form.subtype_query.trim().length > 0 &&
@@ -1001,7 +1001,7 @@ function ActivityForm({
                         </button>
                       )}
                       {!subtypeLoading && subtypeSuggestions.length === 0 && form.subtype_query.trim().length === 0 && (
-                        <div style={{ padding: '10px 12px', fontSize: 12, color: '#94A3B8' }}>Tapez pour rechercher un sous-type existant, ou en créer un nouveau.</div>
+                        <div style={{ padding: '10px 12px', fontSize: 12, color: '#94A3B8' }}>Tape pour rechercher un sous-type existant, ou en créer un nouveau.</div>
                       )}
                     </div>
                     <button type="button" onClick={() => { setSubtypeOpen(false); setField('subtype_query', '') }} style={{
@@ -1018,7 +1018,7 @@ function ActivityForm({
           <div>
             <label style={{ ...labelStyle, display: 'flex', alignItems: 'center' }}>
               Adresse *
-              <Tooltip text="Obligatoire — sélectionnez dans la liste pour obtenir les coordonnées GPS, nécessaires au calcul de distance." />
+              <Tooltip text="Obligatoire — sélectionne dans la liste pour obtenir les coordonnées GPS, nécessaires au calcul de distance." />
             </label>
             <AddressAutocomplete
               value={form.address} lat={form.address_lat} lng={form.address_lng} required
@@ -1079,8 +1079,8 @@ function ActivityForm({
             <div style={{ fontSize: 12, fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
               {isMeal ? 'Horaires de service' : "Horaires d'ouverture"}
               <Tooltip text={isMeal
-                ? "Renseignez le service principal. Cochez '2e service' si l'établissement fait aussi le service du soir (ou du midi) séparément."
-                : "Facultatif — si non renseigné, l'activité sera considérée disponible toute la journée. Cochez 'Pause' pour ajouter une coupure."
+                ? "Renseigne le service principal. Coche '2e service' si l'établissement fait aussi le service du soir (ou du midi) séparément."
+                : "Facultatif — si non renseigné, l'activité sera considérée disponible toute la journée. Coche 'Pause' pour ajouter une coupure."
               } />
             </div>
             {isMeal && (
@@ -1161,10 +1161,10 @@ function ActivityForm({
           {/* Contraintes */}
           <div style={{ fontSize: 12, fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
             Contraintes de l'activité
-            <Tooltip text="Cochez uniquement ce qui s'applique. Rien coché = activité sans contrainte particulière." />
+            <Tooltip text="Coche uniquement ce qui s'applique. Rien coché = activité sans contrainte particulière." />
           </div>
           <p style={{ fontSize: 11, color: '#94A3B8', margin: '0 0 10px' }}>
-            Cochez ce qui POSE un problème — rien par défaut.
+            Coche ce qui POSE un problème — rien par défaut.
           </p>
 
           <div style={{ fontSize: 11, fontWeight: 700, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 6px' }}>Mobilité</div>
@@ -1287,11 +1287,11 @@ function SyncModal({
         boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
       }}>
         <h3 style={{ fontSize: 17, fontWeight: 800, color: '#4C1D95', margin: '0 0 6px' }}>
-          Mettre à jour votre profil ?
+          Mettre à jour ton profil ?
         </h3>
         <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 20px' }}>
-          Vous avez modifié votre appréciation pour {diffs.length} type{diffs.length > 1 ? 's' : ''}.
-          Pour chacun, choisissez quoi faire :
+          Tu as modifié ton appréciation pour {diffs.length} type{diffs.length > 1 ? 's' : ''}.
+          Pour chacun, choisis quoi faire :
         </p>
 
         <div style={{ display: 'grid', gap: 16 }}>
@@ -1325,7 +1325,7 @@ function SyncModal({
                         {d.oldVal !== null ? `Mettre à jour "${d.type}" → ${d.newVal}%` : `Ajouter "${d.type}" à mon profil → ${d.newVal}%`}
                       </div>
                       <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                        {d.oldVal !== null ? 'Écrase la valeur existante dans votre profil.' : 'Ajoute cette préférence à votre profil.'}
+                        {d.oldVal !== null ? 'Écrase la valeur existante dans ton profil.' : 'Ajoute cette préférence à ton profil.'}
                       </div>
                     </span>
                   </label>
@@ -1692,8 +1692,8 @@ export default function ActivitiesPage() {
         {profileBanner && (
           <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: '#FEF9C3', border: '1.5px solid #FDE68A', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#713F12' }}>📋 Complétez votre profil</div>
-              <div style={{ fontSize: 12, color: '#92400E', marginTop: 2 }}>Pour que IRIS prenne en compte vos préférences, remplissez votre profil — 2 minutes.</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#713F12' }}>📋 Complète ton profil</div>
+              <div style={{ fontSize: 12, color: '#92400E', marginTop: 2 }}>Pour que IRIS prenne en compte tes préférences, remplis ton profil — 2 minutes.</div>
             </div>
             <Link href="/profile" style={{ padding: '8px 16px', borderRadius: 9, background: '#713F12', color: 'white', fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>
               Remplir mon profil
@@ -1723,7 +1723,7 @@ export default function ActivitiesPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
           }}>
             <span style={{ fontSize: 13, color: '#92400E' }}>
-              💾 Vous avez modifié votre appréciation pour {computePendingDiffs().length} type{computePendingDiffs().length > 1 ? 's' : ''} — pas encore enregistré dans votre profil.
+              💾 Tu as modifié ton appréciation pour {computePendingDiffs().length} type{computePendingDiffs().length > 1 ? 's' : ''} — pas encore enregistré dans ton profil.
             </span>
             <button onClick={handleSaveMyPreferences} style={{
               padding: '8px 16px', borderRadius: 8, border: 'none',
@@ -1794,7 +1794,7 @@ export default function ActivitiesPage() {
           <div style={{ padding: '40px 24px', textAlign: 'center', background: 'white', borderRadius: 14, border: '1px dashed #E2E8F0' }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>🎯</div>
             <div style={{ fontSize: 15, fontWeight: 600, color: '#374151', marginBottom: 6 }}>Aucune activité proposée pour l'instant</div>
-            <div style={{ fontSize: 13, color: '#94A3B8' }}>Soyez le premier à suggérer une idée !</div>
+            <div style={{ fontSize: 13, color: '#94A3B8' }}>Sois le premier à suggérer une idée !</div>
           </div>
         ) : (
           <div style={{ display: 'grid', gap: 14 }}>
@@ -1831,7 +1831,7 @@ export default function ActivitiesPage() {
               </div>
             ) : (
               <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 16px', lineHeight: 1.6 }}>
-                Lorsque la liste vous semble complète, clôturez cette phase pour passer aux scénarios (Phase 4).
+                Lorsque la liste te semble complète, clôture cette phase pour passer aux scénarios (Phase 4).
                 Si des participants ont modifié leurs appréciations, une proposition de mise à jour de profil leur sera présentée.
               </p>
             )}

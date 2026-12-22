@@ -43,7 +43,7 @@ function wrapEmail(title: string, bodyHtml: string, ctaLabel: string, ctaUrl: st
         border-radius: 10px; background: #7C3AED; color: white; font-weight: 600;
         font-size: 14px; text-decoration: none;">${ctaLabel}</a>
       <p style="font-size: 12px; color: #94A3B8; margin-top: 32px;">
-        Ou copiez ce lien dans votre navigateur : ${ctaUrl}
+        Ou copie ce lien dans ton navigateur : ${ctaUrl}
       </p>
     </div>
   `
@@ -54,13 +54,13 @@ export async function sendGroupInviteEmail({
 }: {
   to: string; inviterName: string; groupName: string; joinUrl: string; isExistingUser: boolean
 }) {
-  const subject = `${inviterName} vous invite à rejoindre "${groupName}" sur IRIS`
+  const subject = `${inviterName} t'invite à rejoindre "${groupName}" sur IRIS`
   const body = isExistingUser
-    ? `<p><strong>${inviterName}</strong> vous a ajouté au groupe <strong>${groupName}</strong> sur IRIS, l'outil de décision collective que vous utilisez déjà.</p>
-       <p>Rejoignez le groupe pour participer aux prochains événements planifiés avec ce groupe.</p>`
-    : `<p><strong>${inviterName}</strong> vous invite à rejoindre le groupe <strong>${groupName}</strong> sur IRIS,
+    ? `<p><strong>${inviterName}</strong> t'a ajouté au groupe <strong>${groupName}</strong> sur IRIS, l'outil de décision collective que tu utilises déjà.</p>
+       <p>Rejoins le groupe pour participer aux prochains événements planifiés avec ce groupe.</p>`
+    : `<p><strong>${inviterName}</strong> t'invite à rejoindre le groupe <strong>${groupName}</strong> sur IRIS,
        un outil pour organiser des sorties et événements en groupe de façon équitable.</p>
-       <p>Créez votre compte pour rejoindre le groupe et participer.</p>`
+       <p>Crée ton compte pour rejoindre le groupe et participer.</p>`
   return sendEmail({
     to, subject,
     html: wrapEmail(`Invitation à rejoindre ${groupName}`, body, 'Rejoindre le groupe', joinUrl),
@@ -72,13 +72,13 @@ export async function sendEventInviteEmail({
 }: {
   to: string; inviterName: string; eventName: string; joinUrl: string; isExistingUser: boolean
 }) {
-  const subject = `${inviterName} vous invite à "${eventName}" sur IRIS`
+  const subject = `${inviterName} t'invite à "${eventName}" sur IRIS`
   const body = isExistingUser
-    ? `<p><strong>${inviterName}</strong> vous invite à participer à <strong>${eventName}</strong> sur IRIS.</p>
-       <p>Indiquez vos disponibilités et vos préférences pour aider le groupe à trouver le meilleur créneau et les meilleures activités.</p>`
-    : `<p><strong>${inviterName}</strong> vous invite à participer à <strong>${eventName}</strong> sur IRIS,
+    ? `<p><strong>${inviterName}</strong> t'invite à participer à <strong>${eventName}</strong> sur IRIS.</p>
+       <p>Indique tes disponibilités et tes préférences pour aider le groupe à trouver le meilleur créneau et les meilleures activités.</p>`
+    : `<p><strong>${inviterName}</strong> t'invite à participer à <strong>${eventName}</strong> sur IRIS,
        un outil pour organiser des événements en groupe de façon équitable.</p>
-       <p>Créez votre compte pour indiquer vos disponibilités et vos préférences.</p>`
+       <p>Crée ton compte pour indiquer tes disponibilités et tes préférences.</p>`
   return sendEmail({
     to, subject,
     html: wrapEmail(`Invitation à ${eventName}`, body, "Voir l'événement", joinUrl),
@@ -92,9 +92,9 @@ export async function sendDeadlineReminderEmail({
 }) {
   const subject = `Plus que 2 jours pour répondre à "${eventName}"`
   const body = `
-    <p>Vous n'avez pas encore indiqué vos disponibilités pour <strong>${eventName}</strong> sur IRIS.</p>
-    <p>La date limite de réponse est fixée au <strong>${deadlineLabel}</strong> — répondez avant cette date
-    pour que votre avis compte dans le choix du groupe.</p>
+    <p>Tu n'as pas encore indiqué tes disponibilités pour <strong>${eventName}</strong> sur IRIS.</p>
+    <p>La date limite de réponse est fixée au <strong>${deadlineLabel}</strong> — réponds avant cette date
+    pour que ton avis compte dans le choix du groupe.</p>
   `
   return sendEmail({
     to, subject,

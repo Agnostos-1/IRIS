@@ -261,8 +261,7 @@ dernières réponses vont être redemandées. Quitter attend la fin des envois
 En fin de parcours, *Terminer* clôt la partie. Rien n'est encore appliqué au
 profil : c'est l'étape 5.
 
-Le jeu tutoie, comme les textes de la banque (décision du 22/12/2026), alors
-que le reste de l'appli vouvoie encore.
+Le jeu tutoie, comme toute l'interface depuis le 22/12/2026.
 
 Illustrations : `public/question-engine/<nom>.webp`, les 21 en place depuis le
 22/12/2026. Si un fichier manquait, la carte afficherait un fond teinté avec le

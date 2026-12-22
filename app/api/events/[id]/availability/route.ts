@@ -149,10 +149,10 @@ export async function POST(
       lignes: lignes ?? [],
     })
     if (statut !== 'participant') {
-      return NextResponse.json({ error: 'Vous ne participez pas à cet événement.' }, { status: 403 })
+      return NextResponse.json({ error: 'Tu ne participes pas à cet événement.' }, { status: 403 })
     }
     if (!(lignes ?? []).some(l => l.date !== DATE_REGLAGES)) {
-      return NextResponse.json({ error: 'Aucune réponse enregistrée pour cet événement : indiquez d\u2019abord vos disponibilités.' }, { status: 409 })
+      return NextResponse.json({ error: 'Aucune réponse enregistrée pour cet événement : indique d\u2019abord tes disponibilités.' }, { status: 409 })
     }
 
     const budget = nombreOuNull(body.budget)

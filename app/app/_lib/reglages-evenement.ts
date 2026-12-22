@@ -48,7 +48,7 @@ export async function enregistrerReglages(
   if (!reponse.ok) {
     const donnees = await reponse.json().catch(() => ({}))
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : reponse.status === 403 ? "Seul l'organisateur peut modifier cet événement."
       : donnees.error ?? `Enregistrement impossible (${reponse.status}).`
     )

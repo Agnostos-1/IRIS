@@ -94,7 +94,7 @@ export default function JoinGroupPage() {
           <>
             <div style={{ fontSize: 44, marginBottom: 12 }}>🎉</div>
             <p style={{ fontSize: 15, fontWeight: 700, color: '#166534', marginBottom: 4 }}>
-              Vous avez rejoint le groupe !
+              Tu as rejoint le groupe !
             </p>
             <p style={{ fontSize: 13, color: '#64748B' }}>Redirection…</p>
           </>
@@ -131,7 +131,7 @@ export default function JoinGroupPage() {
                 background: '#EDE9FE', border: '1px solid #DDD6FE',
                 marginBottom: 16, fontSize: 13, color: '#4C1D95',
               }}>
-                Vous devrez vous connecter ou créer un compte pour rejoindre ce groupe.
+                Tu devras te connecter ou créer un compte pour rejoindre ce groupe.
               </div>
             )}
 

@@ -380,8 +380,8 @@ function Validation({ evenementId, nbScenarios }: { evenementId: string; nbScena
             margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
           }}>
             {nbScenarios > 0
-              ? "La liste vous convient ? Validez-la pour passer au filtre d'équité, qui calcule la satisfaction de chacun et retient les finalistes. Sinon, rouvrez les activités pour l'ajuster."
-              : 'Rouvrez les activités pour en proposer qui puissent s’enchaîner.'}
+              ? "La liste te convient ? Valide-la pour passer au filtre d'équité, qui calcule la satisfaction de chacun et retient les finalistes. Sinon, rouvre les activités pour l'ajuster."
+              : 'Rouvre les activités pour en proposer qui puissent s’enchaîner.'}
           </p>
           <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>
             {nbScenarios > 0 && (

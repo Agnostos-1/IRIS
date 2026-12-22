@@ -133,7 +133,7 @@ export default async function AProposPage() {
                 </div>
                 <h3 className="text-lg font-bold text-slate-900 mb-3">Confidentialité native</h3>
                 <p className="text-slate-500 text-sm leading-relaxed">
-                  Le respect des opinions commence par le respect des données. IRIS minimise la collecte de données personnelles et s'engage à la transparence du traitement de vos scrutins.
+                  Le respect des opinions commence par le respect des données. IRIS minimise la collecte de données personnelles et s'engage à la transparence du traitement de tes scrutins.
                 </p>
               </div>
             </div>
@@ -143,10 +143,10 @@ export default async function AProposPage() {
 		{/* SECTION FOOTNOTE / CONTACT (Mise à jour avec Tally inclus) */}
         <section className="py-20 px-6 max-w-4xl mx-auto text-center">
           <h2 className="text-2xl font-bold text-slate-900 mb-4">
-            Vous souhaitez contribuer ou échanger ?
+            Tu souhaites contribuer ou échanger ?
           </h2>
           <p className="text-slate-600 max-w-xl mx-auto mb-8 text-sm md:text-base leading-relaxed">
-            Le projet est en développement actif (version bêta). Si vous êtes chercheur, développeur ou simplement curieux d'intégrer IRIS dans votre organisation, partagez vos idées ou contactez-nous directement.
+            Le projet est en développement actif (version bêta). Si tu es chercheur, développeur ou simplement curieux d'intégrer IRIS dans ton organisation, partage tes idées ou contacte-nous directement.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             <Link

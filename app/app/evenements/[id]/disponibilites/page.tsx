@@ -62,7 +62,7 @@ export default function DisponibilitesApp() {
       const reponse = await fetch(`/api/events/${params.id}`)
       if (!reponse.ok) {
         throw new Error(
-          reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+          reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
           : reponse.status === 404 ? 'Cet événement est introuvable.'
           : `Le serveur a répondu ${reponse.status}.`
         )
@@ -214,8 +214,8 @@ export default function DisponibilitesApp() {
             margin: '0 0 var(--app-space-5)', lineHeight: 1.6,
           }}>
             {dispos.submitted
-              ? 'Votre réponse est enregistrée. Vous pouvez encore la modifier.'
-              : 'Indiquez pour chaque date si vous êtes disponible.'}
+              ? 'Ta réponse est enregistrée. Tu peux encore la modifier.'
+              : 'Indique pour chaque date si tu es disponible.'}
           </p>
 
           <div style={{ display: 'grid', gap: 'var(--app-space-3)', paddingBottom: 110 }}>
@@ -286,7 +286,7 @@ export default function DisponibilitesApp() {
                   fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
                   margin: '0 0 var(--app-space-2)',
                 }}>
-                  Renseignez toutes les dates pour envoyer une réponse ferme.
+                  Renseigne toutes les dates pour envoyer une réponse ferme.
                 </p>
               )}
               <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
@@ -342,8 +342,8 @@ function Recapitulatif({
       <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
         <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
           {reglagesOuverts
-            ? 'Les disponibilités sont closes : la date a été fixée. Vos réponses par date ne peuvent plus être modifiées ; votre budget et votre adresse de départ, si, jusqu\u2019à la fin de la phase Activités.'
-            : 'Les disponibilités sont closes : la date a été fixée. Vos réponses ne peuvent plus être modifiées.'}
+            ? 'Les disponibilités sont closes : la date a été fixée. Tes réponses par date ne peuvent plus être modifiées ; ton budget et ton adresse de départ, si, jusqu\u2019à la fin de la phase Activités.'
+            : 'Les disponibilités sont closes : la date a été fixée. Tes réponses ne peuvent plus être modifiées.'}
         </span>
       </Carte>
       {reglagesOuverts && (
@@ -392,7 +392,7 @@ function BlocBudget({ valeur, onChange }: { valeur: number | null; onChange: (bu
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
       }}>
-        Seul le budget le plus bas du groupe filtre les scénarios. Votre
+        Seul le budget le plus bas du groupe filtre les scénarios. Ton
         montant n&apos;est jamais montré aux autres ; seule la médiane du
         groupe l&apos;est.
       </p>
@@ -406,7 +406,7 @@ function BlocBudget({ valeur, onChange }: { valeur: number | null; onChange: (bu
           const v = e.target.value
           onChange(v === '' ? null : Number(v))
         }}
-        placeholder="Laisser vide pour utiliser celui de votre profil"
+        placeholder="Laisser vide pour utiliser celui de ton profil"
         style={champStyle}
       />
     </Bloc>
@@ -426,15 +426,15 @@ function BlocAdresse({
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
       }}>
-        Si vous partez d&apos;ailleurs que de chez vous ce jour-là. Sinon, les
-        distances partent de l&apos;adresse de votre profil.
+        Si tu pars d&apos;ailleurs que de chez toi ce jour-là. Sinon, les
+        distances partent de l&apos;adresse de ton profil.
       </p>
       <ChampAdresse
         libelle={propre ? (reglages.startAddress ?? 'Position enregistrée') : null}
         lat={propre ? reglages.startLat : null}
         lng={propre ? reglages.startLng : null}
         onChange={onChange}
-        vide="Adresse de votre profil"
+        vide="Adresse de ton profil"
         localisee="Les distances de cette sortie partiront de ce point."
         nonLocalisee={null}
       />
@@ -599,7 +599,7 @@ function CarteDate({
             fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
             margin: '4px 0 0', lineHeight: 1.5,
           }}>
-            Votre présence compte pour {(proba / 100).toFixed(2)} dans le score de
+            Ta présence compte pour {(proba / 100).toFixed(2)} dans le score de
             cette date, au lieu de 1.
           </p>
         </div>

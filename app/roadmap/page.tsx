@@ -66,7 +66,7 @@ export default async function RoadmapPage() {
               Feuille de route du projet
             </h1>
             <p className="text-lg text-slate-600 leading-relaxed max-w-xl mx-auto">
-              Découvrez les chantiers techniques, scientifiques et ergonomiques qui rythment l'évolution du démonstrateur IRIS.
+              Découvre les chantiers techniques, scientifiques et ergonomiques qui rythment l'évolution du démonstrateur IRIS.
             </p>
           </div>
         </section>
@@ -139,7 +139,7 @@ export default async function RoadmapPage() {
         <section className="py-20 px-6 max-w-4xl mx-auto text-center border-t border-slate-200/60 mt-12">
           <h2 className="text-2xl font-bold text-slate-900 mb-3">Une idée ? Une priorité différente ?</h2>
           <p className="text-slate-600 max-w-md mx-auto text-sm md:text-base leading-relaxed mb-6">
-            En tant que démonstrateur ouvert, IRIS évolue aussi en fonction des besoins de ses utilisateurs. Donnez votre avis sur les fonctionnalités prioritaires.
+            En tant que démonstrateur ouvert, IRIS évolue aussi en fonction des besoins de ses utilisateurs. Donne ton avis sur les fonctionnalités prioritaires.
           </p>
           <a
             href="https://tally.so/r/Y5qxz0"

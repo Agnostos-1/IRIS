@@ -321,10 +321,10 @@ export default function VotePage() {
 
         <div style={{ marginBottom: 20 }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1E293B', letterSpacing: '-0.02em', margin: '0 0 6px' }}>
-            Classez les scénarios par ordre de préférence
+            Classe les scénarios par ordre de préférence
           </h1>
           <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>
-            Glissez-déposez pour réorganiser. Le résultat utilise la méthode de Condorcet — le scénario qui bat tous les autres en duel l'emporte.
+            Glisse-dépose pour réorganiser. Le résultat utilise la méthode de Condorcet — le scénario qui bat tous les autres en duel l'emporte.
           </p>
         </div>
 
@@ -332,7 +332,7 @@ export default function VotePage() {
 
         {justSubmitted && (
           <div style={{ marginBottom: 16, padding: '10px 14px', borderRadius: 10, background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: 13, color: '#166534' }}>
-            ✓ Vote enregistré — vous pouvez encore le modifier tant que tout le monde n'a pas voté.
+            ✓ Vote enregistré — tu peux encore le modifier tant que tout le monde n'a pas voté.
           </div>
         )}
 

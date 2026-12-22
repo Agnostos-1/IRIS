@@ -95,7 +95,7 @@ export default function LoginPage() {
       // Coupure réseau, requête avortée… Sans ce filet, status resterait sur
       // 'loading' et le bouton serait grisé jusqu'au rechargement de la page.
       setStatus('error')
-      setErrorMsg('Connexion au serveur impossible. Vérifiez votre réseau, puis réessayez.')
+      setErrorMsg('Connexion au serveur impossible. Vérifie ton réseau, puis réessaie.')
     }
   }
 
@@ -123,7 +123,7 @@ export default function LoginPage() {
       }
     } catch {
       setStatus('error')
-      setErrorMsg('Connexion au serveur impossible. Vérifiez votre réseau, puis réessayez.')
+      setErrorMsg('Connexion au serveur impossible. Vérifie ton réseau, puis réessaie.')
     }
   }
 
@@ -185,10 +185,10 @@ export default function LoginPage() {
             marginBottom: 20, fontSize: 13, color: '#4C1D95',
             lineHeight: 1.5, textAlign: 'center',
           }}>
-            🎉 Vous avez été invité(e) à un événement IRIS !
+            🎉 Tu as été invité(e) à un événement IRIS !
             <br/>
             <span style={{ fontSize: 12, color: '#7C3AED' }}>
-              Connectez-vous ou créez un compte — c'est simple et rapide.
+              Connecte-toi ou crée un compte — c'est simple et rapide.
             </span>
           </div>
         )}
@@ -218,12 +218,12 @@ export default function LoginPage() {
           <div style={{ textAlign: 'center', padding: '16px 0' }}>
             <div style={{ fontSize: 44, marginBottom: 14 }}>📬</div>
             <h2 style={{ fontSize: 17, fontWeight: 700, color: '#1E293B', marginBottom: 8 }}>
-              Confirmez votre email
+              Confirme ton email
             </h2>
             <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>
               Un email de confirmation a été envoyé à <strong style={{ color: '#4C1D95' }}>{email}</strong>.
               <br/>
-              Cliquez sur le lien qu'il contient pour activer votre compte, puis connectez-vous.
+              Clique sur le lien qu'il contient pour activer ton compte, puis connecte-toi.
             </p>
             <button onClick={() => { setStatus('idle'); setIsSignUp(false) }}
               style={{ background: 'none', border: 'none', cursor: 'pointer',
@@ -242,7 +242,7 @@ export default function LoginPage() {
               </label>
               <input type="email" name="email" autoComplete="email"
                 value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="vous@exemple.com" required autoFocus
+                placeholder="toi@exemple.com" required autoFocus
                 disabled={status === 'loading'} style={inputStyle}/>
             </div>
 
@@ -254,7 +254,7 @@ export default function LoginPage() {
               <input type="password" name="password"
                 autoComplete={isSignUp ? 'new-password' : 'current-password'}
                 value={password} onChange={e => setPassword(e.target.value)}
-                placeholder={isSignUp ? 'Choisissez un mot de passe' : '••••••••'}
+                placeholder={isSignUp ? 'Choisis un mot de passe' : '••••••••'}
                 required minLength={6} disabled={status === 'loading'} style={inputStyle}/>
               {isSignUp && (
                 <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 5 }}>
@@ -326,7 +326,7 @@ export default function LoginPage() {
             <div style={{ textAlign: 'center', padding: '16px 0' }}>
               <div style={{ fontSize: 44, marginBottom: 14 }}>📬</div>
               <h2 style={{ fontSize: 17, fontWeight: 700, color: '#1E293B', marginBottom: 8 }}>
-                Vérifiez vos emails
+                Vérifie tes emails
               </h2>
               <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>
                 Lien envoyé à <strong style={{ color: '#4C1D95' }}>{email}</strong>.
@@ -346,7 +346,7 @@ export default function LoginPage() {
                 </label>
                 <input type="email" name="email" autoComplete="email"
                   value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="vous@exemple.com" required autoFocus
+                  placeholder="toi@exemple.com" required autoFocus
                   disabled={status === 'loading'} style={inputStyle}/>
               </div>
 			  

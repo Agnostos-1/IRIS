@@ -142,7 +142,7 @@ export default function AddressAutocomplete({ value, onChange }: AddressAutocomp
 
       {!confirmed && inputValue.length >= 3 && !loading && (
         <p style={{ fontSize: 11, color: '#F59E0B', marginTop: 4 }}>
-          ⚠️ Sélectionnez une adresse dans la liste pour enregistrer les coordonnées.
+          ⚠️ Sélectionne une adresse dans la liste pour enregistrer les coordonnées.
         </p>
       )}
       {confirmed && (

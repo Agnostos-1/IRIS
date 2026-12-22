@@ -141,7 +141,7 @@ export default function ActivitesApp() {
               <Carte style={{ background: 'var(--app-surface-2)' }}>
                 <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
                   {phaseOuverte
-                    ? 'Vous ne participez pas à cet événement : vous pouvez consulter les propositions, sans en ajouter.'
+                    ? 'Tu ne participes pas à cet événement : tu peux consulter les propositions, sans en ajouter.'
                     : 'La phase Activités est close : les propositions ne sont plus modifiables.'}
                 </span>
               </Carte>
@@ -653,7 +653,7 @@ function Formulaire({
         step={5}
         value={duree ?? ''}
         onChange={e => setDuree(e.target.value === '' ? null : Number(e.target.value))}
-        placeholder="Laisser vide si vous ne savez pas"
+        placeholder="Laisser vide si tu ne sais pas"
         style={champStyle}
       />
       {duree !== null && duree > 0 && (
@@ -799,7 +799,7 @@ function Formulaire({
               fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
               margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
             }}>
-              Cochez ce qui s&apos;applique. Ces caractéristiques écartent
+              Coche ce qui s&apos;applique. Ces caractéristiques écartent
               l&apos;activité pour les personnes concernées, elles ne la
               dévaluent pas.
             </p>

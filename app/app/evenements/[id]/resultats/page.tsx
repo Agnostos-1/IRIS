@@ -142,7 +142,7 @@ function AvecGagnant({ donnees }: { donnees: Extract<DonneesResultats, { issue: 
             valeur={maSatisfaction ? pourcent(maSatisfaction.value) : '—'}
             note={maSatisfaction
               ? (estNeutre(maSatisfaction.ri) ? null : `Coefficient appliqué : ${coefficient(maSatisfaction.ri)}`)
-              : 'Vous ne participiez pas'}
+              : 'Tu ne participais pas'}
           />
           <Tuile
             libelle="Satisfaction du groupe"
@@ -366,7 +366,7 @@ function BlocEquite({
       <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text)', margin: '0 0 var(--app-space-4)', lineHeight: 1.6 }}>
         {participe
           ? phraseCoefficient(ri)
-          : 'Vous ne participiez pas à cet événement : il ne compte pas dans votre coefficient d\u2019équité.'}
+          : 'Tu ne participais pas à cet événement : il ne compte pas dans ton coefficient d\u2019équité.'}
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>
@@ -379,7 +379,7 @@ function BlocEquite({
               fontSize: 'var(--app-text-xs)', fontWeight: 600, color: 'var(--app-text-dim)',
               margin: 'var(--app-space-3) 0 0',
             }}>
-              Votre coefficient : appliqué, puis mis à jour
+              Ton coefficient : appliqué, puis mis à jour
             </h3>
             <LigneEvolution cle="Global, tous groupes confondus" avant={equite.global.avant} apres={equite.global.apres} />
             {equite.parGroupe.map(g => (
@@ -396,7 +396,7 @@ function BlocEquite({
         {participe && (
           <p style={{ margin: 0 }}>
             « Appliqué » a servi au calcul de ce résultat ; « mis à jour »
-            s&apos;appliquera au prochain événement. Une hausse vous favorisera
+            s&apos;appliquera au prochain événement. Une hausse te favorisera
             davantage la prochaine fois, une baisse tempérera légèrement en faveur
             des autres.
           </p>

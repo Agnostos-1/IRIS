@@ -520,7 +520,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                 </h2>
                 <p style={{ fontSize: 13, color: '#64748B', textAlign: 'center', marginBottom: 16, lineHeight: 1.6 }}>
                   {groupAssignment.extras.length} personne{groupAssignment.extras.length > 1 ? 's' : ''} {groupAssignment.extras.length > 1 ? 'ont' : 'a'} participé sans faire partie d'un groupe : {groupAssignment.extras.map(e => e.displayName).join(', ')}.
-                  Rattachez-{groupAssignment.extras.length > 1 ? 'les' : 'la'} à un groupe existant, ou créez-en un nouveau.
+                  Rattache-{groupAssignment.extras.length > 1 ? 'les' : 'la'} à un groupe existant, ou crées-en un nouveau.
                 </p>
                 <div style={{ display: 'grid', gap: 8, marginBottom: 20 }}>
                   {groupAssignment.ownedGroups.length > 0 && (
@@ -686,8 +686,8 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
         }}>
           <span style={{ fontSize: 16 }}>✨</span>
           <span style={{ fontSize: 13, color: '#4C1D95', flex: 1 }}>
-            <strong>Conseil :</strong> Complétez votre profil de préférences pendant que vous attendez —
-            IRIS s'en servira pour vous proposer les meilleures activités.
+            <strong>Conseil :</strong> Complète ton profil de préférences pendant que tu attends —
+            IRIS s'en servira pour te proposer les meilleures activités.
           </span>
           <Link href="/profile" style={{
             fontSize: 12, fontWeight: 600, color: '#4C1D95',
@@ -707,10 +707,10 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
           const phaseInfo = event.phase >= 7
             ? { url: 'results', icon: '🎉', title: 'Résultat disponible', subtitle: 'Le programme retenu pour cet événement' }
             : event.phase >= 5
-            ? { url: 'pareto',    icon: '⚖️', title: event.phase === 6 ? 'Vote en cours' : 'Filtre en cours', subtitle: 'Consultez les scénarios et le calcul détaillé, à votre rythme' }
+            ? { url: 'pareto',    icon: '⚖️', title: event.phase === 6 ? 'Vote en cours' : 'Filtre en cours', subtitle: 'Consulte les scénarios et le calcul détaillé, à ton rythme' }
             : event.phase === 4
-            ? { url: 'scenarios', icon: '🗂️', title: 'Scénarios calculés',   subtitle: 'Explorez les combinaisons possibles pour cet événement' }
-            : { url: 'activities', icon: '🎯', title: 'Activités proposées', subtitle: 'Consultez et proposez des activités pour le groupe' }
+            ? { url: 'scenarios', icon: '🗂️', title: 'Scénarios calculés',   subtitle: 'Explore les combinaisons possibles pour cet événement' }
+            : { url: 'activities', icon: '🎯', title: 'Activités proposées', subtitle: 'Consulte et propose des activités pour le groupe' }
 
           return (
             <Link href={`/event/${eventId}/${phaseInfo.url}`}
@@ -967,7 +967,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                               {a.displayName || 'Participant'}
                               {a.userId === currentUser.id && (
                                 <span style={{ fontSize: 9, color: '#7C3AED', marginLeft: 4 }}>
-                                  (vous)
+                                  (toi)
                                 </span>
                               )}
                             </div>
@@ -1047,7 +1047,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                 background: '#FEF9C3', border: '1px solid #FDE68A',
                 fontSize: 12, color: '#713F12',
               }}>
-                💡 Répondez à droite pour voir les disponibilités des autres participants.
+                💡 Réponds à droite pour voir les disponibilités des autres participants.
               </div>
             )}
           </div>
@@ -1116,7 +1116,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                       }}>
                         <span style={{ fontSize: 11, color: '#64748B', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center' }}>
                           Probabilité
-                          <Tooltip text="Votre probabilité de présence. Elle pondère votre poids dans le calcul du score de chaque date — une présence à 50% compte pour 0.5 dans le score collectif. Cela permet à IRIS de proposer des dates tenant compte des incertitudes." />
+                          <Tooltip text="Ta probabilité de présence. Elle pondère ton poids dans le calcul du score de chaque date — une présence à 50% compte pour 0.5 dans le score collectif. Cela permet à IRIS de proposer des dates tenant compte des incertitudes." />
                           {' '}:
                         </span>
                         <input type="range" min={10} max={90} step={10}
@@ -1145,7 +1145,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                           display: 'flex', alignItems: 'center',
                         }}>
                           Mes horaires pour ce jour
-                          <Tooltip text="Précisez votre disponibilité horaire personnelle. Le moteur IRIS n'utilisera que les activités qui tiennent dans votre créneau. Laissez par défaut si vous êtes dispo sur toute la tranche proposée." />
+                          <Tooltip text="Précise ta disponibilité horaire personnelle. Le moteur IRIS n'utilisera que les activités qui tiennent dans ton créneau. Laisse par défaut si tu es dispo sur toute la tranche proposée." />
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 11, color: '#64748B' }}>De</span>
@@ -1216,7 +1216,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                     fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 6,
                   }}>
                     Mon budget pour cette sortie
-                    <Tooltip text="Budget maximum que vous souhaitez dépenser pour l'ensemble des activités. Utilisé par le moteur IRIS pour filtrer les scénarios." />
+                    <Tooltip text="Budget maximum que tu souhaites dépenser pour l'ensemble des activités. Utilisé par le moteur IRIS pour filtrer les scénarios." />
                   </label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <input
@@ -1236,7 +1236,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                   fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 6,
                 }}>
                   Je pars d'ailleurs pour cet événement
-                  <Tooltip text="Optionnel. Par défaut, les distances sont calculées depuis l'adresse de votre profil. Utilisez ceci uniquement pour CET événement — par exemple si vous êtes temporairement ailleurs que chez vous." />
+                  <Tooltip text="Optionnel. Par défaut, les distances sont calculées depuis l'adresse de ton profil. Utilise ceci uniquement pour CET événement — par exemple si tu es temporairement ailleurs que chez toi." />
                 </label>
                 <AddressAutocomplete
                   value={myStartAddress}
@@ -1278,7 +1278,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                   background: '#EDE9FE', border: '1px solid #DDD6FE',
                 }}>
                   <span style={{ fontSize: 12, color: '#4C1D95' }}>
-                    💡 Vous pouvez déjà proposer des activités, sans attendre la clôture des disponibilités.
+                    💡 Tu peux déjà proposer des activités, sans attendre la clôture des disponibilités.
                   </span>
                 </div>
               )}
@@ -1290,7 +1290,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
               )}
               {event.phase < 3 && Object.keys(myStatuses).length < dates.length && (
                 <p style={{ fontSize: 11, color: '#94A3B8', textAlign: 'center', marginTop: 6 }}>
-                  Répondez à toutes les dates pour valider.
+                  Réponds à toutes les dates pour valider.
                 </p>
               )}
             </div>
@@ -1345,7 +1345,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                 <InviteLinkBox inviteCode={event.inviteCode} eventName={event.name}/>
                 {isOrganizer && !event.openInvite && (
                   <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 6 }}>
-                    🔒 Visible par vous seul — l'invitation ouverte est désactivée pour les autres participants.
+                    🔒 Visible par toi seul — l'invitation ouverte est désactivée pour les autres participants.
                   </p>
                 )}
               </div>
@@ -1376,8 +1376,8 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                   {event.phase >= 3
                     ? 'Liste clôturée — voir les activités retenues'
                     : event.phase === 2
-                    ? 'Phase ouverte — proposez et consultez les activités'
-                    : 'Accessible dès maintenant — proposez vos idées'}
+                    ? 'Phase ouverte — propose et consulte les activités'
+                    : 'Accessible dès maintenant — propose tes idées'}
                 </div>
               </div>
               <span style={{
@@ -1506,7 +1506,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                           Invitation ouverte
                         </div>
                         <div style={{ fontSize: 11, color: '#94A3B8' }}>
-                          Le lien d'invitation devient visible et partageable par tous les participants, pas seulement vous.
+                          Le lien d'invitation devient visible et partageable par tous les participants, pas seulement toi.
                         </div>
                       </div>
                       <button type="button" onClick={() => setOpenInviteEdit(p => !p)}
@@ -1579,7 +1579,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                   marginTop: 16, paddingTop: 14, borderTop: '1px solid #F1F5F9',
                 }}>
                   <p style={{ fontSize: 11, color: '#64748B', marginBottom: 8, lineHeight: 1.5 }}>
-                    Une fois toutes les disponibilités reçues, clôturez pour verrouiller la date
+                    Une fois toutes les disponibilités reçues, clôture pour verrouiller la date
                     et ouvrir officiellement la phase Activités.
                   </p>
                   <button onClick={handleClose}
@@ -1613,7 +1613,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                 </div>
                 <p style={{ fontSize: 11, color: '#64748B', marginBottom: 10, lineHeight: 1.5 }}>
                   Annule définitivement cet événement pour tout le groupe. Possible uniquement avant le calcul
-                  des scénarios (Phase 5) — au-delà, utilisez le vote pour exprimer un désaccord sur le résultat.
+                  des scénarios (Phase 5) — au-delà, utilise le vote pour exprimer un désaccord sur le résultat.
                 </p>
                 <button onClick={() => setShowCancelConfirm(true)} style={{
                   width: '100%', padding: '10px', borderRadius: 10, border: '1.5px solid #FCA5A5',
@@ -1687,8 +1687,8 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
               La phase Activités est clôturée
             </h2>
             <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 18px', lineHeight: 1.6 }}>
-              Vos préférences ont changé par rapport à votre profil actuel pour {prefSyncDiffs.length} type{prefSyncDiffs.length > 1 ? 's' : ''}
-              {' '}pendant que vous exploriez les activités de cet événement. Voulez-vous les mettre à jour ?
+              Tes préférences ont changé par rapport à ton profil actuel pour {prefSyncDiffs.length} type{prefSyncDiffs.length > 1 ? 's' : ''}
+              {' '}pendant que tu explorais les activités de cet événement. Tu veux les mettre à jour ?
             </p>
 
             <div style={{ display: 'grid', gap: 14, marginBottom: 20 }}>

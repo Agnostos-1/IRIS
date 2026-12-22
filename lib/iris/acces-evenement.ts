@@ -136,6 +136,6 @@ export async function refusAcces(
     return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
   } catch (e) {
     console.error('Contrôle d\u2019accès à l\u2019événement impossible :', e)
-    return NextResponse.json({ error: 'Vérification de l\u2019accès impossible. Réessayez.' }, { status: 500 })
+    return NextResponse.json({ error: 'Vérification de l\u2019accès impossible. Réessaie.' }, { status: 500 })
   }
 }

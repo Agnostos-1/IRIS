@@ -185,7 +185,7 @@ export default function NewGroupPage() {
               color: '#374151',
               marginBottom: 6,
             }}>
-              Inviter des membres <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 400 }}>optionnel — vous pourrez en ajouter plus tard</span>
+              Inviter des membres <span style={{ fontSize: 11, color: '#94A3B8', fontWeight: 400 }}>optionnel — tu pourras en ajouter plus tard</span>
             </label>
 
             {/* Tags emails ajoutés */}
@@ -271,7 +271,7 @@ export default function NewGroupPage() {
               </button>
             </div>
             <p style={{ fontSize: 11, color: '#94A3B8', marginTop: 6 }}>
-              Appuyez sur Entrée ou virgule pour ajouter plusieurs emails.
+              Appuie sur Entrée ou virgule pour ajouter plusieurs emails.
               Les membres ayant déjà un compte IRIS seront notifiés.
             </p>
           </div>

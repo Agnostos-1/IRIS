@@ -70,7 +70,7 @@ export async function ajouterExtraEmail(
     // pour que les personnes en concurrence ne se gênent plus.
     await new Promise(r => setTimeout(r, Math.random() * Math.min(1000, 50 * 2 ** essai)))
   }
-  throw new Error('Trop de personnes rejoignent en même temps : réessayez dans un instant.')
+  throw new Error('Trop de personnes rejoignent en même temps : réessaie dans un instant.')
 }
 
 /**

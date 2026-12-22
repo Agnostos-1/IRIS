@@ -65,7 +65,7 @@ export async function chargerActivites(evenementId: string): Promise<DonneesActi
   const reponse = await fetch(`/api/events/${evenementId}/activities`)
   if (!reponse.ok) {
     throw new Error(
-      reponse.status === 401 ? 'Votre session a expiré. Reconnectez-vous.'
+      reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.'
       : reponse.status === 404 ? 'Cet événement est introuvable.'
       : `Le serveur a répondu ${reponse.status}.`
     )
@@ -147,7 +147,7 @@ export async function supprimerActivite(evenementId: string, activiteId: string)
     const donnees = await reponse.json().catch(() => ({}))
     throw new Error(
       reponse.status === 403
-        ? 'Vous ne pouvez retirer que vos propres propositions.'
+        ? 'Tu ne peux retirer que tes propres propositions.'
         : donnees.error ?? `Suppression impossible (${reponse.status}).`
     )
   }

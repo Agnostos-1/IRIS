@@ -205,16 +205,16 @@ export default async function GroupPage({
             <span style={{ fontSize: 22 }}>⚖️</span>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#4C1D95' }}>
-                Votre coefficient d'équité dans ce groupe : {fairness.riGroup.toFixed(2)}
+                Ton coefficient d'équité dans ce groupe : {fairness.riGroup.toFixed(2)}
               </div>
               <div style={{ fontSize: 11, color: '#6D28D9', marginTop: 2 }}>
                 {(() => {
                   const rounded = Math.round(fairness.riGroup * 100) / 100
                   return rounded > 1
-                    ? 'Vous avez été un peu moins bien servi que la médiane lors des derniers événements — vous serez légèrement favorisé la prochaine fois.'
+                    ? 'Tu as été un peu moins bien servi que la médiane lors des derniers événements — tu seras légèrement favorisé la prochaine fois.'
                     : rounded < 1
-                    ? 'Vous avez été un peu mieux servi que la médiane lors des derniers événements — un léger rééquilibrage s\'appliquera la prochaine fois.'
-                    : 'Vous êtes actuellement dans la médiane de satisfaction de ce groupe.'
+                    ? 'Tu as été un peu mieux servi que la médiane lors des derniers événements — un léger rééquilibrage s\'appliquera la prochaine fois.'
+                    : 'Tu es actuellement dans la médiane de satisfaction de ce groupe.'
                 })()}
               </div>
             </div>
@@ -274,7 +274,7 @@ export default async function GroupPage({
                         {u?.display_name ?? u?.email?.split('@')[0] ?? '—'}
                         {isMe && (
                           <span style={{ fontSize: 10, color: '#7C3AED', marginLeft: 6 }}>
-                            (vous)
+                            (toi)
                           </span>
                         )}
                       </div>

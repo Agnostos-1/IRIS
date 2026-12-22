@@ -417,7 +417,7 @@ export function computeParetoResult(
   const isDirectWinner = finalists.length === 1
   let message: string
   if (budgetFiltered.length === 0 && scenarios.length > 0) {
-    message = `Aucun scénario ne respecte le budget défini (${eliminatedForBudget.length} scénario${eliminatedForBudget.length > 1 ? 's' : ''} exclu${eliminatedForBudget.length > 1 ? 's' : ''} pour dépassement) — envisagez d'augmenter le plafond ou le seuil de dépassement toléré.`
+    message = `Aucun scénario ne respecte le budget défini (${eliminatedForBudget.length} scénario${eliminatedForBudget.length > 1 ? 's' : ''} exclu${eliminatedForBudget.length > 1 ? 's' : ''} pour dépassement) — envisage d'augmenter le plafond ou le seuil de dépassement toléré.`
   } else if (isDirectWinner) {
     message = 'Un seul scénario viable a été trouvé — il est recommandé directement.'
   } else if (marginWasExtended) {
@@ -512,7 +512,7 @@ export async function persistWinningScenario(
     throw new Error(`Impossible d'enregistrer le scénario gagnant : ${eventError.message}`)
   }
   if (options.expectedPhase != null && !lignesModifiees?.length) {
-    throw new TransitionDejaFaite('L\u2019événement a avancé entre-temps. Rechargez la page.')
+    throw new TransitionDejaFaite('L\u2019événement a avancé entre-temps. Recharge la page.')
   }
 
   if (groupIds.length > 0) {
