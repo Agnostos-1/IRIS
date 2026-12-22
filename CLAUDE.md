@@ -120,8 +120,10 @@ tente ? » et paire « Tu préfères ? »), mise à jour calculée avec les fact
 moteur et non par une matrice de coefficients, faits demandés directement,
 réponses brutes conservées, rien d'appliqué sans accord, effet du feedback sur le
 Rᵢ à décider à l'étape 7. Étapes 1 (banque) et 2 (calcul : `modele.ts`,
-`parcours.ts`, `estimation.ts`, `simulation.ts`) faites ; suivante : stockage des
-réponses (table, SQL à exécuter) et route protégée. La simulation a ajouté un 4e
+`parcours.ts`, `estimation.ts`, `simulation.ts`) et 3 (stockage : tables
+`question_engine_parcours` et `question_engine_reponses`, SQL
+`supabase/sql/2026-12-22_question_engine.sql`, routes `/api/question-engine`)
+faites ; suivante : écran de glisser dans l'appli (étape 4). La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
 limites dans la doc. Illustrations en cours de génération par Agnostos (dossier
 `public/question-engine/`). Le fichier `QUESTION_ENGINE.md` à la racine (non

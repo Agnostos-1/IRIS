@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { supprimerParcours } from '@/lib/question-engine/stockage'
 
 // ─── DELETE /api/profile/delete ────────────────────────────────────────────────
 // Ne supprime jamais le compte ni son historique — réinitialise le profil
@@ -48,6 +49,14 @@ export async function DELETE(request: Request) {
   }
   for (const t of (eventTransfers ?? [])) {
     await adminSupabase.from('events').update({ created_by: t.newOrganizerId }).eq('id', t.eventId).eq('created_by', user.id)
+  }
+
+  // Les réponses au jeu de préférences (Question Engine) révèlent les goûts :
+  // elles partent avec les préférences. Elles ne jouent pas sur le Rᵢ.
+  try {
+    await supprimerParcours(adminSupabase, user.id)
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 })
   }
 
   // Réinitialise le profil — le Rᵢ (utility_history) et l'historique de disponibilités/

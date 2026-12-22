@@ -191,6 +191,45 @@ Limites, à garder en tête :
   Elles servent sur l'ensemble des joueurs ; un indice de confiance individuel
   demandera plus de redondance, dans le temps (retours après événement).
 
+## Stockage (étape 3)
+
+Tables créées par `supabase/sql/2026-12-22_question_engine.sql`, réservées au
+serveur (RLS sans politique, aucun droit pour les navigateurs) ; logique dans
+`lib/question-engine/stockage.ts`.
+
+- `question_engine_parcours` : une ligne par partie (premier lancement ou
+  « Affiner »), avec la version de la banque, une copie du profil de départ
+  (préférences, poids, ambiance, budget, transport, distance), les dates de
+  début et de fin, et ce qui aura été appliqué au profil (étape 5).
+- `question_engine_reponses` : une ligne par réponse, dans l'ordre, avec ce qui
+  a été présenté pour les paires.
+
+Routes (connexion exigée) :
+- `GET /api/question-engine` : parcours en cours et question attendue, ou rien ;
+- `POST /api/question-engine` `{ origine }` : démarre, ou reprend le parcours en
+  cours (un seul à la fois par personne) ;
+- `POST /api/question-engine/[id]` : `{ action: 'repondre', question, reponse }`,
+  `{ action: 'annuler' }` (retire la dernière réponse) ou `{ action: 'terminer' }`.
+
+Règles :
+- le serveur recalcule la question attendue et refuse une réponse à une autre
+  (409, avec la question attendue pour que l'appli se recale) ; il enregistre
+  lui-même ce qui a été présenté. Un double envoi de la même réponse n'est pas
+  une erreur ; deux réponses simultanées différentes : la première gagne ;
+- le parcours d'une autre personne répond 404 ;
+- si la banque change pendant un parcours, celui-ci ne peut plus continuer : un
+  nouveau démarrage le clôt (réponses gardées) et en ouvre un neuf ;
+- « Supprimer mon compte » (qui réinitialise le profil) efface aussi les
+  parcours et leurs réponses : ils révèlent les goûts, et ne jouent pas sur
+  le Rᵢ.
+
+Contrôlé sur une base simulée avec les mêmes contraintes : démarrages et
+réponses simultanés, parcours complet rejoué à l'identique, annulation,
+clôture, banque changée, réinitialisation. Puis sur la vraie base, avec un
+compte de test, le 22/12/2026 : index et clés effectifs, valeur interdite
+refusée, clé publique des navigateurs refusée en lecture comme en écriture,
+effacement en cascade ; tout a été supprimé ensuite.
+
 ## Illustrations à générer
 
 21 images : une par type (16) et 5 variantes d'ambiance (restaurant et bar).
@@ -338,7 +377,7 @@ Générés depuis `banque.ts`. Tous provisoires.
 
 1. Banque de questions et correspondance avec le profil — *fait*.
 2. Moteur de mise à jour et simulation par profils virtuels — *fait*.
-3. Stockage des réponses (table dédiée, SQL à exécuter) et route protégée.
+3. Stockage des réponses (table dédiée, SQL à exécuter) et route protégée — *fait*.
 4. Écran de glisser dans l'appli, textes provisoires, boutons équivalents.
 5. Récapitulatif « avant → après » et écriture du profil.
 6. Branchement : premier lancement (faits, puis jeu, puis récapitulatif) et

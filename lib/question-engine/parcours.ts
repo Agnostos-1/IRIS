@@ -10,7 +10,7 @@ import {
 } from './banque'
 import { contexteDe, type Contexte, type ProfilDepart, type SituationResolue } from './modele'
 import type {
-  Niveau, Question, QuestionCarte, QuestionDepartage, QuestionPaire, Reponse, ReponseCarte, Situation,
+  Etape, Niveau, Question, QuestionCarte, QuestionDepartage, QuestionPaire, Reponse, ReponseCarte, Situation,
 } from './types'
 
 /**
@@ -199,9 +199,10 @@ export interface OptionPresentee {
   situation: SituationResolue
 }
 
+/** Une question prête à afficher ; `etape` sert à montrer la progression. */
 export type Presentation =
-  | { id: string; format: 'carte'; intitule: string; option: OptionPresentee }
-  | { id: string; format: 'paire'; intitule: string; gauche: OptionPresentee; droite: OptionPresentee; presente: NonNullable<Reponse['presente']> }
+  | { id: string; format: 'carte'; etape: Etape; intitule: string; option: OptionPresentee }
+  | { id: string; format: 'paire'; etape: Etape; intitule: string; gauche: OptionPresentee; droite: OptionPresentee; presente: NonNullable<Reponse['presente']> }
 
 const TYPE_PAR_CLE = new Map(TYPES.map(t => [t.cle, t]))
 
@@ -239,12 +240,12 @@ function presenterOption(s: Situation, r: SituationResolue, c: Contexte): Option
   }
 }
 
-function presenterPaire(id: string, intitule: string, g: Situation, d: Situation, etat: EtatVivant, c: Contexte): Presentation {
+function presenterPaire(id: string, etape: Etape, intitule: string, g: Situation, d: Situation, etat: EtatVivant, c: Contexte): Presentation {
   const rg = resoudreSituation(etat, g), rd = resoudreSituation(etat, d)
   const gauche = presenterOption(g, rg, c), droite = presenterOption(d, rd, c)
   droite.miroir = gauche.illustration === droite.illustration
   return {
-    id, format: 'paire', intitule, gauche, droite,
+    id, format: 'paire', etape, intitule, gauche, droite,
     presente: { gauche: { type: rg.type, ambiance: rg.ambiance as Niveau }, droite: { type: rd.type, ambiance: rd.ambiance as Niveau } },
   }
 }
@@ -275,7 +276,7 @@ function prochainDepartage(q: QuestionDepartage, etat: EtatVivant, reponses: Rep
   const challenger = candidats[faites.length + 1]
   // Le champion change de côté à chaque paire, pour ne pas favoriser un côté.
   const [g, d] = faites.length % 2 === 0 ? [champion, challenger] : [challenger, champion]
-  const presentation = presenterPaire(`${q.id}-${faites.length + 1}`, q.intitule,
+  const presentation = presenterPaire(`${q.id}-${faites.length + 1}`, q.etape, q.intitule,
     { ...SITUATION_DEPARTAGE, type: { cle: g } }, { ...SITUATION_DEPARTAGE, type: { cle: d } }, etat, c)
   return presentation
 }
@@ -293,7 +294,7 @@ export function prochaineQuestion(depart: ProfilDepart, reponses: Reponse[]): Pr
     }
     if (repondues.has(q.id) || !conditionRemplie(q, reponses)) continue
     if (q.format === 'carte') return presenterCarte(q)
-    return presenterPaire(q.id, q.intitule, q.gauche, q.droite, etat, c)
+    return presenterPaire(q.id, q.etape, q.intitule, q.gauche, q.droite, etat, c)
   }
   return null
 }
@@ -301,7 +302,7 @@ export function prochaineQuestion(depart: ProfilDepart, reponses: Reponse[]): Pr
 function presenterCarte(q: QuestionCarte): Presentation {
   const t = TYPE_PAR_CLE.get(q.type)!
   return {
-    id: q.id, format: 'carte', intitule: 'Ça te tente ?',
+    id: q.id, format: 'carte', etape: q.etape, intitule: 'Ça te tente ?',
     option: {
       type: t.cle, texte: q.texte, illustration: t.illustration.fichier, miroir: false, badges: [],
       situation: { type: t.cle, prix: VALEURS_NEUTRES.prix, trajet: VALEURS_NEUTRES.trajet, ambiance: 3, creneau: 1, attente: 0 },

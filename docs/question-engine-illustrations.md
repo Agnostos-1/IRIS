@@ -63,11 +63,21 @@ activité a ainsi sa couleur, et la série reste unie.
 - **Style** : illustration éditoriale à aplats, grain léger, dégradés doux, liseré
   de lumière. Pas de photoréalisme : il vieillit mal, varie d'une image à l'autre
   et rend les visages étranges.
-- **Personnages** : adultes stylisés, traits du visage minimaux, de dos ou de
-  trois quarts ; âges, morphologies et couleurs de peau variés ; tenues
-  ordinaires.
+- **Personnages** : adultes stylisés ; âges, morphologies et couleurs de peau
+  variés ; tenues ordinaires. Le prompt demande des traits minimaux, de dos ou
+  de trois quarts, mais la série retenue (G1 à G7, 22/12/2026) a des visages
+  complets, souvent de face : le rendu est réussi et homogène, on le garde
+  pour toute la série. Prendre l'une de ces images comme référence de style.
 - **Égalité entre cartes** : même luminosité et même saturation pour toutes les
-  teintes. Une carte plus flatteuse qu'une autre fausserait les réponses.
+  teintes. Une carte plus flatteuse qu'une autre fausserait les réponses. Une
+  correction automatique est appliquée à la conversion (validée le
+  22/12/2026) : la luminosité perçue de la bande centrale est rapprochée de
+  moitié d'une valeur commune (44 sur 100), par un multiplicateur qui laisse
+  les noirs intacts. Sur G1 à G7 : de 28–52 à 36–48. Pour les scènes de jour
+  (visite, pique-nique, shopping), ajouter au prompt : « Lighting: evening
+  golden-hour light; keep the overall brightness as low as the reference
+  image, deep violet shadows, no large bright or white areas, dark calm top
+  edge. »
 - **Interdits** : texte, lettres, chiffres, logos, marques, étiquettes de
   bouteille, paroles à l'écran, filigrane, cadre.
 - **Modes clair et sombre** : les images gardent leur propre fond sombre dans les
