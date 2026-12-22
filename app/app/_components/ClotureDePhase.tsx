@@ -317,14 +317,8 @@ export default function ClotureDePhase({
     )
   }
 
-  // Au-delà, l'avancement dépend de l'écran des résultats.
-  return (
-    <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
-      <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-        Les résultats se consultent sur le site pour l&apos;instant.
-      </span>
-    </Carte>
-  )
+  // Terminé : plus rien à piloter, les résultats ont leur lien sur la page.
+  return null
 }
 
 /**

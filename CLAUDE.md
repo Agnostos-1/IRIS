@@ -172,11 +172,13 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
     (le site grise tout le formulaire dès la clôture des disponibilités) ;
   - section « Indisponible » et message « vous ne participez pas » dans l'appli
     seulement ; le site liste tous les événements au même niveau ;
-  - pas d'écran de résultats dans l'appli : elle renvoie vers le site ;
+  - résultats : l'appli a son écran depuis le 22/12/2026 (duels en liste plutôt qu'en
+    matrice). Le site affiche encore « coefficient appliqué » et « en votre faveur »
+    pour un Rᵢ comme 1,001, qui s'affiche 1,00 ; l'appli compare à deux décimales ;
   - recherche d'adresse : composant d'autocomplétion sur le site, recherche à
     bouton dans l'appli (même service Nominatim) ;
-  - emojis restants sur des boutons du site (page du filtre notamment), contraires
-    à la convention « aucun emoji ».
+  - emojis restants sur le site (pages du filtre et des résultats notamment),
+    contraires à la convention « aucun emoji ».
 
 ## Préférences de travail (Agnostos)
 

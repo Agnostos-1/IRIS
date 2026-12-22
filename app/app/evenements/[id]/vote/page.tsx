@@ -729,7 +729,7 @@ function VoteTermine({ evenementId, suite }: { evenementId: string; suite: Suite
       }}>
         {suite === 'activites'
           ? 'Le vote est terminé : le groupe a choisi « aucun de ces scénarios ». L\u2019événement revient aux activités pour proposer d\u2019autres idées.'
-          : 'Le vote est terminé : un scénario a été retenu. Le détail des résultats se consulte sur le site pour l\u2019instant.'}
+          : 'Le vote est terminé : un scénario a été retenu.'}
       </p>
       <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>
         {suite === 'activites' ? (
@@ -737,9 +737,9 @@ function VoteTermine({ evenementId, suite }: { evenementId: string; suite: Suite
             Proposer des activités
           </Link>
         ) : (
-          <a href={`/event/${evenementId}/results`} style={lienPlein}>
-            Voir les résultats sur le site
-          </a>
+          <Link href={`/app/evenements/${evenementId}/resultats`} style={lienPlein}>
+            Voir les résultats
+          </Link>
         )}
         <Link href={`/app/evenements/${evenementId}`} style={lienContour}>
           Retour à l&apos;événement

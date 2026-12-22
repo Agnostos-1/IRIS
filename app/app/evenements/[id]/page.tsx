@@ -17,6 +17,7 @@ import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
 import { PHASE_FILTRE } from '../../_lib/filtre'
 import { PHASE_VOTE } from '../../_lib/vote'
+import { PHASE_TERMINE } from '../../_lib/resultats'
 import { PHASE_SCENARIOS } from '../../_lib/scenarios'
 import { PHASE_DISPONIBILITES_CLOSES, type Participation } from '../../_lib/participation'
 
@@ -309,6 +310,12 @@ function Contenu({
         {evenement.phase === PHASE_VOTE && actif && (
           <LienAction href={`/app/evenements/${evenement.id}/vote`} principal={jeParticipe}>
             {jeParticipe ? 'Voter' : 'Suivre le vote'}
+          </LienAction>
+        )}
+
+        {evenement.phase === PHASE_TERMINE && actif && (
+          <LienAction href={`/app/evenements/${evenement.id}/resultats`} principal>
+            Voir les résultats
           </LienAction>
         )}
 
