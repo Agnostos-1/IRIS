@@ -8,12 +8,15 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import Ecran, { Carte } from '../_components/Ecran'
+import { useInstallation } from '../_lib/installation'
 
 type Theme = 'dark' | 'light'
 
 export default function PlusApp() {
   const [theme, setTheme] = useState<Theme>('dark')
+  const { etat } = useInstallation()
 
   // Le thème est posé sur le conteneur .iris-app, donc hors de cette page :
   // on le pilote par l'attribut data-theme que lit app-theme.css.
@@ -26,6 +29,18 @@ export default function PlusApp() {
 
   return (
     <Ecran titre="Plus" sousTitre="Réglages et informations">
+      {(etat === 'proposable' || etat === 'manuelle') && (
+        <Link href="/app/installer" style={{ display: 'block', textDecoration: 'none', marginBottom: 'var(--app-space-3)' }}>
+          <Carte>
+            <div style={{ fontSize: 'var(--app-text-base)', fontWeight: 700, color: 'var(--app-text)', marginBottom: 4 }}>
+              Installer l&apos;appli
+            </div>
+            <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', margin: 0, lineHeight: 1.5 }}>
+              Pour ouvrir IRIS depuis ton écran d&apos;accueil.
+            </p>
+          </Carte>
+        </Link>
+      )}
       <Carte>
         <div style={{
           fontSize: 'var(--app-text-base)', fontWeight: 700,

@@ -34,7 +34,9 @@ export async function proxy(request: NextRequest) {
   // /join : il doit d'abord renvoyer un ordinateur vers le site, et ne
   // demander la connexion qu'ensuite.
   const estLienInvitation = request.nextUrl.pathname.startsWith('/app/rejoindre/')
-  const isProtected = !estLienInvitation && protectedPaths.some(p =>
+  // La page d'installation s'adresse aussi à qui n'a pas encore de compte.
+  const estPagePublique = request.nextUrl.pathname === '/app/installer'
+  const isProtected = !estLienInvitation && !estPagePublique && protectedPaths.some(p =>
     request.nextUrl.pathname.startsWith(p)
   )
 

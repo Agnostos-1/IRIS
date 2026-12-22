@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { Carte } from './_components/Ecran'
 import InvitationProfil from './_components/InvitationProfil'
 import { RetoursEnAttente } from './_components/InvitationRetour'
+import InvitationInstallation from './_components/InvitationInstallation'
 
 const ETAPES = [
   { titre: 'Préférences', texte: 'Chacun exprime ses envies et ses contraintes.' },
@@ -71,6 +72,7 @@ export default function AccueilApp() {
         }}>
           Mon profil
         </Link>
+        <InvitationInstallation />
       </div>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>

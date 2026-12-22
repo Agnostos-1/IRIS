@@ -207,6 +207,27 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   pointant vers un chemin `node_modules/next/dist/docs/` inexistant) — à nettoyer, ne pas
   suivre telle quelle si elle apparaît dans un contexte d'agent.
 
+## Installation de l'appli (depuis le 22/12/2026)
+
+- Page `/app/installer` (sans connexion, exemptée dans `proxy.ts`), adresse courte
+  `/telecharger` sur le site, liens dans la barre de navigation (« Appli ») et le
+  pied de page. Elle est dans la portée du manifeste (`/app`) pour que Chrome puisse
+  proposer l'installation depuis la page même.
+- `app/app/_lib/installation.ts` garde l'événement `beforeinstallprompt` dès le
+  chargement de l'appli (importé par `RegisterSW`) : le bouton « Installer » ouvre la
+  fenêtre d'installation de Chrome, Edge ou Samsung Internet sur Android. Effet : la
+  petite bannière d'installation de Chrome n'apparaît plus, nos cartes la remplacent.
+  Sinon (Firefox, iPhone, appli déjà installée), la page montre le geste à faire dans
+  le menu ; sur ordinateur, un QR code ouvre la page sur le téléphone.
+- Carte « Installe IRIS sur ton téléphone » (`InvitationInstallation.tsx`) sur
+  l'accueil et la page d'un événement, dans le navigateur d'un téléphone seulement :
+  c'est là qu'arrive un invité. « Plus tard » la range deux semaines. Lien aussi dans
+  l'onglet Plus. Le lien d'invitation n'est pas détourné vers la page d'installation.
+- Plus tard : le bouton deviendra un lien vers la fiche Play Store (TWA).
+- Non vérifié sur téléphone. Limite connue : sans compte, l'appli installée ouvre la
+  page de connexion du site, hors de la portée de l'appli, et les liens reçus par
+  email (confirmation, lien magique) s'ouvrent dans le navigateur.
+
 ## Autres chantiers connus, non urgents
 
 - **Responsive mobile** — pas du tout adapté aux petits écrans, gros chantier à part, pas

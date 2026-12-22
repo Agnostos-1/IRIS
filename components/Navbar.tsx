@@ -58,6 +58,14 @@ export default function Navbar({ user }: NavbarProps) {
             Science
           </Link>
 
+          {/* LIEN APPLI : la page d'installation, dans l'appli */}
+          <Link 
+            href="/telecharger" 
+            className="text-sm font-semibold px-3 py-1.5 rounded-lg transition duration-200 no-underline text-slate-600 hover:text-purple-700 hover:bg-slate-50"
+          >
+            Appli
+          </Link>
+
         </div>
       </div>
 

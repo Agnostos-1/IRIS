@@ -76,6 +76,9 @@ export default function Footer() {
               <Link href="/auth/login" className="text-slate-400 text-sm hover:text-purple-400 transition duration-200 no-underline">
                 Se connecter
               </Link>
+              <Link href="/telecharger" className="text-slate-400 text-sm hover:text-purple-400 transition duration-200 no-underline">
+                Installer l&apos;appli
+              </Link>
             </div>
           </div>
 

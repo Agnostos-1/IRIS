@@ -14,6 +14,7 @@ import { Carte } from '../../_components/Ecran'
 import Invitation from '../../_components/Invitation'
 import InvitationProfil from '../../_components/InvitationProfil'
 import InvitationRetour from '../../_components/InvitationRetour'
+import InvitationInstallation from '../../_components/InvitationInstallation'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
@@ -334,6 +335,9 @@ function Contenu({
             {evenement.phase === PHASE_FILTRE ? 'Voir les finalistes' : 'Voir le filtre d\u2019équité'}
           </LienAction>
         )}
+
+        {/* Arrivé par un lien d'invitation, dans le navigateur du téléphone : proposer l'appli, après les actions. */}
+        <InvitationInstallation />
 
         {evenement.proposedDates.length > 0 && (
           <Bloc titre="Dates proposées">

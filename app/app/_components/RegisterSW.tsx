@@ -8,6 +8,9 @@
 'use client'
 
 import { useEffect } from 'react'
+// Écoute la proposition d'installation de Chrome dès le chargement de l'appli,
+// avant l'affichage, pour pouvoir l'ouvrir plus tard (voir installation.ts).
+import '../_lib/installation'
 
 /**
  * Enregistre le service worker de l'application.
