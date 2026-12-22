@@ -10,6 +10,15 @@
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCenter,
+  useSensor, useSensors,
+  type Announcements, type DragEndEvent, type DragStartEvent, type Modifier, type UniqueIdentifier,
+} from '@dnd-kit/core'
+import {
+  SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { Carte } from '../../../_components/Ecran'
 import { Chevron, Etapes, Etiquette, Frise, euros, pluriel } from '../../../_components/Journee'
 import { formaterDuree } from '../../../_lib/activites'
@@ -17,7 +26,7 @@ import { formaterLibelleDate } from '../../../_lib/evenement'
 import { pourcent } from '../../../_lib/filtre'
 import { minutesVersHeure } from '../../../_lib/scenarios'
 import {
-  AUCUN, chargerVote, classementDeDepart, classementParDefaut, deplacer,
+  AUCUN, chargerVote, classementDeDepart, classementParDefaut,
   formaterEcheance, memesClassements, voter,
   type Avancement, type Candidat, type DonneesVote, type SuiteDuVote,
 } from '../../../_lib/vote'
@@ -32,6 +41,25 @@ type Etat =
 
 /** Le nombre de votants et la clôture se rafraîchissent pendant que l'écran est ouvert. */
 const RAFRAICHISSEMENT_MS = 20000
+
+/**
+ * Classement au glisser-déposer, comme sur le site, adapté au doigt : la
+ * poignée saisit la carte tout de suite ; ailleurs sur la carte, un appui
+ * prolongé la saisit, et un glissement rapide fait défiler la page.
+ */
+const APPUI_PROLONGE_MS = 220
+const surPoignee = ({ event }: { event: Event }) =>
+  event.target instanceof Element && event.target.closest('[data-poignee]') !== null
+const verticalSeulement: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+const CONSIGNES = {
+  draggable: 'Pour déplacer un scénario : appuyez sur Espace ou Entrée pour le saisir, déplacez-le avec les flèches haut et bas, puis appuyez de nouveau sur Espace ou Entrée pour le déposer, ou sur Échap pour annuler.',
+}
+
+/** Ce que la poignée reçoit de la liste triable : ses attributs, et de quoi se déclarer comme poignée. */
+type Poignee = {
+  attributes: ReturnType<typeof useSortable>['attributes']
+  declarer: (element: HTMLElement | null) => void
+}
 
 export default function VoteApp() {
   const params = useParams<{ id: string }>()
@@ -141,8 +169,19 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [deplace, setDeplace] = useState<string | null>(null)
-  const [annonce, setAnnonce] = useState('')
+  const [actif, setActif] = useState<string | null>(null)
+  const [ouverts, setOuverts] = useState<Set<string>>(() => new Set())
   const minuterie = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const capteurs = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: APPUI_PROLONGE_MS, tolerance: 8 },
+      bypassActivationConstraint: surPoignee,
+    }),
+    // Défilement immédiat : l'animation douce dépend du rafraîchissement de
+    // l'écran, ralenti quand la page n'est pas au premier plan.
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: 'auto' }),
+  )
 
   // Rafraîchit le nombre de votants ; repère la clôture faite par un autre.
   useEffect(() => {
@@ -163,16 +202,41 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
 
   useEffect(() => () => { if (minuterie.current) clearTimeout(minuterie.current) }, [])
 
-  function bouger(index: number, sens: -1 | 1) {
-    const id = ordre[index]
-    const suivant = deplacer(ordre, index, sens)
-    if (suivant === ordre) return
-    setOrdre(suivant)
+  function saisir({ active }: DragStartEvent) {
+    setActif(String(active.id))
+    // Un léger retour au toucher, là où le téléphone le permet (pas sur iPhone).
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(12)
+  }
+
+  function deposer({ active, over }: DragEndEvent) {
+    setActif(null)
+    if (!over || active.id === over.id) return
+    const id = String(active.id)
+    setOrdre(o => arrayMove(o, o.indexOf(id), o.indexOf(String(over.id))))
     setErreur(null)
     setDeplace(id)
-    setAnnonce(`${libelle(id)} : position ${index + sens + 1} sur ${ordre.length}.`)
     if (minuterie.current) clearTimeout(minuterie.current)
     minuterie.current = setTimeout(() => setDeplace(null), 900)
+  }
+
+  function basculer(id: string) {
+    setOuverts(s => {
+      const suivant = new Set(s)
+      if (suivant.has(id)) suivant.delete(id)
+      else suivant.add(id)
+      return suivant
+    })
+  }
+
+  const position = (id: UniqueIdentifier) => ordre.indexOf(String(id)) + 1
+  const nom = (id: UniqueIdentifier) => libelle(String(id))
+  const annonces: Announcements = {
+    onDragStart: ({ active }) => `${nom(active.id)} saisi, position ${position(active.id)} sur ${ordre.length}.`,
+    onDragOver: ({ active, over }) => over ? `${nom(active.id)} : position ${position(over.id)} sur ${ordre.length}.` : undefined,
+    onDragEnd: ({ active, over }) => over
+      ? `${nom(active.id)} déposé en position ${position(over.id)} sur ${ordre.length}.`
+      : `${nom(active.id)} reposé à sa place.`,
+    onDragCancel: ({ active }) => `Déplacement annulé : ${nom(active.id)} reste en position ${position(active.id)}.`,
   }
 
   function libelle(id: string): string {
@@ -201,6 +265,26 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
   const positionAucun = ordre.indexOf(AUCUN)
   const restants = Math.max(0, avancement.total - avancement.ontVote)
 
+  function carte(id: string, i: number, poignee: Poignee | null, flottant = false) {
+    if (id === AUCUN) {
+      return <CarteAucun rang={i + 1} poignee={poignee} flottant={flottant} enEvidence={deplace === id} />
+    }
+    const c = parId.get(id)
+    if (!c) return null
+    return (
+      <CarteCandidat
+        candidat={c}
+        rang={i + 1}
+        rejete={i > positionAucun}
+        poignee={poignee}
+        flottant={flottant}
+        enEvidence={deplace === id}
+        ouvert={ouverts.has(id)}
+        onBasculer={() => basculer(id)}
+      />
+    )
+  }
+
   return (
     <>
       <p style={{
@@ -208,7 +292,7 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
         margin: '0 0 var(--app-space-5)', lineHeight: 1.6,
       }}>
         {peutVoter
-          ? 'Classez les finalistes, du préféré au moins aimé. Le scénario qui bat tous les autres en duel l\u2019emporte.'
+          ? 'Classez les finalistes, du préféré au moins aimé, en faisant glisser les cartes : saisissez la poignée, ou maintenez le doigt sur une carte. Le scénario qui bat tous les autres en duel l\u2019emporte.'
           : 'Les participants classent ces finalistes, du préféré au moins aimé.'}
       </p>
 
@@ -241,38 +325,47 @@ function Classement({ donnees, onTermine }: { donnees: Ouvert; onTermine: (s: Su
 
         <h2 style={titreSection}>{peutVoter ? 'Votre classement' : 'Finalistes'}</h2>
 
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--app-space-2)' }}>
-          {ordre.map((id, i) => {
-            // Sans vote, l'option « aucun » n'a pas de sens pour qui consulte.
-            if (!peutVoter && id === AUCUN) return null
-            const commandes = peutVoter
-              ? {
-                  monter: i > 0 ? () => bouger(i, -1) : null,
-                  descendre: i < ordre.length - 1 ? () => bouger(i, 1) : null,
-                }
-              : null
-            return (
+        {peutVoter ? (
+          <DndContext
+            sensors={capteurs}
+            collisionDetection={closestCenter}
+            modifiers={[verticalSeulement]}
+            accessibility={{ announcements: annonces, screenReaderInstructions: CONSIGNES }}
+            onDragStart={saisir}
+            onDragEnd={deposer}
+            onDragCancel={() => setActif(null)}
+          >
+            <SortableContext items={ordre} strategy={verticalListSortingStrategy}>
+              <ol style={listeStyle}>
+                {ordre.map((id, i) => (
+                  <ElementTriable key={id} id={id}>
+                    {poignee => carte(id, i, poignee)}
+                  </ElementTriable>
+                ))}
+              </ol>
+            </SortableContext>
+            <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
+              {actif ? carte(actif, ordre.indexOf(actif), null, true) : null}
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          // Sans vote, l'option « aucun » n'a pas de sens pour qui consulte.
+          <ol style={listeStyle}>
+            {ordre.filter(id => id !== AUCUN && parId.has(id)).map(id => (
               <li key={id}>
-                {id === AUCUN ? (
-                  <CarteAucun rang={i + 1} commandes={commandes} enEvidence={deplace === id} />
-                ) : parId.get(id) ? (
-                  <CarteCandidat
-                    candidat={parId.get(id)!}
-                    rang={peutVoter ? i + 1 : null}
-                    rejete={peutVoter && i > positionAucun}
-                    commandes={commandes}
-                    enEvidence={deplace === id}
-                  />
-                ) : null}
+                <CarteCandidat
+                  candidat={parId.get(id)!}
+                  rang={null}
+                  rejete={false}
+                  poignee={null}
+                  enEvidence={false}
+                  ouvert={ouverts.has(id)}
+                  onBasculer={() => basculer(id)}
+                />
               </li>
-            )
-          })}
-        </ol>
-
-        {/* Annonce les déplacements aux lecteurs d'écran. */}
-        <div aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-          {annonce}
-        </div>
+            ))}
+          </ol>
+        )}
 
         {peutVoter && (
           <>
@@ -363,26 +456,51 @@ function CarteAvancement({ avancement }: { avancement: Avancement }) {
   )
 }
 
-interface Commandes { monter: (() => void) | null; descendre: (() => void) | null }
+/** Élément de la liste triable : toute la carte se saisit, la poignée sert aussi au clavier. */
+function ElementTriable({ id, children }: { id: string; children: (poignee: Poignee) => React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id, attributes: { roleDescription: 'scénario déplaçable' } })
+  return (
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        // L'emplacement d'origine s'estompe : la carte saisie flotte au-dessus.
+        opacity: isDragging ? 0.35 : 1,
+        // Glissement rapide : la page défile. Appui prolongé : la carte est saisie.
+        touchAction: 'manipulation',
+        userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none',
+      }}
+    >
+      {children({ attributes, declarer: setActivatorNodeRef })}
+    </li>
+  )
+}
 
 function CarteCandidat({
-  candidat: c, rang, rejete, commandes, enEvidence,
+  candidat: c, rang, rejete, poignee, flottant = false, enEvidence, ouvert, onBasculer,
 }: {
   candidat: Candidat
   rang: number | null
   rejete: boolean
-  commandes: Commandes | null
+  poignee: Poignee | null
+  /** Copie qui suit le doigt pendant le déplacement. */
+  flottant?: boolean
   enEvidence: boolean
+  ouvert: boolean
+  onBasculer: () => void
 }) {
-  const [ouvert, setOuvert] = useState(false)
   const noms = c.activities.map(a => a.name).join(' + ')
 
   return (
     <Carte style={{
       padding: 0, overflow: 'hidden',
       // Toujours une valeur : retirer borderColor à côté de border fait râler React.
-      borderColor: enEvidence ? 'var(--app-primary)' : rang === 1 ? 'var(--app-border-strong)' : 'var(--app-border)',
+      borderColor: enEvidence || flottant ? 'var(--app-primary)' : rang === 1 ? 'var(--app-border-strong)' : 'var(--app-border)',
       transition: 'border-color 0.3s',
+      ...(flottant ? styleFlottant : {}),
     }}>
       <div style={{ display: 'flex', alignItems: 'stretch' }}>
         <div style={{ flex: 1, minWidth: 0, padding: 'var(--app-space-4)', opacity: rejete ? 0.6 : 1 }}>
@@ -418,17 +536,12 @@ function CarteCandidat({
           </div>
         </div>
 
-        {commandes && (
-          <Fleches
-            commandes={commandes}
-            nom={noms}
-          />
-        )}
+        {(poignee || flottant) && <ZonePoignee attributs={poignee?.attributes} declarer={poignee?.declarer} nom={noms} />}
       </div>
 
       <button
         type="button"
-        onClick={() => setOuvert(o => !o)}
+        onClick={onBasculer}
         aria-expanded={ouvert}
         style={{
           width: '100%', minHeight: 44, display: 'flex', alignItems: 'center',
@@ -459,12 +572,21 @@ function CarteCandidat({
   )
 }
 
-function CarteAucun({ rang, commandes, enEvidence }: { rang: number; commandes: Commandes | null; enEvidence: boolean }) {
+function CarteAucun({
+  rang, poignee, flottant = false, enEvidence,
+}: {
+  rang: number
+  poignee: Poignee | null
+  flottant?: boolean
+  enEvidence: boolean
+}) {
   return (
     <Carte style={{
-      padding: 0, overflow: 'hidden', background: 'transparent',
-      border: `1.5px dashed ${enEvidence ? 'var(--app-primary)' : 'var(--app-border-strong)'}`,
+      padding: 0, overflow: 'hidden',
+      background: flottant ? 'var(--app-bg-elev)' : 'transparent',
+      border: `1.5px dashed ${enEvidence || flottant ? 'var(--app-primary)' : 'var(--app-border-strong)'}`,
       transition: 'border-color 0.3s',
+      ...(flottant ? styleFlottant : {}),
     }}>
       <div style={{ display: 'flex', alignItems: 'stretch' }}>
         <div style={{ flex: 1, minWidth: 0, padding: 'var(--app-space-4)' }}>
@@ -484,48 +606,55 @@ function CarteAucun({ rang, commandes, enEvidence }: { rang: number; commandes: 
             </div>
           </div>
         </div>
-        {commandes && <Fleches commandes={commandes} nom="Aucun de ces scénarios" />}
+        {(poignee || flottant) && <ZonePoignee attributs={poignee?.attributes} declarer={poignee?.declarer} nom="Aucun de ces scénarios" />}
       </div>
     </Carte>
   )
 }
 
-function Fleches({ commandes, nom }: { commandes: Commandes; nom: string }) {
-  return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', flexShrink: 0,
-      borderLeft: '1px solid var(--app-border)',
-    }}>
-      <BoutonFleche action={commandes.monter} sens="haut" libelle={`Monter : ${nom}`} />
-      <div style={{ height: 1, background: 'var(--app-border)' }} />
-      <BoutonFleche action={commandes.descendre} sens="bas" libelle={`Descendre : ${nom}`} />
-    </div>
+/**
+ * Poignée : saisit la carte dès le contact, et au clavier (Espace ou Entrée).
+ * Sans poignée (copie flottante), simple rappel visuel.
+ */
+function ZonePoignee({
+  attributs, declarer, nom,
+}: {
+  attributs?: Poignee['attributes']
+  declarer?: Poignee['declarer']
+  nom: string
+}) {
+  const style: React.CSSProperties = {
+    flexShrink: 0, width: 48, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    background: 'transparent', border: 'none', borderLeft: '1px solid var(--app-border)',
+    color: 'var(--app-text-muted)', padding: 0,
+  }
+  const points = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      {[6, 12, 18].flatMap(y => [9, 15].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.7" />))}
+    </svg>
   )
-}
-
-function BoutonFleche({ action, sens, libelle }: { action: (() => void) | null; sens: 'haut' | 'bas'; libelle: string }) {
+  if (!attributs || !declarer) return <div style={{ ...style, cursor: 'grabbing' }}>{points}</div>
   return (
     <button
       type="button"
-      onClick={action ?? undefined}
-      disabled={!action}
-      aria-label={libelle}
-      style={{
-        flex: 1, width: 52, minHeight: 48,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'transparent', border: 'none',
-        color: action ? 'var(--app-text)' : 'var(--app-text-dim)',
-        opacity: action ? 1 : 0.35,
-        cursor: action ? 'pointer' : 'default',
-        WebkitTapHighlightColor: 'transparent',
-      }}
+      ref={declarer}
+      {...attributs}
+      data-poignee=""
+      aria-label={`Déplacer : ${nom}`}
+      style={{ ...style, cursor: 'grab', touchAction: 'none', WebkitTapHighlightColor: 'transparent' }}
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={sens === 'haut' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
-      </svg>
+      {points}
     </button>
   )
+}
+
+const styleFlottant: React.CSSProperties = {
+  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.5)',
+  cursor: 'grabbing',
+}
+
+const listeStyle: React.CSSProperties = {
+  listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--app-space-2)',
 }
 
 function Rang({ rang, premier }: { rang: number; premier: boolean }) {

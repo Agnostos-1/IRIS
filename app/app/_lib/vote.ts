@@ -133,14 +133,6 @@ export function classementDeDepart(candidats: Candidat[], enregistre: string[] |
   return classementParDefaut(candidats)
 }
 
-export function deplacer(classement: string[], index: number, sens: -1 | 1): string[] {
-  const cible = index + sens
-  if (cible < 0 || cible >= classement.length) return classement
-  const copie = [...classement]
-  ;[copie[index], copie[cible]] = [copie[cible], copie[index]]
-  return copie
-}
-
 export function memesClassements(a: string[] | null, b: string[]): boolean {
   return a !== null && a.length === b.length && a.every((id, i) => id === b[i])
 }
