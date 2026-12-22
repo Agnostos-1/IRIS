@@ -72,13 +72,18 @@ activité a ainsi sa couleur, et la série reste unie.
   teintes. Une carte plus flatteuse qu'une autre fausserait les réponses. Une
   correction automatique est appliquée à la conversion (validée le
   22/12/2026) : la luminosité perçue de la bande centrale est rapprochée de
-  moitié d'une valeur commune (44 sur 100), par un multiplicateur qui laisse
-  les noirs intacts. Sur les 16 types : de 28–52 à 36–48. Les 5 variantes
-  d'ambiance ne sont montrées qu'entre elles, dans trois paires fixes (AM1 à
-  AM3) que tout le monde voit : un écart y pèserait toujours dans le même sens.
-  Elles sont donc toutes ramenées à 36, le bas de la plage des types (avant :
-  restaurant calme 29 contre animé 51, bar calme 26). Les ramener à 44
-  éclaircissait trop les scènes calmes : bougies brûlées, couleurs délavées.
+  moitié d'une valeur commune (44 sur 100). Sur les 16 types : de 28–52 à
+  36–48. Les 5 variantes d'ambiance ne sont montrées qu'entre elles, dans trois
+  paires fixes (AM1 à AM3) que tout le monde voit : un écart y pèserait
+  toujours dans le même sens. Elles sont donc toutes ramenées à 32 (avant :
+  restaurant calme 29 contre animé 51, bar calme 26) ; plus haut, les scènes
+  calmes devaient être trop éclaircies.
+  La correction est une exposition en lumière linéaire : les trois couleurs de
+  chaque pixel sont multipliées par le même facteur, ce qui garde la teinte et
+  les noirs ; un pixel qui déborde est ramené en gardant ses proportions (pas
+  de bougie qui vire au blanc). La première méthode essayée, qui éclaircissait
+  la luminance sans toucher à la saturation, grisait les couleurs et virait au
+  lavande sur les scènes sombres.
   Pour les scènes de jour
   (visite, pique-nique, shopping), ajouter au prompt : « Lighting: evening
   golden-hour light; keep the overall brightness as low as the reference
@@ -89,8 +94,9 @@ activité a ainsi sa couleur, et la série reste unie.
 - **Modes clair et sombre** : les images gardent leur propre fond sombre dans les
   deux modes ; ce sont des fenêtres sur une scène, pas des éléments d'interface.
 - **Série livrée** (22/12/2026) : les 21 images, converties en WebP qualité 80
-  (58 à 200 Ko, 2,5 Mo en tout). Les PNG d'origine restent dans le dossier,
-  ignorés par git.
+  (57 à 200 Ko, 2,5 Mo en tout). Les PNG d'origine restent dans le dossier,
+  ignorés par git. Conversion : `node scripts/question-engine-illustrations.mjs`
+  (tout, ou les noms donnés en argument).
 
 ## Méthode conseillée
 
