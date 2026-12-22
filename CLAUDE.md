@@ -110,6 +110,19 @@ Regroupés par zone pour traitement, statut au moment de la rédaction :
   l'historique) a été explicitement écartée après lecture du code — `persistWinningScenario`
   écrit bien `utility_history` avant que la route `results` ne recalcule le Rᵢ.
 
+## Question Engine — EN COURS (depuis le 22/12/2026)
+
+Remplir une partie du profil par un jeu de cartes à glisser (appli d'abord).
+Référence : `docs/question-engine.md` (décisions, correspondance avec le profil,
+parcours, illustrations à générer, textes). Banque : `lib/question-engine/banque.ts`,
+contrôlée par `verifier.ts`. Décisions clés : deux formats (carte seule « Ça te
+tente ? » et paire « Tu préfères ? »), mise à jour calculée avec les facteurs du
+moteur et non par une matrice de coefficients, faits demandés directement,
+réponses brutes conservées, rien d'appliqué sans accord, effet du feedback sur le
+Rᵢ à décider à l'étape 7. Étape 1 (banque) faite ; suivante : moteur de mise à
+jour et simulation par profils virtuels. Le fichier `QUESTION_ENGINE.md` à la
+racine (non suivi) est l'ébauche d'origine, rédigée sans accès au moteur.
+
 ## Règle de décision : scores, retour arrière, poursuite (actée le 22/12/2026)
 
 Objectif : l'organisateur ne doit pas pouvoir peser sur la décision parce que les
@@ -173,7 +186,8 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   annoncée juste après le chantier email, avant les emails applicatifs si besoin.
 - Fenêtres horaires personnalisées, événements récurrents, covoiturage, méthode de
   Schulze, fusion de groupes — reportés, détaillés dans `KNOWN_LIMITATIONS.md`.
-- Question Engine (swipe UI) et délégation automatique — vision long terme.
+- Délégation automatique — vision long terme. Sélection adaptative des questions du
+  Question Engine — après sa v1.
 - Régénération propre des types Supabase à terme, pour ne plus dépendre des
   `as unknown as` manuels posés en urgence lors de la diffusion.
 - **Passe complète d'alignement site / appli** (demandée le 22/12/2026) : les deux
