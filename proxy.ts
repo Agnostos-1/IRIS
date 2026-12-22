@@ -35,6 +35,7 @@ export async function proxy(request: NextRequest) {
   // /join : il doit d'abord renvoyer un ordinateur vers le site, et ne
   // demander la connexion qu'ensuite.
   const estLienInvitation = request.nextUrl.pathname.startsWith('/app/rejoindre/')
+    || request.nextUrl.pathname.startsWith('/app/groupes/rejoindre/')
   // La page d'installation s'adresse aussi à qui n'a pas encore de compte, et
   // la page de connexion de l'appli est celle où l'on arrive sans session.
   const estPagePublique = ['/app/installer', '/app/connexion'].includes(request.nextUrl.pathname)

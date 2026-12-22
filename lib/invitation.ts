@@ -23,6 +23,14 @@ export function cheminInvitation(code: string): string {
   return `/app/rejoindre/${code}`
 }
 
+/**
+ * Lien d'invitation à un groupe, sous /app pour la même raison. Sur
+ * ordinateur, il renvoie vers /join/group/<code>, la page du site.
+ */
+export function cheminInvitationGroupe(code: string): string {
+  return `/app/groupes/rejoindre/${code}`
+}
+
 const ESSAIS_MAX = 25
 
 /**

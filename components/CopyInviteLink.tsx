@@ -7,9 +7,15 @@
 
 'use client'
 
+import { cheminInvitationGroupe } from '@/lib/invitation'
+
 export default function CopyInviteLink({ code }: { code: string }) {
+  // Lien sous /app, comme celui des événements (InviteLinkBox) : il s'ouvre
+  // dans l'appli installée sur un téléphone, et renvoie un ordinateur vers
+  // /join/group/<code>.
+  const chemin = cheminInvitationGroupe(code)
   function handleCopy() {
-    navigator.clipboard.writeText(`${window.location.origin}/join/group/${code}`)
+    navigator.clipboard.writeText(`${window.location.origin}${chemin}`)
   }
 
   return (
@@ -18,14 +24,14 @@ export default function CopyInviteLink({ code }: { code: string }) {
       background: '#F5F3FF', border: '1px solid #DDD6FE',
     }}>
       <div style={{ fontSize: 11, fontWeight: 600, color: '#4C1D95', marginBottom: 6 }}>
-        🔗 Lien d'invitation au groupe
+        Lien d&apos;invitation au groupe
       </div>
       <div style={{
         fontSize: 11, fontFamily: 'monospace', color: '#374151',
         background: 'white', padding: '6px 10px', borderRadius: 7,
         border: '1px solid #E2E8F0', wordBreak: 'break-all', marginBottom: 8,
       }}>
-        /join/group/{code}
+        {chemin}
       </div>
       <button onClick={handleCopy} style={{
         padding: '5px 12px', borderRadius: 7, border: 'none',

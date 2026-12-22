@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendGroupInviteEmail } from '@/lib/email/send'
+import { cheminInvitationGroupe } from '@/lib/invitation'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
     .eq('id', user.id)
     .single()
   const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}/join/group/${group.invite_code}`
+  // Sous /app : le lien s'ouvre dans l'appli installée, et renvoie un ordinateur vers le site.
+  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitationGroupe(group.invite_code)}`
 
   // Cherche si cet email a déjà un compte IRIS
   const { data: existing } = await adminSupabase

@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendGroupInviteEmail } from '@/lib/email/send'
+import { cheminInvitationGroupe } from '@/lib/invitation'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
     const { data: inviter } = await adminSupabase
       .from('users').select('display_name, email').eq('id', user.id).single()
     const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-    const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}/join/group/${group.invite_code}`
+    const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitationGroupe(group.invite_code)}`
 
     for (const email of emails) {
       const { data: existing } = await adminSupabase

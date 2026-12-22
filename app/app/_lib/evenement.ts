@@ -48,15 +48,15 @@ export function fenetreMinutes(debut: string, fin: string): number {
 }
 
 /**
- * Liste mes groupes.
+ * Liste les groupes où je peux créer un événement : ceux que je possède et
+ * ceux où je suis actif (pas ceux où l'on m'a seulement invité).
  *
- * GET /api/groups renvoie deux listes séparées — ceux que je possède et mes
- * adhésions actives — et c'est la page de création du web qui les assemble.
- * On reprend la même route plutôt que d'en ajouter une : une seule définition
- * de « mes groupes » côté serveur.
+ * Passe par /api/groups/mine, la liste de l'onglet Groupes : GET /api/groups,
+ * utilisée par le site, renvoie aussi l'adresse email de chaque membre, dont
+ * l'appli n'a pas besoin.
  */
 export async function listerGroupes(): Promise<Groupe[]> {
-  const reponse = await fetch('/api/groups')
+  const reponse = await fetch('/api/groups/mine')
   if (!reponse.ok) {
     throw new Error(
       reponse.status === 401
@@ -65,25 +65,12 @@ export async function listerGroupes(): Promise<Groupe[]> {
     )
   }
   const donnees: {
-    owned?: { id: string; name: string; description: string | null }[]
-    memberships?: { groups: { id: string; name: string; description: string | null } | null }[]
+    groups?: { id: string; name: string; description: string | null; isOwner: boolean; myStatus: string }[]
   } = await reponse.json()
 
-  const groupes: Groupe[] = (donnees.owned ?? []).map(g => ({
-    id: g.id, name: g.name, description: g.description, owner: true,
-  }))
-
-  // Le propriétaire figure aussi parmi les membres de ses propres groupes :
-  // sans ce filtre, ils apparaîtraient deux fois.
-  const vus = new Set(groupes.map(g => g.id))
-  for (const adhesion of donnees.memberships ?? []) {
-    const g = adhesion.groups
-    if (!g || vus.has(g.id)) continue
-    vus.add(g.id)
-    groupes.push({ id: g.id, name: g.name, description: g.description, owner: false })
-  }
-
-  return groupes
+  return (donnees.groups ?? [])
+    .filter(g => g.myStatus === 'active')
+    .map(g => ({ id: g.id, name: g.name, description: g.description, owner: g.isOwner }))
 }
 
 /**

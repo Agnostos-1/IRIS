@@ -99,7 +99,9 @@ export default function Connexion({ next, lienEchoue }: { next: string; lienEcho
     setFormulaireValide(formulaire.current?.checkValidity() ?? false)
   }
 
-  const invitation = next.startsWith('/app/rejoindre/')
+  const invitation = next.startsWith('/app/rejoindre/') ? 'evenement'
+    : next.startsWith('/app/groupes/rejoindre/') ? 'groupe'
+    : null
   const envoi = statut === 'envoi'
 
   const changerMode = (m: Mode) => {
@@ -232,8 +234,10 @@ export default function Connexion({ next, lienEchoue }: { next: string; lienEcho
   }
 
   const titres: Record<Mode, { titre: string; apres: string }> = {
-    connexion: invitation
+    connexion: invitation === 'evenement'
       ? { titre: 'On t\u2019attend\u00a0!', apres: 'Tu es invité(e) à une sortie. Connecte-toi, ou crée ton compte en un instant, pour la rejoindre.' }
+      : invitation === 'groupe'
+      ? { titre: 'On t\u2019attend\u00a0!', apres: 'Tu es invité(e) dans un groupe. Connecte-toi, ou crée ton compte en un instant, pour le rejoindre.' }
       : { titre: 'Bienvenue sur IRIS', apres: 'Connecte-toi pour retrouver tes sorties.' },
     inscription: { titre: 'Créons ton compte', apres: 'Un email de confirmation suivra : il active ton compte.' },
     lien: { titre: 'Sans mot de passe', apres: 'Je t\u2019envoie un lien de connexion par email. Il s\u2019ouvre dans le navigateur.' },

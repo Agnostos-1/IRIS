@@ -50,8 +50,13 @@ export default function NouvelEvenementApp() {
     try {
       const groupes = await listerGroupes()
       setEtat({ nom: 'pret', groupes })
+      // Venu de la page d'un groupe (?groupe=…) : ce groupe est présélectionné.
+      // Lu ici plutôt que par useSearchParams, qui imposerait une frontière
+      // Suspense pour un paramètre lu une seule fois.
+      const demande = new URLSearchParams(window.location.search).get('groupe')
+      if (demande && groupes.some(g => g.id === demande)) setGroupeIds([demande])
       // Un seul groupe : le présélectionner évite une étape inutile.
-      if (groupes.length === 1) setGroupeIds([groupes[0].id])
+      else if (groupes.length === 1) setGroupeIds([groupes[0].id])
     } catch (e) {
       setEtat({
         nom: 'erreur',

@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Carte } from './Ecran'
-import { cheminInvitation } from '@/lib/invitation'
+import { cheminInvitation, cheminInvitationGroupe } from '@/lib/invitation'
 
 /**
  * Invitation sans courriel.
@@ -18,12 +18,16 @@ import { cheminInvitation } from '@/lib/invitation'
  * garantit — et elles partaient effectivement en indésirables. Les moyens
  * proposés ici ne reposent sur aucun envoi : la personne reçoit le lien par le
  * canal qu'elle utilise déjà, ou scanne l'écran si elle est présente.
+ *
+ * Sert aux événements et aux groupes. Le code d'un événement se saisit aussi
+ * sur le site ; celui d'un groupe, trop long pour être dicté, n'est pas montré.
  */
 export default function Invitation({
-  code, nomEvenement,
+  code, nom, type = 'evenement',
 }: {
   code: string
-  nomEvenement: string
+  nom: string
+  type?: 'evenement' | 'groupe'
 }) {
   const [copie, setCopie] = useState(false)
   const [qrOuvert, setQrOuvert] = useState(false)
@@ -32,9 +36,8 @@ export default function Invitation({
   // Construit depuis l'origine courante : le lien doit rester valable aussi
   // bien en production que depuis un tunnel de test. Le chemin est sous /app
   // pour que le lien s'ouvre dans l'application installée (lib/invitation.ts).
-  const lien = typeof window !== 'undefined'
-    ? `${window.location.origin}${cheminInvitation(code)}`
-    : cheminInvitation(code)
+  const chemin = type === 'groupe' ? cheminInvitationGroupe(code) : cheminInvitation(code)
+  const lien = typeof window !== 'undefined' ? `${window.location.origin}${chemin}` : chemin
 
   const partageDisponible = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
@@ -42,8 +45,10 @@ export default function Invitation({
     setErreur(null)
     try {
       await navigator.share({
-        title: `Invitation IRIS — ${nomEvenement}`,
-        text: `Rejoins « ${nomEvenement} » sur IRIS pour indiquer tes disponibilités.`,
+        title: `Invitation IRIS — ${nom}`,
+        text: type === 'groupe'
+          ? `Rejoins le groupe « ${nom} » sur IRIS.`
+          : `Rejoins « ${nom} » sur IRIS pour indiquer tes disponibilités.`,
         url: lien,
       })
     } catch (e) {
@@ -133,7 +138,7 @@ export default function Invitation({
 
       {/* Le code seul, pour le transmettre de vive voix : il se saisit dans
           le champ « Rejoindre » de la page d'accueil du site. */}
-      <div style={{ marginTop: 'var(--app-space-3)' }}>
+      {type === 'evenement' && <div style={{ marginTop: 'var(--app-space-3)' }}>
         <span style={etiquette}>Code à saisir sur le site</span>
         <code style={{
           ...encadre,
@@ -142,7 +147,7 @@ export default function Invitation({
         }}>
           {code}
         </code>
-      </div>
+      </div>}
     </Carte>
   )
 }

@@ -394,7 +394,7 @@ function Contenu({
         {/* Inviter et régler viennent en fin de page : un participant vient
             d'abord voir où en est l'événement et répondre. */}
         {evenement.inviteCode && !evenement.cancelledAt && jePeuxInviter && (
-          <Invitation code={evenement.inviteCode} nomEvenement={evenement.name} />
+          <Invitation code={evenement.inviteCode} nom={evenement.name} />
         )}
 
         {jeSuisOrganisateur && !evenement.cancelledAt && (

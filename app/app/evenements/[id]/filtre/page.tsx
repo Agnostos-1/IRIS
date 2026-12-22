@@ -267,7 +267,8 @@ function CarteFinaliste({
   return (
     <Carte style={{
       padding: 0, overflow: 'hidden',
-      borderColor: rang === 1 ? 'var(--app-primary)' : undefined,
+      // Ajoutée seulement au premier : une valeur undefined effacerait la couleur de bordure de Carte.
+      ...(rang === 1 ? { borderColor: 'var(--app-primary)' } : {}),
     }}>
       <button
         type="button"

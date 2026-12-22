@@ -82,9 +82,18 @@ Regroupés par zone pour traitement, statut au moment de la rédaction :
 - Le pop-up "créer comme sous-type" force parfois le nom du type parent (Sport) au lieu
   de laisser saisir le nom du sous-type correctement.
 
-**Groupe B — Invitation / statut membre** — non traité
+**Groupe B — Invitation / statut membre** — diagnostiqué le 22/12/2026, corrigé dans l'appli
 - Un membre invité par lien reste bloqué au statut "invité" au lieu de passer "actif" —
   conditions de transition à vérifier.
+- Diagnostic : le statut « invité » ne vient que des invitations par email
+  (`/api/groups/invite`, création de groupe avec emails). On ne passe « actif » qu'en
+  ouvrant le lien du groupe, le lien d'un événement lié, ou en répondant aux
+  disponibilités d'un événement du groupe ; le site n'a aucun bouton pour accepter.
+  11 invitations en attente le 22/12/2026, toutes par email, dont 2 personnes ayant
+  répondu en juin, sans doute avant la promotion automatique de la route
+  `availability`. L'appli a un bouton « Rejoindre le groupe » sur la page du groupe ;
+  le site reste à faire (`docs/ecarts-appli-site.md`). Les lignes existantes n'ont
+  pas été modifiées.
 
 **Groupe C — Page événement** — non traité
 - Bouton "Proposer" redondant à côté du texte "Vous pouvez déjà proposer des activités,
@@ -277,6 +286,14 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   (site) et « Effacer mon profil » (appli) n'effacent que le profil : compte, email,
   groupes, réponses et historique d'équité restent, pour qu'un aller-retour ne remette
   pas le Rᵢ à zéro. Une vraie suppression (droit à l'effacement) reste à décider.
+  **Groupes** dans l'appli depuis le 22/12/2026 : 5e onglet de la barre du bas (liste,
+  création, page d'un groupe, invitation par lien ou QR code, création d'un événement
+  avec le groupe présélectionné). Le lien d'invitation d'un groupe est maintenant
+  `/app/groupes/rejoindre/<code>` (`cheminInvitationGroupe`), y compris dans les
+  emails et le lien copié sur le site ; un ordinateur est renvoyé vers
+  `/join/group/<code>`. Routes `/api/groups/mine` et `/api/groups/[id]`
+  (`lib/groupes.ts`) : sans les adresses des membres ; accès réservé au propriétaire
+  et aux membres actifs ou invités (404 sinon), code d'invitation au propriétaire seul.
   Écarts dans l'autre sens, ou d'affichage :
   - budget et adresse de départ modifiables en phase Activités dans l'appli seulement
     (le site grise tout le formulaire dès la clôture des disponibilités) ;

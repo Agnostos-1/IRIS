@@ -23,6 +23,13 @@ const icones = {
       <path d="M3 10h18M8 3v4M16 3v4" />
     </>
   ),
+  groupes: (
+    <>
+      <circle cx="9" cy="8.5" r="3.25" />
+      <path d="M2.75 20a6.25 6.25 0 0 1 12.5 0" />
+      <path d="M15.5 5.6a3.25 3.25 0 0 1 0 5.8M18 14.2a6.25 6.25 0 0 1 3.25 5.8" />
+    </>
+  ),
   profil: (
     <>
       <circle cx="12" cy="8" r="3.75" />
@@ -47,6 +54,7 @@ type Onglet = {
 const ONGLETS: Onglet[] = [
   { href: '/app',             libelle: 'Accueil',    icone: 'accueil' },
   { href: '/app/evenements',  libelle: 'Événements', icone: 'evenements' },
+  { href: '/app/groupes',     libelle: 'Groupes',    icone: 'groupes' },
   { href: '/app/profil',      libelle: 'Profil',     icone: 'profil' },
   { href: '/app/plus',        libelle: 'Plus',       icone: 'plus' },
 ]

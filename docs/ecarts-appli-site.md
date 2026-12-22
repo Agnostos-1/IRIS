@@ -51,23 +51,30 @@ complète d'alignement site / appli ».
   33 le 22/12/2026), alors que le site laissait confirmer, sans message
   d'erreur ; elle acceptait aussi n'importe quel compte comme repreneur ; et
   elle laissait poids, niveau social et distance maximale tels quels.
+- **Groupes** (22/12/2026) : onglet « Groupes » dans la barre du bas (liste,
+  invitations en attente en tête), création d'un groupe, page d'un groupe
+  (membres et statut, événements en cours, à venir, puis passés et hors
+  participation repliés, coefficient d'équité dans le groupe, bouton pour
+  créer un événement avec ce groupe présélectionné), invitation par lien,
+  partage ou QR code (propriétaire), et lien de jonction sous `/app`
+  (`/app/groupes/rejoindre/<code>`, renvoyé vers `/join/group/<code>` sur
+  ordinateur ; l'adhésion demande une confirmation, comme sur le site). Les
+  emails d'invitation et le lien copié sur le site pointent désormais vers ce
+  chemin. Une personne invitée peut accepter depuis la page du groupe : le
+  site n'a aucun bouton pour cela (voir plus bas). Routes propres à l'appli :
+  `/api/groups/mine` et `/api/groups/[id]` (`lib/groupes.ts`), sans les
+  adresses email des membres, que `GET /api/groups` renvoie à tout membre ;
+  la liste des groupes du formulaire d'événement passe aussi par
+  `/api/groups/mine`.
 
 ## Manquant dans l'appli
 
 ### Groupes
 
-- Aucun écran de groupe : liste de mes groupes, page d'un groupe (membres et
-  leur statut, événements du groupe par état, coefficient d'équité dans le
-  groupe, historique des votes).
-- Créer un groupe en dehors de la création d'un événement (l'appli ne le
-  permet qu'à cette occasion, `creerGroupe`).
-- Inviter dans un groupe : par email (propriétaire, `/api/groups/invite`) et
-  par lien à copier (`CopyInviteLink`).
-- Rejoindre un groupe par lien : `/join/group/<code>` est une page du site,
-  sans équivalent sous `/app` ; sur un téléphone où l'appli est installée, le
-  lien s'ouvre donc dans le navigateur (comme les liens d'événement avant
-  `/app/rejoindre`).
-- Créer un événement depuis un groupe, groupe présélectionné.
+- Inviter dans un groupe par email (propriétaire, `/api/groups/invite`) :
+  l'appli ne propose que le lien, comme pour les événements.
+- Ni l'appli ni le site ne permettent de renommer un groupe, d'en retirer un
+  membre, de le quitter ou de le supprimer.
 
 ### Options à la création d'un événement
 
@@ -119,7 +126,20 @@ complète d'alignement site / appli ».
 - Liens vers Méthode, Science, FAQ, Confidentialité et le formulaire de
   retour (Tally) du site.
 
+## Manquant sur le site
+
+- **Accepter une invitation de groupe** : une personne invitée par email
+  (statut « invité ») ne passe « actif » qu'en ouvrant le lien du groupe, le
+  lien d'un événement lié, ou en répondant aux disponibilités d'un événement
+  du groupe. Le tableau de bord et la page du groupe n'ont aucun bouton pour
+  accepter. C'est la cause probable du bug « membre bloqué au statut invité »
+  (Groupe B) : 11 invitations en attente le 22/12/2026, toutes envoyées par
+  email. L'appli a ce bouton sur la page du groupe.
+
 ## Sans équivalent à prévoir
+
+- Historique des votes d'un groupe (`groups.vote_history`) : la page du site
+  l'affiche, mais aucune route ne l'écrit ; il est vide pour les 18 groupes.
 
 - Section « Brouillons » du tableau de bord : tout événement est créé en
   phase 2 (`POST /api/events`), la section reste toujours vide.
