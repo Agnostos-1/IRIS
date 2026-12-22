@@ -7,25 +7,17 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Ecran, { Carte } from '../_components/Ecran'
 import { useInstallation } from '../_lib/installation'
-
-type Theme = 'dark' | 'light'
+import { choisirTheme, useTheme, type Theme } from '../_lib/theme'
 
 export default function PlusApp() {
-  const [theme, setTheme] = useState<Theme>('dark')
+  // Lu sur l'appli elle-même, pas dans un état de la page : la page partait
+  // toujours de « Sombre », et un appui sur « Sombre » après un passage en
+  // clair ne changeait plus rien.
+  const theme = useTheme()
   const { etat } = useInstallation()
-
-  // Le thème est posé sur le conteneur .iris-app, donc hors de cette page :
-  // on le pilote par l'attribut data-theme que lit app-theme.css.
-  useEffect(() => {
-    const racine = document.querySelector('.iris-app')
-    if (!racine) return
-    if (theme === 'light') racine.setAttribute('data-theme', 'light')
-    else racine.removeAttribute('data-theme')
-  }, [theme])
 
   return (
     <Ecran titre="Plus" sousTitre="Réglages et informations">
@@ -52,15 +44,14 @@ export default function PlusApp() {
           fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
           margin: '0 0 var(--app-space-4)', lineHeight: 1.5,
         }}>
-          L&apos;application est sombre par défaut. Ce réglage sert pour l&apos;instant
-          à vérifier que les deux thèmes tiennent sur chaque écran.
+          L&apos;application est sombre par défaut. Ton choix est gardé sur ce téléphone.
         </p>
 
         <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
           {(['dark', 'light'] as Theme[]).map(t => {
             const actif = theme === t
             return (
-              <button key={t} onClick={() => setTheme(t)} style={{
+              <button key={t} type="button" aria-pressed={actif} onClick={() => choisirTheme(t)} style={{
                 flex: 1, minWidth: 0,
                 borderRadius: 'var(--app-radius-sm)',
                 border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border-strong)'}`,

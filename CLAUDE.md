@@ -263,7 +263,11 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 - Régénération propre des types Supabase à terme, pour ne plus dépendre des
   `as unknown as` manuels posés en urgence lors de la diffusion.
 - **Passe complète d'alignement site / appli** (demandée le 22/12/2026) : les deux
-  interfaces partagent les routes, mais leurs écrans ont divergé. Écarts déjà connus :
+  interfaces partagent les routes, mais leurs écrans ont divergé. Ce qui manque à
+  l'appli (groupes, options d'événement, mode budget global, compte…) est inventorié
+  dans `docs/ecarts-appli-site.md`, avec un bug à corriger en priorité : le réglage
+  « Budget indicatif par personne » de l'appli écrit en fait le budget total payé par
+  l'organisateur. Écarts dans l'autre sens, ou d'affichage :
   - budget et adresse de départ modifiables en phase Activités dans l'appli seulement
     (le site grise tout le formulaire dès la clôture des disponibilités) ;
   - section « Indisponible » et message « vous ne participez pas » dans l'appli

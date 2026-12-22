@@ -9,6 +9,7 @@ import type { Metadata, Viewport } from 'next'
 import BottomNav from './_components/BottomNav'
 import Demarrage from './_components/Demarrage'
 import RegisterSW from './_components/RegisterSW'
+import { SCRIPT_THEME } from './_lib/theme-script'
 import './app-theme.css'
 
 // Le manifeste est déclaré ici et non à la racine : la balise n'apparaît donc
@@ -46,12 +47,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="iris-app"
+      // data-theme peut être posé par SCRIPT_THEME avant que React ne prenne la main.
+      suppressHydrationWarning
       style={{
         minHeight: '100dvh',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
+      <script dangerouslySetInnerHTML={{ __html: SCRIPT_THEME }} />
       <main
         style={{
           flex: 1,
