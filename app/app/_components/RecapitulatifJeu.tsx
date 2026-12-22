@@ -72,9 +72,23 @@ function LigneCochable({ ligne, cochee, surBascule, retour }: { ligne: Ligne; co
   let titre: string, avant: string | null, apres: string, detail: React.ReactNode
   if (ligne.genre === 'note') {
     titre = libelleType(ligne.type)
-    // Un type jamais noté n'a pas d'ancienne valeur à montrer (le moteur le lit à 50 %).
-    avant = ligne.avant === null ? null : `${ligne.avant} %`; apres = `${ligne.apres} %`
-    detail = (<><div style={texteDim}>{motifNote(ligne, retour)}</div><Barre avant={ligne.avant} apres={ligne.apres} /></>)
+    // Un type jamais noté n'a pas d'ancienne valeur à montrer (le moteur le lit à 50 %) ;
+    // un sous-type sans note propre montre celle de son parent, que le moteur utilisait.
+    const ancienne = ligne.avant ?? ligne.herite ?? null
+    avant = ancienne === null ? null : `${ancienne} %`; apres = `${ligne.apres} %`
+    detail = (
+      <>
+        {ligne.parent && (
+          <div style={texteDim}>
+            {ligne.avant === null && ligne.herite !== undefined
+              ? `Sous-type de ${ligne.parent}, dont il suivait la note jusqu\u2019ici`
+              : `Sous-type de ${ligne.parent}`}
+          </div>
+        )}
+        <div style={texteDim}>{motifNote(ligne, retour)}</div>
+        <Barre avant={ancienne} apres={ligne.apres} />
+      </>
+    )
   } else if (ligne.genre === 'ambiance') {
     titre = 'Ambiance préférée'
     avant = ligne.avant === null ? null : libelleAmbiance(ligne.avant); apres = libelleAmbiance(ligne.apres)
@@ -249,7 +263,9 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
             {confirmes.length > 0 && (
               <div>
                 {confirmes.length === 1 ? 'Goût confirmé, sans changement : ' : `${confirmes.length} goûts confirmés, sans changement : `}
-                {confirmes.map(libelleType).join(', ')}.
+                {confirmes.map(t => donnees.recapitulatif.parents?.[t]
+                  ? `${libelleType(t)} (sous-type de ${donnees.recapitulatif.parents[t]})`
+                  : libelleType(t)).join(', ')}.
               </div>
             )}
             {poidsEcartes && <div>L&apos;importance des critères bouge trop peu pour être fiable : on la laisse telle quelle.</div>}

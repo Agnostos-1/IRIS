@@ -50,6 +50,10 @@ export type Ligne =
       avant: number | null; apres: number
       /** Réponse à la carte du type, ou null s'il n'a été vu que dans des paires. */
       carte: NiveauCarte | null
+      /** Retour après un événement : type parent d'un sous-type. */
+      parent?: string
+      /** Sous-type sans note propre : note du parent, que le moteur utilisait jusqu'ici. */
+      herite?: number
     }
   | { cle: 'poids'; genre: 'poids'; avant: Record<Critere, number>; apres: Record<Critere, number> }
   | { cle: 'ambiance'; genre: 'ambiance'; avant: number | null; apres: number }
@@ -63,6 +67,8 @@ export interface Recapitulatif {
   confirmes: string[]
   /** Les poids ont bougé, mais pas assez pour que le changement soit fiable. */
   poidsEcartes: boolean
+  /** Retour après un événement : type parent de chaque sous-type cité (lignes et confirmés). */
+  parents?: Record<string, string>
   reponses: number
 }
 
@@ -154,25 +160,32 @@ export function choisir(profil: ProfilActuel, recap: Recapitulatif, acceptes: Re
  */
 export function recapitulerRetour(info: InfoRetour, reponses: Reponse[], profil: ProfilActuel): Recapitulatif {
   const prefs = profil.activity_prefs ?? {}
-  const parType = new Map<string, { avant: number | null; depart: number; apres: number; carte: NiveauCarte }>()
+  const parType = new Map<string, { avant: number | null; herite: number | null; depart: number; apres: number; carte: NiveauCarte }>()
+  const parents: Record<string, string> = {}
   for (const [i, a] of info.activites.entries()) {
     const r = reponses.find(x => x.question === questionActivite(i))
     if (!r || !Object.hasOwn(BANDES_CARTE, r.reponse)) continue
     const carte = r.reponse as NiveauCarte
     const direct = nombre(prefs[a.type])
+    if (a.parent) parents[a.type] = a.parent
     // Ce que le moteur utilise aujourd'hui pour ce type : sa note, sinon celle du parent, sinon neutre.
-    const effective = direct ?? (a.parent ? nombre(prefs[a.parent]) : null) ?? NOTE_NEUTRE
+    const herite = direct === null && a.parent ? nombre(prefs[a.parent]) : null
+    const effective = direct ?? herite ?? NOTE_NEUTRE
     const precedent = parType.get(a.type)
     const base = precedent?.apres ?? effective
-    parType.set(a.type, { avant: direct, depart: precedent?.depart ?? effective, apres: noteApresCarte(base, carte), carte })
+    parType.set(a.type, { avant: direct, herite, depart: precedent?.depart ?? effective, apres: noteApresCarte(base, carte), carte })
   }
 
   const notes: LigneNote[] = []
   const confirmes: string[] = []
   for (const [type, n] of parType) {
     if (Math.abs(n.apres - n.depart) < SEUIL_NOTE) { confirmes.push(type); continue }
-    notes.push({ cle: `note:${type}`, genre: 'note', type, avant: n.avant === null ? null : Math.round(n.avant), apres: n.apres, carte: n.carte })
+    notes.push({
+      cle: `note:${type}`, genre: 'note', type, avant: n.avant === null ? null : Math.round(n.avant), apres: n.apres, carte: n.carte,
+      ...(parents[type] ? { parent: parents[type] } : {}),
+      ...(n.herite !== null ? { herite: Math.round(n.herite) } : {}),
+    })
   }
   notes.sort((a, b) => b.apres - a.apres)
-  return { lignes: notes, confirmes, poidsEcartes: false, reponses: reponses.length }
+  return { lignes: notes, confirmes, poidsEcartes: false, reponses: reponses.length, ...(Object.keys(parents).length ? { parents } : {}) }
 }
