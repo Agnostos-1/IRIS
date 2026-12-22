@@ -184,8 +184,8 @@ Limites, à garder en tête :
   les vraies personnes répondent ainsi. Seules les réponses réelles le diront ;
 - les poids s'apprennent peu : −1,4 point d'écart pour une personne nette,
   presque rien pour une hésitante, et près d'un tiers des hésitants voient leurs poids
-  s'écarter de plus d'un point. À prendre en compte dans le récapitulatif
-  (étape 5) ;
+  s'écarter de plus d'un point. D'où le seuil du récapitulatif (étape 5) : les
+  poids ne sont proposés que s'ils bougent nettement ;
 - deux questions miroirs ne suffisent pas à juger une personne : même avec
   deux réponses concordantes, un quart des hésitants ont des poids dégradés.
   Elles servent sur l'ensemble des joueurs ; un indice de confiance individuel
@@ -208,8 +208,10 @@ Routes (connexion exigée) :
 - `GET /api/question-engine` : parcours en cours et question attendue, ou rien ;
 - `POST /api/question-engine` `{ origine }` : démarre, ou reprend le parcours en
   cours (un seul à la fois par personne) ;
+- `GET /api/question-engine/[id]` : récapitulatif de la partie (étape 5) ;
 - `POST /api/question-engine/[id]` : `{ action: 'repondre', question, reponse }`,
-  `{ action: 'annuler' }` (retire la dernière réponse) ou `{ action: 'terminer' }`.
+  `{ action: 'annuler' }` (retire la dernière réponse), `{ action: 'terminer' }`
+  ou `{ action: 'appliquer', acceptes }` (étape 5).
 
 Règles :
 - le serveur recalcule la question attendue et refuse une réponse à une autre
@@ -258,8 +260,9 @@ banque changée), l'appli reprend l'état du serveur et prévient que les
 dernières réponses vont être redemandées. Quitter attend la fin des envois
 (1,5 s au plus) ; la partie reprend ensuite là où elle en était.
 
-En fin de parcours, *Terminer* clôt la partie. Rien n'est encore appliqué au
-profil : c'est l'étape 5.
+En fin de parcours, l'écran passe au récapitulatif (étape 5). En cours de
+partie, dès qu'une réponse est donnée, la croix propose de voir tout de suite ce
+que les réponses changent, de reprendre plus tard ou de continuer.
 
 Le jeu tutoie, comme toute l'interface depuis le 22/12/2026.
 
@@ -273,6 +276,76 @@ reprise après rechargement, serveur lent (1,5 s par appel), coupure sur une
 réponse alors que la suivante était déjà partie, thèmes clair et sombre. Le
 test des routes vérifie que la question calculée sur le téléphone est celle du
 serveur à chacun des 36 pas d'un parcours. Reste le test sur un vrai téléphone.
+
+## Récapitulatif et écriture du profil (étape 5)
+
+Calcul dans `lib/question-engine/recapitulatif.ts`, écran dans
+`app/app/_components/RecapitulatifJeu.tsx` (logique dans
+`app/app/_lib/recapitulatif.ts`).
+
+**Ce qui est proposé.** L'estimation part du profil copié au début de la
+partie ; elle est comparée au profil tel qu'il est au moment du récapitulatif
+(il a pu être réglé à la main entre-temps). Seuls les changements nets
+deviennent des lignes :
+- une **note** si elle bouge d'au moins 5 points, le pas du curseur de la page
+  Profil (un type jamais noté compte pour 50, comme dans le moteur). Les autres
+  types vus dans le jeu sont listés comme « confirmés » ;
+- les **poids**, en une seule ligne (ils se partagent 100 %), si l'un d'eux
+  bouge d'au moins 8 points. Mesuré en simulation sur 300 profils : sous 8
+  points, appliquer l'estimation ne rapproche pas les poids de la vérité, et
+  les en éloigne parfois ; de 8 à 12 points, gain net chez les personnes nettes
+  (+1,7 point d'écart, +2,4 points de choix prédits), presque nul chez les
+  hésitantes ; au-delà de 12, gain dans les deux cas. Les poids sont ainsi
+  proposés environ deux fois sur trois, avec la mention que l'estimation est
+  moins précise que celle des goûts ;
+- l'**ambiance** si le niveau entier change.
+
+Chaque ligne s'explique : réponse donnée à la carte du type (« Tu as répondu
+« J'adore » »), sens des poids qui bougent d'au moins 3 points (« Le trajet
+compte moins pour toi »).
+
+**Accord.** Toutes les lignes sont cochées au départ ; la personne décoche ce
+qu'elle ne veut pas garder, puis enregistre. Rien n'est écrit avant. Aucune
+ligne cochée revient à « ne rien changer », décision enregistrée elle aussi.
+Le même écran sert au premier lancement (titre « Ton profil, d'après tes
+réponses ») et ensuite (« Ce que tes réponses changent »).
+
+**Écriture** (`appliquer` dans `lib/question-engine/stockage.ts`, action
+`appliquer` de la route d'une partie, avec pour chaque ligne gardée la valeur
+affichée) :
+- une seule décision par partie : la partie est d'abord réservée
+  (`applique_le`), une seconde validation reçoit 409 ;
+- le serveur recalcule le récapitulatif et refuse (409 ; l'appli affiche alors
+  le récapitulatif à jour) si une valeur gardée n'est plus celle qu'il
+  propose : on n'écrit jamais une valeur que la personne n'a pas vue ;
+- le profil est écrit champ par champ (`activity_prefs` fusionné, sous-types
+  gardés ; `weights` ; `social_level`), à condition que `updated_at` n'ait pas
+  bougé depuis la lecture ; sinon on relit et recalcule, une fois. Les autres
+  champs du profil ne sont pas touchés ;
+- la colonne `applique` garde les lignes acceptées et refusées (clé, avant,
+  après), et la partie est close. Une partie décidée compte comme close
+  partout, même si l'écriture de sa clôture avait échoué ;
+- `onboarding_done` n'est pas modifié : ce sera au premier lancement (étape 6).
+
+Une partie arrêtée en cours de route peut être récapitulée et appliquée : ce
+qui est répondu compte, le reste n'est pas posé.
+
+Contrôlé :
+- calcul : 40 parcours simulés ; tout accepter puis recalculer donne un
+  récapitulatif vide ; une valeur différente de celle affichée ou une clé
+  inconnue est refusée ;
+- routes, sur la base simulée : profil modifié entre la lecture et
+  l'enregistrement (409, rien écrit, partie ouverte), écriture concurrente du
+  profil pendant l'application (rattrapée), deux validations simultanées
+  (une seule passe), ligne refusée intacte, sous-type et autres champs intacts,
+  arrêt après 16 cartes sans rien garder ;
+- sur la vraie base, en lecture : comparaison exacte de `updated_at` (la date
+  contient un « + ») ;
+- dans le navigateur, en taille téléphone, avec un faux serveur qui appelle le
+  vrai calcul : premier lancement complet, cases et décompte du bouton, profil
+  écrit sans les lignes décochées, arrêt après 16 cartes, profil modifié
+  pendant le récapitulatif, retour au jeu, annulation depuis la fin de partie,
+  « Tout décocher » et fin sans changement, thèmes clair et sombre.
 
 ## Illustrations à générer
 
@@ -406,8 +479,13 @@ Générés depuis `banque.ts`. Tous provisoires.
 - Départage : aucun gain mesurable sur la prédiction ; il sert seulement à bien
   choisir l'activité préférée des arbitrages. À garder, raccourcir ou retirer
   selon les données réelles.
-- Poids : comment les présenter au récapitulatif, vu leur faible précision
-  (ne proposer qu'un changement net, ou les laisser à la page Profil).
+- Récapitulatif : lignes cochées par défaut, y compris pour « Affiner ». Une
+  validation explicite de chaque ligne serait plus stricte mais fastidieuse
+  (souvent plus de quinze lignes). À revoir si les retours le demandent.
+- Seuils du récapitulatif (5 points pour une note, 8 pour les poids) : à
+  recaler sur les réponses réelles, comme λ.
+- Une partie dont les questions ont changé (« périmée ») ne propose pas de
+  récapitulatif : ses réponses restent en base sans être appliquées.
 - Ambiance : si AM1 reçoit *Les deux*, l'intervalle est [2,5, 3,5] sans
   affinage par AM2 ou AM3 ; s'il reçoit *Aucun des deux* ou *Passer*, AM4 et
   AM5 partent de `social_level` actuel.
@@ -428,7 +506,7 @@ Générés depuis `banque.ts`. Tous provisoires.
 3. Stockage des réponses (table dédiée, SQL à exécuter) et route protégée — *fait*.
 4. Écran de glisser dans l'appli, textes provisoires, boutons équivalents — *fait*
    (test sur téléphone à faire).
-5. Récapitulatif « avant → après » et écriture du profil.
+5. Récapitulatif « avant → après » et écriture du profil — *fait*.
 6. Branchement : premier lancement (faits, puis jeu, puis récapitulatif) et
    bouton « Affiner mes préférences » dans le profil.
 7. Feedback après l'événement, avec les mêmes cartes ; décision sur le Rᵢ.

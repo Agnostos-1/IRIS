@@ -8,15 +8,34 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { agir, lireAction, versHttp } from '@/lib/question-engine/stockage'
+import { agir, lireAction, lireRecapitulatif, versHttp } from '@/lib/question-engine/stockage'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// ─── GET /api/question-engine/[id] ───────────────────────────────────────────
+// Récapitulatif d'une partie de la personne connectée : changements proposés
+// (comparés au profil actuel) et décision déjà prise, s'il y en a une.
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  if (!UUID.test(id)) return NextResponse.json({ error: 'Parcours introuvable', code: 'introuvable' }, { status: 404 })
+
+  return versHttp(await lireRecapitulatif(createAdminClient(), user.id, id))
+}
 
 // ─── POST /api/question-engine/[id] ──────────────────────────────────────────
 // Action sur un parcours de la personne connectée. body :
 //   { action: 'repondre', question, reponse } — la question doit être celle attendue
 //   { action: 'annuler' }                     — retire la dernière réponse
 //   { action: 'terminer' }                    — clôt le parcours (réponses gardées)
+//   { action: 'appliquer', acceptes }         — écrit dans le profil les lignes acceptées
+//                                               ({ clé: valeur affichée }) et clôt le parcours
 // → état du parcours après l'action. Erreurs : { error, code, etat? } ; en cas
 // de 409, `etat` permet au client de se recaler sur la question attendue.
 

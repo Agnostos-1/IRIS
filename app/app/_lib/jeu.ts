@@ -60,6 +60,8 @@ export function useParcours(origine: Origine) {
   const [reponses, setReponses] = useState<Reponse[]>([])
   const [perime, setPerime] = useState(false)
   const [termine, setTermine] = useState(false)
+  // Partie close par la validation de son récapitulatif.
+  const [applique, setApplique] = useState(false)
   // Nombre de réponses déjà enregistrées quand une partie en cours est reprise, sinon null.
   const [repris, setRepris] = useState<number | null>(null)
   const [alerte, setAlerte] = useState<string | null>(null)
@@ -68,13 +70,15 @@ export function useParcours(origine: Origine) {
   const file = useRef<Promise<void>>(Promise.resolve())
   const generation = useRef(0)
 
-  const appliquer = useCallback((e: EtatParcours) => {
+  /** Reprend un état renvoyé par le serveur. */
+  const adopter = useCallback((e: EtatParcours) => {
     setParcoursId(e.parcours.id)
     setDepart(e.depart)
     reponsesRef.current = e.reponses
     setReponses(e.reponses)
     setPerime(e.perime)
     setTermine(e.parcours.termine)
+    setApplique(e.parcours.applique)
   }, [])
 
   // Aucun changement d'état avant la première attente : appelée depuis un effet.
@@ -86,14 +90,14 @@ export function useParcours(origine: Origine) {
         setStatut('erreur'); return
       }
       const etat = r.json.etat as EtatParcours
-      appliquer(etat)
+      adopter(etat)
       setRepris(r.json.repris && etat.repondues > 0 ? etat.repondues : null)
       setStatut('pret')
     } catch {
       setErreur('Pas de connexion. Vérifie ton réseau et réessaie.')
       setStatut('erreur')
     }
-  }, [origine, appliquer])
+  }, [origine, adopter])
 
   // Les mises à jour d'état suivent toutes l'attente du réseau (même règle que l'écran Profil).
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -110,11 +114,11 @@ export function useParcours(origine: Origine) {
     try {
       const r = await appeler('/api/question-engine')
       const etat = r.json?.etat as EtatParcours | null | undefined
-      if (etat) appliquer(etat)
+      if (etat) adopter(etat)
       else if (r.ok) setTermine(true) // plus de parcours en cours : terminé ailleurs
     } catch { /* l'alerte suffit ; le prochain envoi réessaiera */ }
     setAlerte(message)
-  }, [appliquer])
+  }, [adopter])
 
   const mettreEnFile = useCallback((op: Operation) => {
     const id = parcoursId
@@ -164,21 +168,10 @@ export function useParcours(origine: Origine) {
   const vider = useCallback((delai = 4000) =>
     Promise.race([file.current, new Promise<void>(r => setTimeout(r, delai))]), [])
 
-  const terminer = useCallback(async (): Promise<boolean> => {
-    if (!parcoursId) return false
-    await vider()
-    try {
-      const r = await appeler(`/api/question-engine/${parcoursId}`, { action: 'terminer' })
-      if (r.ok && r.json) { appliquer(r.json as unknown as EtatParcours); return true }
-    } catch { /* message ci-dessous */ }
-    setAlerte('La partie n\u2019a pas pu être terminée. Réessaie dans un instant.')
-    return false
-  }, [parcoursId, vider, appliquer])
-
   return {
-    statut, erreur, question, reponses, perime, termine, repris, alerte,
+    statut, erreur, parcoursId, question, reponses, perime, termine, applique, repris, alerte,
     effacerAlerte: () => setAlerte(null),
-    repondre, annuler, terminer, vider, recommencer,
+    repondre, annuler, vider, recommencer, adopter,
   }
 }
 

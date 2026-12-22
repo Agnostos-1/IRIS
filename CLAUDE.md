@@ -124,8 +124,12 @@ Rᵢ à décider à l'étape 7. Étapes 1 (banque) et 2 (calcul : `modele.ts`,
 `question_engine_parcours` et `question_engine_reponses`, SQL
 `supabase/sql/2026-12-22_question_engine.sql`, routes `/api/question-engine`)
 faites. Étape 4 faite : écran de jeu `/app/profil/affiner` (`app/app/_components/JeuCartes.tsx`,
-`app/app/_lib/jeu.ts`), test sur téléphone à faire ; suivante : récapitulatif
-avant → après et écriture du profil (étape 5). La simulation a ajouté un 4e
+`app/app/_lib/jeu.ts`), test sur téléphone à faire. Étape 5 faite : récapitulatif
+avant → après (`lib/question-engine/recapitulatif.ts`, `RecapitulatifJeu.tsx`),
+lignes cochées par défaut, poids proposés seulement s'ils bougent d'au moins 8
+points ; écriture du profil par l'action `appliquer` (une décision par partie,
+refus si le profil a changé entre-temps). Suivante : premier lancement et bouton
+« Affiner mes préférences » dans le profil (étape 6). La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
 limites dans la doc. Illustrations livrées et converties le 22/12/2026 (21 WebP dans
 `public/question-engine/` ; les PNG d'origine y restent, ignorés par git ; correction

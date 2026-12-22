@@ -10,6 +10,7 @@ import type { createAdminClient } from '@/lib/supabase/admin'
 import { BANDES_CARTE, VERSION_BANQUE } from './banque'
 import type { ProfilDepart } from './modele'
 import { prochaineQuestion, type Presentation } from './parcours'
+import { choisir, recapituler, type Ligne, type ProfilActuel, type Recapitulatif } from './recapitulatif'
 import type { Reponse, ReponseCarte, ReponsePaire } from './types'
 
 /**
@@ -44,6 +45,16 @@ interface LigneParcours {
   depart: ProfilDepart
   commence_le: string
   termine_le: string | null
+  applique_le: string | null
+  applique: Applique | null
+}
+
+/** Ce qui a été décidé au récapitulatif (colonne `applique`). */
+export interface Applique {
+  /** Lignes acceptées, telles qu'écrites dans le profil. */
+  acceptees: Pick<Ligne, 'cle' | 'avant' | 'apres'>[]
+  /** Lignes proposées et refusées. */
+  refusees: Pick<Ligne, 'cle' | 'avant' | 'apres'>[]
 }
 
 interface LigneReponse {
@@ -55,7 +66,7 @@ interface LigneReponse {
 }
 
 export interface EtatParcours {
-  parcours: { id: string; origine: Origine; commence_le: string; termine: boolean }
+  parcours: { id: string; origine: Origine; commence_le: string; termine: boolean; applique: boolean }
   /** La banque a changé depuis le début du parcours : il ne peut plus continuer (ses réponses restent). */
   perime: boolean
   /** Question à poser, ou null : plus rien à demander, proposer le récapitulatif. */
@@ -99,11 +110,12 @@ export function reponsesDe(parcours: LigneParcours, lignes: LigneReponse[]): Rep
 
 export function etatDe(parcours: LigneParcours, lignes: LigneReponse[]): EtatParcours {
   const perime = parcours.version_banque !== VERSION_BANQUE
-  const termine = parcours.termine_le !== null
+  // Une partie dont la décision est prise est close, même si sa clôture n'a pas pu être écrite.
+  const termine = parcours.termine_le !== null || parcours.applique_le !== null
   const derniere = lignes.at(-1)
   const reponses = reponsesDe(parcours, lignes)
   return {
-    parcours: { id: parcours.id, origine: parcours.origine, commence_le: parcours.commence_le, termine },
+    parcours: { id: parcours.id, origine: parcours.origine, commence_le: parcours.commence_le, termine, applique: parcours.applique_le !== null },
     perime,
     question: perime || termine ? null : prochaineQuestion(parcours.depart, reponses),
     repondues: lignes.length,
@@ -143,7 +155,7 @@ export async function lireEtat(admin: Admin, userId: string): Promise<EtatParcou
  */
 export async function demarrer(admin: Admin, userId: string, origine: Origine): Promise<Resultat<{ etat: EtatParcours; repris: boolean }>> {
   const existant = await parcoursEnCours(admin, userId)
-  if (existant && existant.version_banque === VERSION_BANQUE) {
+  if (existant && existant.version_banque === VERSION_BANQUE && existant.applique_le === null) {
     return { ok: true, valeur: { etat: etatDe(existant, await chargerReponses(admin, existant.id)), repris: true } }
   }
   if (existant) {
@@ -174,6 +186,7 @@ export type Action =
   | { action: 'repondre'; question: string; reponse: string }
   | { action: 'annuler' }
   | { action: 'terminer' }
+  | { action: 'appliquer'; acceptes: Record<string, unknown> }
 
 /** Lit et vérifie le corps d'une requête d'action. */
 export function lireAction(corps: unknown): Action | null {
@@ -184,19 +197,32 @@ export function lireAction(corps: unknown): Action | null {
     && c.question.length <= 20 && c.reponse.length <= 20) {
     return { action: 'repondre', question: c.question, reponse: c.reponse }
   }
+  if (c.action === 'appliquer' && c.acceptes && typeof c.acceptes === 'object' && !Array.isArray(c.acceptes)) {
+    const acceptes = c.acceptes as Record<string, unknown>
+    const cles = Object.keys(acceptes)
+    if (cles.length <= 40 && cles.every(k => k.length <= 60)) return { action: 'appliquer', acceptes }
+  }
   return null
 }
 
-export async function agir(admin: Admin, userId: string, parcoursId: string, action: Action): Promise<Resultat<EtatParcours>> {
+async function chargerParcours(admin: Admin, userId: string, parcoursId: string): Promise<LigneParcours | null> {
   const { data, error } = await admin.from(PARCOURS).select('*')
     .eq('id', parcoursId).eq('user_id', userId).maybeSingle()
   if (error) throw new Error(`Lecture du parcours : ${error.message}`)
   // Le parcours d'une autre personne n'existe pas, vu d'ici.
-  if (!data) return echec(404, 'introuvable', 'Parcours introuvable')
-  const parcours = data as LigneParcours
+  return data as LigneParcours | null
+}
+
+export async function agir(admin: Admin, userId: string, parcoursId: string, action: Action): Promise<Resultat<EtatParcours>> {
+  if (action.action === 'appliquer') {
+    const r = await appliquer(admin, userId, parcoursId, action.acceptes)
+    return r.ok ? { ok: true, valeur: r.valeur.etat } : r
+  }
+  const parcours = await chargerParcours(admin, userId, parcoursId)
+  if (!parcours) return echec(404, 'introuvable', 'Parcours introuvable')
   const lignes = await chargerReponses(admin, parcours.id)
 
-  if (parcours.termine_le !== null) {
+  if (parcours.termine_le !== null || parcours.applique_le !== null) {
     return action.action === 'terminer'
       ? { ok: true, valeur: etatDe(parcours, lignes) } // déjà terminé : rien à faire
       : echec(409, 'termine', 'Ce parcours est terminé', etatDe(parcours, lignes))
@@ -249,6 +275,111 @@ export async function agir(admin: Admin, userId: string, parcoursId: string, act
   }
   if (e) throw new Error(`Enregistrement de la réponse : ${e.message}`)
   return { ok: true, valeur: etatDe(parcours, await chargerReponses(admin, parcours.id)) }
+}
+
+// ─── Récapitulatif et écriture du profil ─────────────────────────────────────
+
+const COLONNES_PROFIL = 'activity_prefs, weights, social_level, updated_at'
+
+type ProfilLu = ProfilActuel & { updated_at: string }
+
+async function lireProfil(admin: Admin, userId: string): Promise<ProfilLu | null> {
+  const { data, error } = await admin.from('users').select(COLONNES_PROFIL).eq('id', userId).maybeSingle()
+  if (error) throw new Error(`Lecture du profil : ${error.message}`)
+  return data as ProfilLu | null
+}
+
+export interface EtatRecapitulatif {
+  origine: Origine
+  /** Changements proposés, comparés au profil actuel. */
+  recapitulatif: Recapitulatif
+  /** Déjà décidé : date et contenu. Le récapitulatif n'est alors plus modifiable. */
+  applique: { le: string; detail: Applique | null } | null
+}
+
+/** Récapitulatif d'une partie de la personne (en cours ou terminée). */
+export async function lireRecapitulatif(admin: Admin, userId: string, parcoursId: string): Promise<Resultat<EtatRecapitulatif>> {
+  const parcours = await chargerParcours(admin, userId, parcoursId)
+  if (!parcours) return echec(404, 'introuvable', 'Parcours introuvable')
+  const profil = await lireProfil(admin, userId)
+  if (!profil) return echec(404, 'profil', 'Profil introuvable')
+  const reponses = reponsesDe(parcours, await chargerReponses(admin, parcours.id))
+  return { ok: true, valeur: {
+    origine: parcours.origine,
+    recapitulatif: recapituler(parcours.depart, reponses, profil),
+    applique: parcours.applique_le ? { le: parcours.applique_le, detail: parcours.applique } : null,
+  } }
+}
+
+const resume = (l: Ligne) => ({ cle: l.cle, avant: l.avant, apres: l.apres }) as Pick<Ligne, 'cle' | 'avant' | 'apres'>
+
+/**
+ * Écrit dans le profil les lignes acceptées et clôt la partie. `acceptes`
+ * associe la clé de chaque ligne acceptée à la valeur affichée ; un objet vide
+ * vaut « ne rien changer » (la décision est tout de même enregistrée).
+ *
+ * Une seule décision par partie : la partie est d'abord réservée
+ * (`applique_le`), puis le profil est écrit à condition de ne pas avoir changé
+ * depuis sa lecture. S'il a changé, on recalcule ; si les valeurs affichées ne
+ * sont plus celles proposées, on refuse (409) avec le nouveau récapitulatif.
+ */
+export async function appliquer(admin: Admin, userId: string, parcoursId: string, acceptes: Record<string, unknown>):
+  Promise<Resultat<{ applique: Applique; etat: EtatParcours }>> {
+  const parcours = await chargerParcours(admin, userId, parcoursId)
+  if (!parcours) return echec(404, 'introuvable', 'Parcours introuvable')
+  if (parcours.applique_le) return echec(409, 'deja_applique', 'Ce récapitulatif a déjà été validé')
+  const lignesReponses = await chargerReponses(admin, parcours.id)
+  const reponses = reponsesDe(parcours, lignesReponses)
+
+  const maintenant = new Date().toISOString()
+  const { data: reserve, error: erreurReserve } = await admin.from(PARCOURS)
+    .update({ applique_le: maintenant })
+    .eq('id', parcours.id).eq('user_id', userId).is('applique_le', null)
+    .select('id')
+  if (erreurReserve) throw new Error(`Réservation du récapitulatif : ${erreurReserve.message}`)
+  if (!reserve?.length) return echec(409, 'deja_applique', 'Ce récapitulatif a déjà été validé')
+
+  // Tant que le profil n'est pas écrit, une erreur rend la décision à nouveau possible.
+  let profilEcrit = false
+  const liberer = async () => {
+    await admin.from(PARCOURS).update({ applique_le: null }).eq('id', parcours.id).eq('applique_le', maintenant)
+  }
+
+  try {
+    for (let essai = 0; ; essai++) {
+      const profil = await lireProfil(admin, userId)
+      if (!profil) { await liberer(); return echec(404, 'profil', 'Profil introuvable') }
+      const recapitulatif = recapituler(parcours.depart, reponses, profil)
+      const choix = choisir(profil, recapitulatif, acceptes)
+      if (!choix.ok) {
+        await liberer()
+        return { ok: false, statut: 409, code: 'recapitulatif_change',
+          message: 'Ton profil a changé entre-temps : vérifie le récapitulatif mis à jour.' }
+      }
+      if (Object.keys(choix.modifications).length) {
+        const { data: ecrit, error } = await admin.from('users')
+          .update({ ...choix.modifications, updated_at: new Date().toISOString() })
+          .eq('id', userId).eq('updated_at', profil.updated_at)
+          .select('id')
+        if (error) throw new Error(`Écriture du profil : ${error.message}`)
+        // Profil modifié entre la lecture et l'écriture : on relit (une fois).
+        if (!ecrit?.length) {
+          if (essai >= 1) { await liberer(); return echec(409, 'profil_occupe', 'Ton profil est en cours de modification ailleurs. Réessaie.') }
+          continue
+        }
+      }
+      profilEcrit = true
+      const applique: Applique = { acceptees: choix.acceptees.map(resume), refusees: choix.refusees.map(resume) }
+      const { error: e } = await admin.from(PARCOURS)
+        .update({ applique, termine_le: parcours.termine_le ?? maintenant }).eq('id', parcours.id)
+      if (e) throw new Error(`Enregistrement de la décision : ${e.message}`)
+      const etat = etatDe({ ...parcours, termine_le: parcours.termine_le ?? maintenant, applique_le: maintenant, applique }, lignesReponses)
+      return { ok: true, valeur: { applique, etat } }
+    }
+  } catch (e) {
+    if (!profilEcrit) await liberer().catch(() => {})
+    throw e
+  }
 }
 
 // ─── Réinitialisation du profil ──────────────────────────────────────────────

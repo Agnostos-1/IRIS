@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { OptionPresentee, Presentation } from '@/lib/question-engine/parcours'
-import type { Origine } from '@/lib/question-engine/stockage'
+import type { EtatParcours, Origine } from '@/lib/question-engine/stockage'
 import type { ReponseCarte, ReponsePaire } from '@/lib/question-engine/types'
 import { ETAPES, progression, useParcours } from '../_lib/jeu'
+import RecapitulatifJeu from './RecapitulatifJeu'
 
 /**
  * Écran du jeu de cartes (Question Engine).
@@ -397,7 +398,15 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
   const actionCarte = useRef<((r: ReponseCarte) => void) | null>(null)
   const actionPaire = useRef<((r: ReponsePaire) => void) | null>(null)
   const [quitte, setQuitte] = useState(false)
-  const { question, reponses, repondre, annuler } = jeu
+  // 'arret' : la personne veut s'arrêter en cours de partie ; 'recap' : elle a demandé le récapitulatif.
+  const [vue, setVue] = useState<'jeu' | 'arret' | 'recap'>('jeu')
+  // Nombre de changements gardés au récapitulatif, une fois validé.
+  const [gardes, setGardes] = useState<number | null>(null)
+  const { question, reponses, repondre, annuler, adopter } = jeu
+  const enJeu = jeu.statut === 'pret' && !jeu.perime && !jeu.termine
+  // Fin de partie (plus de question) ou arrêt demandé : récapitulatif.
+  const recapitulatif = enJeu && (vue === 'recap' || !question)
+  const cartes = enJeu && vue === 'jeu' && !!question
 
   // Le geste « bas » (Bof) déclencherait le rafraîchissement de Chrome : bloqué tant que l'écran est ouvert.
   useEffect(() => {
@@ -410,6 +419,7 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
   // Clavier : flèches = gestes, Retour arrière = annuler.
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
+      if (!cartes) return
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return
       if (e.key === 'Backspace') { e.preventDefault(); annuler(); return }
       const carte = { ArrowLeft: 'non', ArrowDown: 'bof', ArrowRight: 'oui', ArrowUp: 'adore' } as const
@@ -419,13 +429,23 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
     }
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
-  }, [question, annuler])
+  }, [question, annuler, cartes])
 
   const quitter = async () => {
     setQuitte(true)
     await jeu.vider(1500)
     router.push(RETOUR)
   }
+
+  // En cours de partie, la croix propose de s'arrêter là (récapitulatif) ou de reprendre plus tard.
+  const surCroix = () => {
+    if (cartes && reponses.length > 0) setVue('arret')
+    else void quitter()
+  }
+
+  const vider = jeu.vider
+  const avantLecture = useCallback(() => vider(), [vider])
+  const surValide = useCallback((e: EtatParcours, n: number) => { setGardes(n); adopter(e) }, [adopter])
 
   const surReponse = useCallback((r: ReponseCarte | ReponsePaire) => {
     if (question) repondre(question, r)
@@ -447,7 +467,7 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
       <div style={{ maxWidth: 560, width: '100%', margin: '0 auto', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* En-tête : fermer, progression, annuler */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button type="button" aria-label="Quitter (tu pourras reprendre plus tard)" onClick={quitter} disabled={quitte} style={boutonRond}>
+          <button type="button" aria-label="Quitter" onClick={surCroix} disabled={quitte} style={boutonRond}>
             <Icone d={FERMER} taille={20} />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -459,12 +479,14 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
               ))}
             </div>
             <div style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', marginTop: 6, textAlign: 'center' }} aria-live="polite">
-              {etapeCourante ? `${etapeCourante.libelle} · ${reponses.length} réponse${reponses.length > 1 ? 's' : ''}` : '\u00A0'}
+              {recapitulatif ? 'Récapitulatif'
+                : etapeCourante ? `${etapeCourante.libelle} · ${reponses.length} réponse${reponses.length > 1 ? 's' : ''}` : '\u00A0'}
             </div>
           </div>
+          {/* En fin de partie, annuler ramène à la dernière carte ; pas pendant un arrêt demandé. */}
           <button type="button" aria-label="Annuler la dernière réponse" onClick={annuler}
-            disabled={reponses.length === 0 || !question}
-            style={{ ...boutonRond, opacity: reponses.length === 0 || !question ? 0.35 : 1 }}>
+            disabled={reponses.length === 0 || !enJeu || vue !== 'jeu'}
+            style={{ ...boutonRond, opacity: reponses.length === 0 || !enJeu || vue !== 'jeu' ? 0.35 : 1 }}>
             <Icone d={ANNULER} taille={20} />
           </button>
         </div>
@@ -497,19 +519,40 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
         )}
 
         {jeu.statut === 'pret' && !jeu.perime && jeu.termine && (
-          <Message titre="Partie terminée" texte={`${reponses.length} réponse${reponses.length > 1 ? 's' : ''} enregistrée${reponses.length > 1 ? 's' : ''}. Bientôt, tu verras ici ce qu'elles changeraient dans ton profil, et tu choisiras ce que tu gardes.`}>
-            <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+          jeu.applique && gardes !== null ? (
+            <Message titre={gardes > 0 ? 'Profil mis à jour' : 'C\u2019est noté'}
+              texte={gardes > 0
+                ? `${gardes > 1 ? `${gardes} changements enregistrés` : '1 changement enregistré'}. Tu peux toujours les ajuster à la main dans ton profil.`
+                : 'Ton profil reste tel quel. Tu pourras rejouer quand tu veux pour l\u2019affiner.'}>
+              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+            </Message>
+          ) : (
+            <Message titre="Partie terminée" texte="Cette partie est close. Tu pourras en commencer une nouvelle depuis ton profil.">
+              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+            </Message>
+          )
+        )}
+
+        {enJeu && vue === 'arret' && (
+          <Message titre="Tu t'arrêtes là ?" texte={`Tes ${reponses.length} réponse${reponses.length > 1 ? 's sont enregistrées' : ' est enregistrée'}. Tu peux voir dès maintenant ce qu'elles changent, ou reprendre la partie plus tard.`}>
+            <button type="button" style={boutonPrincipal} onClick={() => setVue('recap')}>Voir ce que ça change</button>
+            <button type="button" style={{ ...boutonTexte, minHeight: 44 }} onClick={quitter} disabled={quitte}>Reprendre plus tard</button>
+            <button type="button" style={{ ...boutonTexte, minHeight: 44 }} onClick={() => setVue('jeu')}>Continuer à jouer</button>
           </Message>
         )}
 
-        {jeu.statut === 'pret' && !jeu.perime && !jeu.termine && !question && (
-          <Message titre="C'est tout pour cette fois" texte={`Merci ! Tes ${reponses.length} réponses sont enregistrées.`}>
-            <button type="button" style={boutonPrincipal} onClick={async () => { if (await jeu.terminer()) router.push(RETOUR) }}>Terminer</button>
-            <button type="button" style={{ ...boutonTexte, minHeight: 44 }} onClick={annuler}>Revenir à la dernière carte</button>
-          </Message>
+        {recapitulatif && (
+          <RecapitulatifJeu
+            parcoursId={jeu.parcoursId}
+            origine={origine}
+            avantLecture={avantLecture}
+            surValide={surValide}
+            surContinuer={question ? () => setVue('jeu') : undefined}
+            surRetour={() => router.push(RETOUR)}
+          />
         )}
 
-        {jeu.statut === 'pret' && question && (
+        {cartes && question && (
           <>
             <h1 style={{
               fontSize: 'var(--app-text-xl)', fontWeight: 800, letterSpacing: '-0.02em', textAlign: 'center',
