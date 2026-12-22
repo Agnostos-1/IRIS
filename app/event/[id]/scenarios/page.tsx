@@ -415,6 +415,10 @@ export default function ScenariosPage() {
 
   const { event, scenarios, eliminatedActivities, participantCount, activityCount, currentUserId, organizerBudget } = data
   const isOrganizer = event.created_by === currentUserId
+  // Mêmes règles que le serveur : valider en phase 4 seulement, revenir aux
+  // activités en phase 4 ou 5 — plus une fois le vote ouvert.
+  const canValidate = event.phase === 4
+  const canRevert   = event.phase === 4 || event.phase === 5
 
   const dates    = [...new Set(scenarios.map(s => s.date))].sort()
   const filtered = filterDate === 'all' ? scenarios : scenarios.filter(s => s.date === filterDate)
@@ -506,7 +510,7 @@ export default function ScenariosPage() {
               Les activités proposées ne peuvent pas être combinées sur la date disponible
               en respectant toutes les contraintes.
             </p>
-            {isOrganizer && (
+            {isOrganizer && canRevert && (
               <button onClick={handleRevert} disabled={reverting} style={{
                 padding: '11px 24px', borderRadius: 10, border: 'none',
                 background: reverting ? '#E2E8F0' : '#4C1D95',
@@ -556,12 +560,13 @@ export default function ScenariosPage() {
           </div>
         )}
 
-        {isOrganizer && scenarios.length > 0 && (
+        {isOrganizer && canRevert && scenarios.length > 0 && (
           <div style={{ marginTop: 32, padding: '20px 22px', borderRadius: 14, background: 'white', border: '2px solid #DDD6FE' }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, color: '#4C1D95', margin: '0 0 8px' }}>Panel organisateur</h2>
             <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 16px', lineHeight: 1.6 }}>
-              La liste des scénarios vous convient ? Validez pour passer au filtre Pareto (calcul des utilités et sélection des finalistes).
-              Sinon, revenez aux activités pour ajuster la liste.
+              {canValidate
+                ? 'La liste des scénarios vous convient ? Validez pour passer au filtre Pareto (calcul des utilités et sélection des finalistes). Sinon, revenez aux activités pour ajuster la liste.'
+                : 'La liste a été validée. Tant que le vote n\u2019est pas ouvert, vous pouvez encore revenir aux activités pour l\u2019ajuster.'}
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button onClick={handleRevert} disabled={reverting} style={{
@@ -570,12 +575,14 @@ export default function ScenariosPage() {
                 color: '#64748B', fontSize: 13, fontWeight: 600,
                 cursor: reverting ? 'default' : 'pointer',
               }}>{reverting ? 'Redirection…' : '← Modifier les activités'}</button>
+              {canValidate && (
               <button onClick={handleClose} disabled={closing} style={{
                 padding: '10px 24px', borderRadius: 10, border: 'none',
                 background: closing ? '#E2E8F0' : 'linear-gradient(135deg, #4C1D95, #6D28D9)',
                 color: closing ? '#94A3B8' : 'white',
                 fontSize: 13, fontWeight: 700, cursor: closing ? 'default' : 'pointer',
               }}>{closing ? 'Validation…' : `✓ Valider ces ${scenarios.length} scénarios → Phase filtre Pareto`}</button>
+              )}
             </div>
           </div>
         )}

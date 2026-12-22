@@ -681,6 +681,19 @@ export default function ParetoPage() {
             }}>
               {event.phase >= 7 ? '✓ Voir le résultat final →' : '🗳️ Le vote a commencé — voter →'}
             </Link>
+          ) : event.phase !== 5 || event.created_by !== data.currentUserId || finalists.length === 0 ? (
+            // Le serveur réserve cette action à l'organisateur, depuis la phase 5 :
+            // les autres n'ont pas de bouton qui échouerait à coup sûr. Et sans
+            // finaliste, il n'y a rien à voter.
+            <p style={{ fontSize: 13, color: '#64748B', margin: 0, textAlign: 'center', lineHeight: 1.6 }}>
+              {event.phase < 5
+                ? 'Aperçu : les scénarios n\u2019ont pas encore été validés.'
+                : finalists.length === 0
+                ? 'Aucun finaliste : il faut revoir les activités ou le budget de l\u2019événement.'
+                : meta.isDirectWinner
+                ? 'L\u2019organisateur va valider ce scénario.'
+                : 'L\u2019organisateur va ouvrir le vote entre ces finalistes.'}
+            </p>
           ) : (
             <button onClick={handleProceed} disabled={proceeding} style={{
               padding: '13px 32px', borderRadius: 12, border: 'none',

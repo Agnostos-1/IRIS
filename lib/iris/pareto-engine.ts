@@ -440,13 +440,25 @@ export interface VoteResultInfo {
   [key: string]: unknown
 }
 
+/**
+ * L'événement n'était plus dans la phase attendue au moment d'enregistrer le
+ * gagnant : quelqu'un l'a fait avancer entre-temps (double clic, page restée
+ * ouverte). Rien n'a été écrit.
+ */
+export class TransitionDejaFaite extends Error {}
+
 export async function persistWinningScenario(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   adminSupabase: any,
   eventId: string,
   groupIds: string[],
   winning: ScoredScenario,
-  voteResultInfo: VoteResultInfo
+  voteResultInfo: VoteResultInfo,
+  // Avec expectedPhase, l'événement n'est conclu que s'il est encore dans
+  // cette phase — vérifié dans la même requête, donc sans fenêtre entre la
+  // lecture et l'écriture. Sinon rien n'est écrit, historique d'équité
+  // compris : il ne doit jamais compter deux fois le même événement.
+  options: { expectedPhase?: number } = {}
 ): Promise<void> {
   const snapshot = {
     id:               winning.scenario.id,
@@ -465,7 +477,7 @@ export async function persistWinningScenario(
     })),
   }
 
-  const { error: eventError } = await adminSupabase
+  let miseAJour = adminSupabase
     .from('events')
     .update({
       phase: 7,
@@ -475,10 +487,15 @@ export async function persistWinningScenario(
       updated_at: new Date().toISOString(),
     })
     .eq('id', eventId)
+  if (options.expectedPhase != null) miseAJour = miseAJour.eq('phase', options.expectedPhase).select('id')
+  const { data: lignesModifiees, error: eventError } = await miseAJour
 
   if (eventError) {
     console.error('persistWinningScenario — échec de la mise à jour de l\'événement:', eventError)
     throw new Error(`Impossible d'enregistrer le scénario gagnant : ${eventError.message}`)
+  }
+  if (options.expectedPhase != null && !lignesModifiees?.length) {
+    throw new TransitionDejaFaite('L\u2019événement a avancé entre-temps. Rechargez la page.')
   }
 
   if (groupIds.length > 0) {

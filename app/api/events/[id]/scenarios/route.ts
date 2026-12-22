@@ -155,17 +155,54 @@ export async function PATCH(
   if (!event)                       return NextResponse.json({ error: 'Introuvable' },  { status: 404 })
   if (event.created_by !== user.id) return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
 
+  // Chaque transition n'est permise que depuis certaines phases, et la mise à
+  // jour en dépend dans la même requête : une page restée ouverte ne peut plus
+  // ramener en arrière un événement en vote ou terminé.
   if (body.action === 'close_phase4') {
-    const { error } = await adminSupabase.from('events').update({ phase: 5, updated_at: new Date().toISOString() }).eq('id', eventId)
+    if (event.phase !== PHASE_SCENARIOS) {
+      return NextResponse.json({ error: refusValidation(event.phase) }, { status: 409 })
+    }
+    const { data: modifie, error } = await adminSupabase.from('events')
+      .update({ phase: 5, updated_at: new Date().toISOString() })
+      .eq('id', eventId).eq('phase', PHASE_SCENARIOS)
+      .select('id')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!modifie?.length) return NextResponse.json({ error: AVANCE_ENTRE_TEMPS }, { status: 409 })
     return NextResponse.json({ ok: true, phase: 5 })
   }
 
   if (body.action === 'revert_to_activities') {
-    const { error } = await adminSupabase.from('events').update({ phase: 3, updated_at: new Date().toISOString() }).eq('id', eventId)
+    // Depuis le filtre aussi : quand aucun finaliste ne reste, c'est la
+    // seule issue. Plus après : le vote a commencé.
+    if (!PHASES_RETOUR_POSSIBLE.includes(event.phase)) {
+      return NextResponse.json({ error: refusRetour(event.phase) }, { status: 409 })
+    }
+    const { data: modifie, error } = await adminSupabase.from('events')
+      .update({ phase: 3, updated_at: new Date().toISOString() })
+      .eq('id', eventId).in('phase', PHASES_RETOUR_POSSIBLE)
+      .select('id')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!modifie?.length) return NextResponse.json({ error: AVANCE_ENTRE_TEMPS }, { status: 409 })
     return NextResponse.json({ ok: true, phase: 3 })
   }
 
   return NextResponse.json({ error: 'Action non reconnue' }, { status: 400 })
+}
+
+const PHASE_SCENARIOS = 4
+const PHASES_RETOUR_POSSIBLE = [4, 5]
+const AVANCE_ENTRE_TEMPS = 'L\u2019événement a avancé entre-temps. Rechargez la page.'
+
+function refusValidation(phase: number): string {
+  if (phase < PHASE_SCENARIOS) return 'Les activités ne sont pas encore clôturées : il n\u2019y a pas de scénarios à valider.'
+  if (phase === 5) return 'Les scénarios ont déjà été validés.'
+  if (phase === 6) return 'Le vote est déjà ouvert.'
+  return 'L\u2019événement est déjà terminé.'
+}
+
+function refusRetour(phase: number): string {
+  if (phase === 3) return 'L\u2019événement est déjà en phase Activités.'
+  if (phase < 3) return 'Les activités ne sont pas encore ouvertes.'
+  if (phase === 6) return 'Le vote est ouvert : les activités ne peuvent plus être rouvertes.'
+  return 'L\u2019événement est terminé : les activités ne peuvent plus être rouvertes.'
 }

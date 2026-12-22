@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
-import { computeParetoResult, computeFairnessCoefficients, computeFairnessBreakdown, persistWinningScenario } from '@/lib/iris/pareto-engine'
+import { computeParetoResult, computeFairnessCoefficients, computeFairnessBreakdown, persistWinningScenario, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
 
 export async function GET(
   _req: Request,
@@ -221,6 +221,17 @@ export async function PATCH(
     .single()
   if (!event) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
 
+  // Ouvrir le vote ou retenir le gagnant engage tout le groupe : réservé à
+  // l'organisateur, et seulement depuis le filtre. Sans ce contrôle, une page
+  // restée ouverte relançait un vote déjà ouvert, ou concluait une seconde
+  // fois un événement terminé (historique d'équité écrit en double).
+  if (event.created_by !== user.id) {
+    return NextResponse.json({ error: 'Seul l\u2019organisateur peut ouvrir le vote ou retenir le scénario.' }, { status: 403 })
+  }
+  if (event.phase !== PHASE_FILTRE) {
+    return NextResponse.json({ error: refusHorsFiltre(event.phase) }, { status: 409 })
+  }
+
   if (body.isDirectWinner) {
     // Vainqueur direct — pas de vote nécessaire. On recalcule pour retrouver le
     // scénario finaliste exact et on fige son snapshot complet (comme après un vote).
@@ -294,22 +305,41 @@ export async function PATCH(
     : null
   const result = computeParetoResult(scenarios, riMap, budgetGlobalParam)
 
+    // Le client dit « gagnant direct » d'après SA page : si un recalcul donne
+    // désormais plusieurs finalistes, on ne court-circuite pas le vote.
+    if (!result.isDirectWinner) {
+      return NextResponse.json({ error: 'Il y a désormais plusieurs finalistes : rechargez la page pour ouvrir le vote.' }, { status: 409 })
+    }
     const winning = result.finalists.find(f => f.scenario.id === (body.winningScenarioId ?? result.finalists[0]?.scenario.id))
     if (!winning) return NextResponse.json({ error: 'Scénario gagnant introuvable — recalculez la page.' }, { status: 400 })
 
     try {
-      await persistWinningScenario(adminSupabase, eventId, effectiveGroupIds, winning, { method: 'direct' })
+      await persistWinningScenario(adminSupabase, eventId, effectiveGroupIds, winning, { method: 'direct' }, { expectedPhase: PHASE_FILTRE })
     } catch (e) {
+      if (e instanceof TransitionDejaFaite) return NextResponse.json({ error: e.message }, { status: 409 })
       const message = e instanceof Error ? e.message : 'Erreur lors de l\'enregistrement du résultat.'
       return NextResponse.json({ error: message }, { status: 500 })
     }
     return NextResponse.json({ ok: true, phase: 7 })
   }
 
-  const { error } = await adminSupabase
+  // Conditionnée à la phase dans la même requête : deux clics simultanés
+  // n'ouvrent le vote qu'une fois.
+  const { data: ouvert, error } = await adminSupabase
     .from('events')
     .update({ phase: 6, vote_started_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq('id', eventId)
+    .eq('phase', PHASE_FILTRE)
+    .select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!ouvert?.length) return NextResponse.json({ error: 'L\u2019événement a avancé entre-temps. Rechargez la page.' }, { status: 409 })
   return NextResponse.json({ ok: true, phase: 6 })
+}
+
+const PHASE_FILTRE = 5
+
+function refusHorsFiltre(phase: number): string {
+  if (phase < PHASE_FILTRE) return 'Les scénarios n\u2019ont pas encore été validés.'
+  if (phase === PHASE_FILTRE + 1) return 'Le vote est déjà ouvert.'
+  return 'L\u2019événement est déjà terminé.'
 }
