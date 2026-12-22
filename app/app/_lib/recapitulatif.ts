@@ -143,6 +143,12 @@ export function phrasesPoids(ligne: Extract<Ligne, { genre: 'poids' }>): string[
     })
 }
 
-export function motifNote(ligne: Extract<Ligne, { genre: 'note' }>): string {
+/** Les mêmes niveaux, dits après une sortie (retour après l'événement). */
+export const LIBELLE_RETOUR: Record<NiveauCarte, string> = {
+  non: 'Pas aimé', bof: 'Bof', oui: 'Bien', adore: 'Génial',
+}
+
+export function motifNote(ligne: Extract<Ligne, { genre: 'note' }>, retour = false): string {
+  if (retour && ligne.carte) return `Ton avis après la sortie : « ${LIBELLE_RETOUR[ligne.carte]} »`
   return ligne.carte ? `Tu as répondu « ${LIBELLE_CARTE[ligne.carte]} »` : 'D\u2019après tes choix entre deux sorties'
 }

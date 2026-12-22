@@ -10,7 +10,11 @@ import type { createAdminClient } from '@/lib/supabase/admin'
 import { BANDES_CARTE, VERSION_BANQUE } from './banque'
 import type { ProfilDepart } from './modele'
 import { prochaineQuestion, type Presentation } from './parcours'
-import { choisir, recapituler, type Ligne, type ProfilActuel, type Recapitulatif } from './recapitulatif'
+import { choisir, recapituler, recapitulerRetour, type Ligne, type ProfilActuel, type Recapitulatif } from './recapitulatif'
+import {
+  estDepartRetour, prochaineQuestionRetour, reponsesValides,
+  type InfoRetour, type QuestionRetour,
+} from './retour'
 import type { Reponse, ReponseCarte, ReponsePaire } from './types'
 
 /**
@@ -28,8 +32,15 @@ type Admin = ReturnType<typeof createAdminClient>
 const PARCOURS = 'question_engine_parcours'
 const REPONSES = 'question_engine_reponses'
 
+/** Origines d'une partie du jeu, que la personne peut démarrer elle-même. */
 export const ORIGINES = ['premier_lancement', 'affiner'] as const
 export type Origine = (typeof ORIGINES)[number]
+/**
+ * Toutes les parties : le retour après un événement (étape 7) en est une
+ * aussi, liée à l'événement, démarrée par sa route (`/api/events/[id]/retour`).
+ * Il ne compte pas comme « partie en cours » : il ne bloque pas le jeu.
+ */
+export type OrigineParcours = Origine | 'retour'
 
 const REPONSES_CARTE: readonly string[] = [...Object.keys(BANDES_CARTE), 'passe']
 const REPONSES_PAIRE: readonly string[] = ['gauche', 'droite', 'les_deux', 'aucun', 'passe']
@@ -40,7 +51,8 @@ const COLONNES_DEPART = 'activity_prefs, weights, social_level, budget, transpor
 interface LigneParcours {
   id: string
   user_id: string
-  origine: Origine
+  origine: OrigineParcours
+  event_id?: string | null
   version_banque: number
   depart: ProfilDepart
   commence_le: string
@@ -66,11 +78,11 @@ interface LigneReponse {
 }
 
 export interface EtatParcours {
-  parcours: { id: string; origine: Origine; commence_le: string; termine: boolean; applique: boolean }
+  parcours: { id: string; origine: OrigineParcours; commence_le: string; termine: boolean; applique: boolean }
   /** La banque a changé depuis le début du parcours : il ne peut plus continuer (ses réponses restent). */
   perime: boolean
   /** Question à poser, ou null : plus rien à demander, proposer le récapitulatif. */
-  question: Presentation | null
+  question: Presentation | QuestionRetour | null
   repondues: number
   /** Dernière réponse, pour pouvoir l'annuler. */
   derniere: { question: string; reponse: string } | null
@@ -108,8 +120,15 @@ export function reponsesDe(parcours: LigneParcours, lignes: LigneReponse[]): Rep
   }))
 }
 
+/** Activités d'un retour, ou null pour une partie du jeu. */
+function infoRetour(parcours: LigneParcours): InfoRetour | null {
+  return parcours.origine === 'retour' && estDepartRetour(parcours.depart) ? parcours.depart.retour : null
+}
+
 export function etatDe(parcours: LigneParcours, lignes: LigneReponse[]): EtatParcours {
-  const perime = parcours.version_banque !== VERSION_BANQUE
+  const retour = infoRetour(parcours)
+  // Les questions d'un retour ne viennent pas de la banque : il ne se périme pas.
+  const perime = !retour && parcours.version_banque !== VERSION_BANQUE
   // Une partie dont la décision est prise est close, même si sa clôture n'a pas pu être écrite.
   const termine = parcours.termine_le !== null || parcours.applique_le !== null
   const derniere = lignes.at(-1)
@@ -117,7 +136,8 @@ export function etatDe(parcours: LigneParcours, lignes: LigneReponse[]): EtatPar
   return {
     parcours: { id: parcours.id, origine: parcours.origine, commence_le: parcours.commence_le, termine, applique: parcours.applique_le !== null },
     perime,
-    question: perime || termine ? null : prochaineQuestion(parcours.depart, reponses),
+    question: perime || termine ? null
+      : retour ? prochaineQuestionRetour(retour, reponses) : prochaineQuestion(parcours.depart, reponses),
     repondues: lignes.length,
     derniere: derniere ? { question: derniere.question, reponse: derniere.reponse } : null,
     depart: parcours.depart,
@@ -136,7 +156,7 @@ async function chargerReponses(admin: Admin, parcoursId: string): Promise<LigneR
 
 async function parcoursEnCours(admin: Admin, userId: string): Promise<LigneParcours | null> {
   const { data, error } = await admin.from(PARCOURS).select('*')
-    .eq('user_id', userId).is('termine_le', null).maybeSingle()
+    .eq('user_id', userId).is('termine_le', null).neq('origine', 'retour').maybeSingle()
   if (error) throw new Error(`Lecture du parcours en cours : ${error.message}`)
   return data as LigneParcours | null
 }
@@ -178,6 +198,59 @@ export async function demarrer(admin: Admin, userId: string, origine: Origine): 
   }
   if (error || !data) throw new Error(`Création du parcours : ${error?.message ?? 'aucune ligne'}`)
   return { ok: true, valeur: { etat: etatDe(data as LigneParcours, []), repris: false } }
+}
+
+// ─── Retour après un événement ───────────────────────────────────────────────
+
+async function retourDe(admin: Admin, userId: string, eventId: string): Promise<LigneParcours | null> {
+  const { data, error } = await admin.from(PARCOURS).select('*')
+    .eq('user_id', userId).eq('origine', 'retour').eq('event_id', eventId).maybeSingle()
+  if (error) throw new Error(`Lecture du retour : ${error.message}`)
+  return data as LigneParcours | null
+}
+
+/** Retour de la personne sur un événement, ou null s'il n'a pas commencé. */
+export async function lireRetour(admin: Admin, userId: string, eventId: string): Promise<EtatParcours | null> {
+  const parcours = await retourDe(admin, userId, eventId)
+  return parcours ? etatDe(parcours, await chargerReponses(admin, parcours.id)) : null
+}
+
+/**
+ * Démarre le retour sur un événement, ou reprend celui qui existe (un seul par
+ * personne et par événement, terminé ou non). Les activités sont figées dans
+ * `depart.retour` ; l'appelant a vérifié que le retour est possible.
+ */
+export async function demarrerRetour(admin: Admin, userId: string, info: InfoRetour): Promise<{ etat: EtatParcours; repris: boolean }> {
+  const existant = await retourDe(admin, userId, info.evenement.id)
+  if (existant) return { etat: etatDe(existant, await chargerReponses(admin, existant.id)), repris: true }
+
+  const { data: profil, error: erreurProfil } = await admin.from('users').select(COLONNES_DEPART).eq('id', userId).maybeSingle()
+  if (erreurProfil) throw new Error(`Lecture du profil : ${erreurProfil.message}`)
+  const { data, error } = await admin.from(PARCOURS)
+    .insert({
+      user_id: userId, origine: 'retour', event_id: info.evenement.id, version_banque: VERSION_BANQUE,
+      depart: { ...(profil ?? {}), retour: info },
+    })
+    .select('*').single()
+  if (error?.code === '23505') {
+    // Démarré au même moment ailleurs (double appui, deux appareils) : on le reprend.
+    const concurrent = await retourDe(admin, userId, info.evenement.id)
+    if (concurrent) return { etat: etatDe(concurrent, await chargerReponses(admin, concurrent.id)), repris: true }
+  }
+  if (error || !data) throw new Error(`Création du retour : ${error?.message ?? 'aucune ligne'}`)
+  return { etat: etatDe(data as LigneParcours, []), repris: false }
+}
+
+/**
+ * Retours de la personne, par événement : terminé (décidé ou clos) ou non.
+ * Renvoie null si la lecture échoue (colonne absente tant que le SQL de
+ * l'étape 7 n'est pas passé) : la liste des événements s'affiche alors sans.
+ */
+export async function retoursDe(admin: Admin, userId: string): Promise<Map<string, boolean> | null> {
+  const { data, error } = await admin.from(PARCOURS).select('event_id, termine_le, applique_le')
+    .eq('user_id', userId).eq('origine', 'retour')
+  if (error) { console.error('Lecture des retours :', error.message); return null }
+  return new Map((data ?? []).map(l => [l.event_id as string, l.termine_le !== null || l.applique_le !== null]))
 }
 
 // ─── Actions sur un parcours ─────────────────────────────────────────────────
@@ -255,7 +328,8 @@ export async function agir(admin: Admin, userId: string, parcoursId: string, act
     if (memeQueLaDerniere()) return { ok: true, valeur: etat }
     return echec(409, 'desynchronise', 'Cette question n\u2019est pas celle attendue', etat)
   }
-  const valides = etat.question.format === 'carte' ? REPONSES_CARTE : REPONSES_PAIRE
+  const q = etat.question
+  const valides = q.format === 'carte' ? REPONSES_CARTE : q.format === 'paire' ? REPONSES_PAIRE : reponsesValides(q)
   if (!valides.includes(action.reponse)) return echec(400, 'reponse', 'Réponse invalide pour cette question', etat)
 
   const { error: e } = await admin.from(REPONSES).insert({
@@ -263,7 +337,7 @@ export async function agir(admin: Admin, userId: string, parcoursId: string, act
     rang: lignes.length,
     question: action.question,
     reponse: action.reponse,
-    presente: etat.question.format === 'paire' ? etat.question.presente : null,
+    presente: q.format === 'paire' ? q.presente : null,
   })
   if (e?.code === '23505') {
     // Une réponse est arrivée en même temps (double appui, deux appareils).
@@ -300,7 +374,7 @@ async function lireProfil(admin: Admin, userId: string): Promise<ProfilLu | null
 }
 
 export interface EtatRecapitulatif {
-  origine: Origine
+  origine: OrigineParcours
   /** Changements proposés, comparés au profil actuel. */
   recapitulatif: Recapitulatif
   /** Déjà décidé : date et contenu. Le récapitulatif n'est alors plus modifiable. */
@@ -316,9 +390,15 @@ export async function lireRecapitulatif(admin: Admin, userId: string, parcoursId
   const reponses = reponsesDe(parcours, await chargerReponses(admin, parcours.id))
   return { ok: true, valeur: {
     origine: parcours.origine,
-    recapitulatif: recapituler(parcours.depart, reponses, profil),
+    recapitulatif: recapitulatifDe(parcours, reponses, profil),
     applique: parcours.applique_le ? { le: parcours.applique_le, detail: parcours.applique } : null,
   } }
+}
+
+/** Récapitulatif d'une partie : celui du jeu, ou celui d'un retour (notes des activités seulement). */
+function recapitulatifDe(parcours: LigneParcours, reponses: Reponse[], profil: ProfilActuel): Recapitulatif {
+  const retour = infoRetour(parcours)
+  return retour ? recapitulerRetour(retour, reponses, profil) : recapituler(parcours.depart, reponses, profil)
 }
 
 const resume = (l: Ligne) => ({ cle: l.cle, avant: l.avant, apres: l.apres }) as Pick<Ligne, 'cle' | 'avant' | 'apres'>
@@ -328,9 +408,11 @@ const resume = (l: Ligne) => ({ cle: l.cle, avant: l.avant, apres: l.apres }) as
  * associe la clé de chaque ligne acceptée à la valeur affichée ; un objet vide
  * vaut « ne rien changer » (la décision est tout de même enregistrée).
  *
- * La première décision marque aussi le profil comme rempli
- * (`onboarding_done`), même sans rien garder : les faits ont été donnés et
- * les goûts examinés. Le moteur ne tient compte que des profils marqués.
+ * La première décision sur une partie du jeu marque aussi le profil comme
+ * rempli (`onboarding_done`), même sans rien garder : les faits ont été
+ * donnés et les goûts examinés. Le moteur ne tient compte que des profils
+ * marqués. Un retour après un événement ne compte pas : il ne porte que sur
+ * quelques activités.
  *
  * Une seule décision par partie : la partie est d'abord réservée
  * (`applique_le`), puis le profil est écrit à condition de ne pas avoir changé
@@ -363,14 +445,15 @@ export async function appliquer(admin: Admin, userId: string, parcoursId: string
     for (let essai = 0; ; essai++) {
       const profil = await lireProfil(admin, userId)
       if (!profil) { await liberer(); return echec(404, 'profil', 'Profil introuvable') }
-      const recapitulatif = recapituler(parcours.depart, reponses, profil)
+      const recapitulatif = recapitulatifDe(parcours, reponses, profil)
       const choix = choisir(profil, recapitulatif, acceptes)
       if (!choix.ok) {
         await liberer()
         return { ok: false, statut: 409, code: 'recapitulatif_change',
           message: 'Ton profil a changé entre-temps : vérifie le récapitulatif mis à jour.' }
       }
-      const ecriture = { ...choix.modifications, ...(profil.onboarding_done !== true ? { onboarding_done: true } : {}) }
+      const marquer = parcours.origine !== 'retour' && profil.onboarding_done !== true
+      const ecriture = { ...choix.modifications, ...(marquer ? { onboarding_done: true } : {}) }
       if (Object.keys(ecriture).length) {
         const { data: ecrit, error } = await admin.from('users')
           .update({ ...ecriture, updated_at: new Date().toISOString() })

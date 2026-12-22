@@ -8,6 +8,7 @@
 import Link from 'next/link'
 import { Carte } from './_components/Ecran'
 import InvitationProfil from './_components/InvitationProfil'
+import { RetoursEnAttente } from './_components/InvitationRetour'
 
 const ETAPES = [
   { titre: 'Préférences', texte: 'Chacun exprime ses envies et ses contraintes.' },
@@ -50,6 +51,7 @@ export default function AccueilApp() {
 
       <div style={{ display: 'grid', gap: 'var(--app-space-3)', marginBottom: 'var(--app-space-8)' }}>
         <InvitationProfil retour="/app/evenements" />
+        <RetoursEnAttente />
         <Link href="/app/evenements" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           minHeight: 52, borderRadius: 'var(--app-radius)',

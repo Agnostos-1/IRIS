@@ -6,9 +6,11 @@
 // (at your option) any later version.
 
 import { arrondirPoids } from '@/app/app/_lib/profil'
+import { BANDES_CARTE } from './banque'
 import { estimer } from './estimation'
 import { CRITERES, poidsDe, type ProfilDepart } from './modele'
-import { etatVivant } from './parcours'
+import { etatVivant, noteApresCarte } from './parcours'
+import { questionActivite, type InfoRetour } from './retour'
 import type { Critere, Reponse, ReponseCarte } from './types'
 
 /**
@@ -140,4 +142,37 @@ export function choisir(profil: ProfilActuel, recap: Recapitulatif, acceptes: Re
     if (l.genre === 'ambiance') modifications.social_level = l.apres
   }
   return { ok: true, modifications, acceptees, refusees }
+}
+
+// ─── Retour après un événement ───────────────────────────────────────────────
+
+/**
+ * Notes proposées, comparées au profil actuel. Même forme que le récapitulatif
+ * du jeu (lignes `note:<type>`), donc même écran et même écriture. Une
+ * activité passée ne change rien ; deux activités du même type se suivent
+ * comme deux cartes, la seconde partant du résultat de la première.
+ */
+export function recapitulerRetour(info: InfoRetour, reponses: Reponse[], profil: ProfilActuel): Recapitulatif {
+  const prefs = profil.activity_prefs ?? {}
+  const parType = new Map<string, { avant: number | null; depart: number; apres: number; carte: NiveauCarte }>()
+  for (const [i, a] of info.activites.entries()) {
+    const r = reponses.find(x => x.question === questionActivite(i))
+    if (!r || !Object.hasOwn(BANDES_CARTE, r.reponse)) continue
+    const carte = r.reponse as NiveauCarte
+    const direct = nombre(prefs[a.type])
+    // Ce que le moteur utilise aujourd'hui pour ce type : sa note, sinon celle du parent, sinon neutre.
+    const effective = direct ?? (a.parent ? nombre(prefs[a.parent]) : null) ?? NOTE_NEUTRE
+    const precedent = parType.get(a.type)
+    const base = precedent?.apres ?? effective
+    parType.set(a.type, { avant: direct, depart: precedent?.depart ?? effective, apres: noteApresCarte(base, carte), carte })
+  }
+
+  const notes: LigneNote[] = []
+  const confirmes: string[] = []
+  for (const [type, n] of parType) {
+    if (Math.abs(n.apres - n.depart) < SEUIL_NOTE) { confirmes.push(type); continue }
+    notes.push({ cle: `note:${type}`, genre: 'note', type, avant: n.avant === null ? null : Math.round(n.avant), apres: n.apres, carte: n.carte })
+  }
+  notes.sort((a, b) => b.apres - a.apres)
+  return { lignes: notes, confirmes, poidsEcartes: false, reponses: reponses.length }
 }

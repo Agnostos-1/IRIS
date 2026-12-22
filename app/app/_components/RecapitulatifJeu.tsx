@@ -8,7 +8,7 @@
 'use client'
 
 import type { Ligne } from '@/lib/question-engine/recapitulatif'
-import type { EtatParcours, Origine } from '@/lib/question-engine/stockage'
+import type { EtatParcours, OrigineParcours } from '@/lib/question-engine/stockage'
 import Mascotte from './Mascotte'
 import {
   libelleAmbiance, libelleCritere, libelleType, motifNote, phrasesPoids, useRecapitulatif,
@@ -68,13 +68,13 @@ function Valeurs({ avant, apres }: { avant: string | null; apres: string }) {
   )
 }
 
-function LigneCochable({ ligne, cochee, surBascule }: { ligne: Ligne; cochee: boolean; surBascule: () => void }) {
+function LigneCochable({ ligne, cochee, surBascule, retour }: { ligne: Ligne; cochee: boolean; surBascule: () => void; retour: boolean }) {
   let titre: string, avant: string | null, apres: string, detail: React.ReactNode
   if (ligne.genre === 'note') {
     titre = libelleType(ligne.type)
     // Un type jamais noté n'a pas d'ancienne valeur à montrer (le moteur le lit à 50 %).
     avant = ligne.avant === null ? null : `${ligne.avant} %`; apres = `${ligne.apres} %`
-    detail = (<><div style={texteDim}>{motifNote(ligne)}</div><Barre avant={ligne.avant} apres={ligne.apres} /></>)
+    detail = (<><div style={texteDim}>{motifNote(ligne, retour)}</div><Barre avant={ligne.avant} apres={ligne.apres} /></>)
   } else if (ligne.genre === 'ambiance') {
     titre = 'Ambiance préférée'
     avant = ligne.avant === null ? null : libelleAmbiance(ligne.avant); apres = libelleAmbiance(ligne.apres)
@@ -139,7 +139,7 @@ const boutonTexte: React.CSSProperties = {
 
 export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, surValide, surContinuer, surRetour }: {
   parcoursId: string | null
-  origine: Origine
+  origine: OrigineParcours
   avantLecture: () => Promise<void>
   /** Récapitulatif validé : état de la partie (close) et nombre de changements gardés. */
   surValide: (e: EtatParcours, gardes: number) => void
@@ -180,6 +180,7 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
   const nb = lignes.filter(l => coches.has(l.cle)).length
   const envoi = recap.statut === 'envoi'
   const premier = origine === 'premier_lancement'
+  const retour = origine === 'retour'
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -196,12 +197,16 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
         ) : (
           <>
             <h1 style={{ fontSize: 'var(--app-text-xl)', fontWeight: 800, letterSpacing: '-0.02em', margin: '14px 0 6px', color: 'var(--app-text)' }}>
-              Ce que tes réponses changent
+              {retour ? 'Ce que ton avis change' : 'Ce que tes réponses changent'}
             </h1>
             <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: 0 }}>
-              {lignes.length
-                ? `D'après tes ${reponses} réponses. Décoche ce que tu ne veux pas garder : rien n'est modifié sans ton accord.`
-                : `Tes ${reponses} réponses confirment ton profil : il n'y a rien à changer.`}
+              {retour
+                ? lignes.length
+                  ? 'D\u2019après ton avis sur la sortie. Décoche ce que tu ne veux pas garder : rien n\u2019est modifié sans ton accord.'
+                  : confirmes.length ? 'Ton avis confirme ton profil : il n\u2019y a rien à changer.' : 'Rien à changer dans ton profil.'
+                : lignes.length
+                  ? `D'après tes ${reponses} réponses. Décoche ce que tu ne veux pas garder : rien n'est modifié sans ton accord.`
+                  : `Tes ${reponses} réponses confirment ton profil : il n'y a rien à changer.`}
             </p>
           </>
         )}
@@ -225,7 +230,7 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
           <>
             <Titre>Tes goûts</Titre>
             <div style={{ display: 'grid', gap: 8 }}>
-              {notes.map(l => <LigneCochable key={l.cle} ligne={l} cochee={coches.has(l.cle)} surBascule={() => recap.basculer(l.cle)} />)}
+              {notes.map(l => <LigneCochable key={l.cle} ligne={l} cochee={coches.has(l.cle)} surBascule={() => recap.basculer(l.cle)} retour={retour} />)}
             </div>
           </>
         )}
@@ -234,7 +239,7 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
           <>
             <Titre>Tes réglages</Titre>
             <div style={{ display: 'grid', gap: 8 }}>
-              {autres.map(l => <LigneCochable key={l.cle} ligne={l} cochee={coches.has(l.cle)} surBascule={() => recap.basculer(l.cle)} />)}
+              {autres.map(l => <LigneCochable key={l.cle} ligne={l} cochee={coches.has(l.cle)} surBascule={() => recap.basculer(l.cle)} retour={retour} />)}
             </div>
           </>
         )}

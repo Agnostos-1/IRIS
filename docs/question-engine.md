@@ -41,7 +41,7 @@ dans la durée.
   et acceptée ligne par ligne.
 - **L'appli d'abord** (le geste y est naturel), un équivalent sur le site une fois
   le système stable.
-- **Feedback après l'événement** : réutilisera les mêmes cartes. Effet sur le
+- **Feedback après l'événement** : reprend les mêmes cartes (étape 7, ci-dessous). Effet sur le
   Rᵢ décidé le 22/12/2026 : aucun en v1. Présence et satisfaction déclarées sont
   enregistrées, le Rᵢ reste calculé sur l'utilité prédite. Si la satisfaction
   déclarée l'alimentait, déclarer une mauvaise expérience donnerait la priorité
@@ -421,6 +421,72 @@ Contrôlé :
 - sur le serveur de développement : redirection vers la connexion avec
   `next=/app/bienvenue?retour=…` conservé ; route sans session : 401.
 
+## Retour après l'événement (étape 7)
+
+Une fois la sortie passée, chaque participant donne son avis en une minute,
+dans l'appli (`/app/evenements/[id]/retour`, `RetourEvenement.tsx`) :
+1. « Tu y étais ? » (Oui / Non), présenté par Iris ;
+2. une carte par activité du scénario retenu, avec les gestes du jeu et quatre
+   niveaux renommés pour l'après-coup : *Pas aimé*, *Bof*, *Bien*, *Génial*
+   (`non`, `bof`, `oui`, `adore`), et *Passer* ;
+3. « Et la sortie dans l'ensemble ? », mêmes quatre niveaux, en boutons ;
+4. le récapitulatif ligne par ligne, puis un remerciement.
+
+Absent : rien d'autre n'est demandé ; « Terminer » clôt le retour.
+
+**Quand.** Événement conclu (phase 7), non annulé, avec un scénario retenu ; la
+personne y participait (`lib/iris/participation.ts`) ; la fenêtre horaire de
+la sortie est close, à l'heure de Paris (minuit si elle est inconnue). La
+route `/api/events/[id]/retour` en décide (GET : statut ; POST : ouvrir ou
+reprendre). Les réponses, le récapitulatif et sa validation passent ensuite par
+les routes de la partie, comme le jeu.
+
+**Où.** Une carte « Comment s'est passée la sortie ? » sur la page de
+l'événement (sans limite de durée), et sur l'accueil pour les sorties des 30
+derniers jours (deux au plus). La liste des événements signale aussi « Donne
+ton avis sur la sortie ». Aucun email : les emails applicatifs ne sont pas
+branchés.
+
+**Stockage.** Une partie de plus dans `question_engine_parcours`, d'origine
+`retour`, liée à l'événement (`event_id`), une seule par personne et par
+événement (SQL `supabase/sql/2026-12-22_retour_evenement.sql`). Les activités
+sont figées au départ dans `depart.retour` (nom, type, type parent lu dans
+`activities`) : la suite des questions n'en dépend plus ensuite. Un retour en
+cours ne compte pas comme partie du jeu en cours : il n'empêche pas de jouer,
+et réciproquement. Questions : `R-presence`, `R-activite-1`…, `R-global`.
+
+**Effet sur le profil.** Chaque activité notée agit comme une carte du jeu sur
+la note de son type : gardée si elle est déjà dans la plage de la réponse,
+sinon remplacée par la valeur type de la plage (*Pas aimé* 15, *Bof* 42,
+*Bien* 68, *Génial* 90). Le type noté est celui que lit le moteur : un type du
+jeu, un sous-type (Karting) ou un type personnalisé. À défaut de note propre,
+celle du type parent sert de point de départ, comme dans le moteur. Deux
+activités du même type donnent une seule ligne, la seconde réponse partant de
+la première. Ni poids, ni ambiance. Rien n'est écrit sans accord ; un retour ne
+marque pas le profil comme rempli. Le vécu ne pèse pas plus qu'une réponse au
+jeu en v1 : à revoir avec les données.
+
+**Rᵢ.** Aucun effet en v1 (décision ci-dessus). La présence et la note
+d'ensemble sont seulement enregistrées, pour comparer prédiction et vécu.
+
+**Illustrations.** Celle du type, ou du type parent pour un sous-type (le
+karting montre l'illustration du sport) ; un type personnalisé sans parent
+affiche son nom sur fond teinté.
+
+Contrôlé :
+- module pur et routes, sur la base simulée (17 contrôles) : suite des
+  questions ; plages et types parents ; heure de Paris ; refus (sans accès,
+  non participant, sortie à venir, annulée, pas conclue) ; une seule ouverture
+  sur dix simultanées ; indépendance avec le jeu ; réponses invalides ou hors
+  ordre ; écriture des seules lignes acceptées, profil non marqué ; absent ;
+  retour d'autrui introuvable ; statuts de la liste des événements, y compris
+  avant le SQL (colonne absente : liste affichée sans statut) ; les 30
+  contrôles existants passent toujours ;
+- dans le navigateur, en taille téléphone, avec un faux serveur qui appelle le
+  vrai calcul : parcours complet (glisser, boutons, clavier, annulation,
+  récapitulatif, ligne décochée non écrite) ; absent ; petit écran et thème
+  clair ; jeu inchangé après l'extraction des boutons ; cartes d'invitation.
+
 ## Illustrations à générer
 
 21 images : une par type (16) et 5 variantes d'ambiance (restaurant et bar).
@@ -572,6 +638,9 @@ Générés depuis `banque.ts`. Tous provisoires.
   comme celle du site, même si seul le prénom a changé.
 - Les vitesses affichées dans la page Profil de l'appli (transports ~20 km/h,
   voiture ~30 km/h) diffèrent de celles du moteur (22 et 35 km/h).
+- Retour après l'événement : le vécu pèse comme une carte du jeu. Lui donner
+  plus de poids, ou en tirer les poids des critères, attend les données réelles.
+  Le retour n'est pas encore sur le site, ni relancé par email.
 
 ## Étapes de travail
 
@@ -584,6 +653,7 @@ Générés depuis `banque.ts`. Tous provisoires.
 6. Branchement : premier lancement (faits, puis jeu, puis récapitulatif) et
    bouton « Affiner mes préférences » dans le profil — *fait* (test sur
    téléphone à faire).
-7. Feedback après l'événement, avec les mêmes cartes ; décision sur le Rᵢ.
+7. Retour après l'événement, avec les mêmes cartes ; aucun effet sur le Rᵢ en
+   v1 — *fait* (SQL à exécuter, test sur téléphone à faire).
 
 Ensuite : équivalent sur le site, sélection adaptative des questions.

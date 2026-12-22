@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../_components/Ecran'
 import Invitation from '../../_components/Invitation'
 import InvitationProfil from '../../_components/InvitationProfil'
+import InvitationRetour from '../../_components/InvitationRetour'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
@@ -249,6 +250,9 @@ function Contenu({
 
         {/* Le profil compte jusqu'à la validation des scénarios, où le filtre est figé. */}
         {actif && jeParticipe && evenement.phase <= PHASE_SCENARIOS && <InvitationProfil />}
+
+        {/* Une fois la sortie passée : ce que chacun en a pensé (la route décide si c'est le moment). */}
+        {actif && jeParticipe && evenement.phase === PHASE_TERMINE && <InvitationRetour eventId={evenement.id} />}
 
         {evenement.description && (
           <Bloc titre="Description">

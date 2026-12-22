@@ -27,7 +27,9 @@ import Mascotte from './Mascotte'
 
 type Carte = Extract<Presentation, { format: 'carte' }>
 type Paire = Extract<Presentation, { format: 'paire' }>
-type ReponseCarteJouee = Exclude<ReponseCarte, 'passe'>
+export type ReponseCarteJouee = Exclude<ReponseCarte, 'passe'>
+/** Libellés des quatre réponses d'une carte (le jeu, ou le retour après une sortie). */
+export type LibellesCarte = Record<ReponseCarteJouee, string>
 
 const DUREE_SORTIE = 230
 
@@ -46,6 +48,7 @@ const SENS_CARTE: Record<ReponseCarteJouee, { libelle: string; couleur: string; 
   adore: { libelle: 'J\u2019adore', couleur: '#E879F9', x: 0,  y: -1 },
 }
 const ORDRE_BOUTONS: ReponseCarteJouee[] = ['non', 'bof', 'oui', 'adore']
+const LIBELLES_JEU: LibellesCarte = { non: SENS_CARTE.non.libelle, bof: SENS_CARTE.bof.libelle, oui: SENS_CARTE.oui.libelle, adore: SENS_CARTE.adore.libelle }
 
 function mouvementReduit(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -57,7 +60,7 @@ function vibrer() {
 
 // ─── Icônes (SVG : pas d'emoji dans l'interface) ─────────────────────────────
 
-function Icone({ d, taille = 22 }: { d: string; taille?: number }) {
+export function Icone({ d, taille = 22 }: { d: string; taille?: number }) {
   return (
     <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -71,14 +74,15 @@ const FLECHES: Record<ReponseCarteJouee, string> = {
   oui: 'M5 12h14m-6-6 6 6-6 6',
   adore: 'M12 19V5m-6 6 6-6 6 6',
 }
-const FERMER = 'M6 6l12 12M18 6 6 18'
-const ANNULER = 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'
+export const FERMER = 'M6 6l12 12M18 6 6 18'
+export const ANNULER = 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'
 
 // ─── Illustration ────────────────────────────────────────────────────────────
 
 /** Image du type, ou fond teinté avec le nom tant que l'image n'existe pas. */
 function Illustration({ option }: { option: OptionPresentee }) {
-  const [echec, setEchec] = useState(false)
+  // Sans illustration (type personnalisé), le nom du type sur fond teinté.
+  const [echec, setEchec] = useState(!option.illustration)
   const teinte = TEINTES[option.type] ?? '#8B5CF6'
   return (
     <div style={{
@@ -189,10 +193,11 @@ function sensDe(dx: number, dy: number): ReponseCarteJouee {
   return dy < 0 ? 'adore' : 'bof'
 }
 
-function CarteSeule({ p, surReponse, actionRef }: {
-  p: Carte
+export function CarteSeule({ p, surReponse, actionRef, libelles = LIBELLES_JEU }: {
+  p: Pick<Carte, 'option'>
   surReponse: (r: ReponseCarte) => void
   actionRef: React.MutableRefObject<((r: ReponseCarte) => void) | null>
+  libelles?: LibellesCarte
 }) {
   const [sortie, setSortie] = useState<ReponseCarteJouee | null>(null)
   const zone = useRef<HTMLDivElement>(null)
@@ -228,7 +233,7 @@ function CarteSeule({ p, surReponse, actionRef }: {
       <div
         {...gestes}
         role="group"
-        aria-label={`${p.option.texte.replace(/[.!?…]$/, '')}. Glisse à gauche : pas pour moi, en bas : bof, à droite : ça me tente, en haut : j\u2019adore.`}
+        aria-label={`${p.option.texte.replace(/[.!?…]$/, '')}. Glisse à gauche : ${libelles.non.toLowerCase()}, en bas : ${libelles.bof.toLowerCase()}, à droite : ${libelles.oui.toLowerCase()}, en haut : ${libelles.adore.toLowerCase()}.`}
         style={{
           position: 'relative', height: '100%', aspectRatio: '2 / 3', maxWidth: '100%',
           borderRadius: 'var(--app-radius-lg)', overflow: 'hidden',
@@ -242,7 +247,8 @@ function CarteSeule({ p, surReponse, actionRef }: {
         <Illustration option={p.option} />
         <Legende option={p.option} />
         {(tentative || sortie) && (() => {
-          const sens = SENS_CARTE[(sortie ?? tentative)!]
+          const cle = (sortie ?? tentative)!
+          const sens = SENS_CARTE[cle]
           return (
             <div aria-hidden="true" style={{
               position: 'absolute', top: '16%', left: '50%',
@@ -253,11 +259,47 @@ function CarteSeule({ p, surReponse, actionRef }: {
               fontSize: 'var(--app-text-xl)', fontWeight: 800, whiteSpace: 'nowrap',
               opacity: sortie ? 1 : force,
             }}>
-              {sens.libelle}
+              {libelles[cle]}
             </div>
           )
         })()}
       </div>
+    </div>
+  )
+}
+
+/** Les quatre boutons d'une carte, et « Passer » s'il est proposé. */
+export function BoutonsCarte({ surChoix, libelles = LIBELLES_JEU, passer = true }: {
+  surChoix: (r: ReponseCarte) => void
+  libelles?: LibellesCarte
+  passer?: boolean
+}) {
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+        {ORDRE_BOUTONS.map(r => {
+          const sens = SENS_CARTE[r]
+          return (
+            <button key={r} type="button" onClick={() => surChoix(r)} style={{
+              flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+              background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--app-text-muted)',
+            }}>
+              <span style={{
+                width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                border: `2px solid ${sens.couleur}`, color: sens.couleur, background: 'var(--app-surface)',
+              }}>
+                <Icone d={FLECHES[r]} />
+              </span>
+              <span style={{ fontSize: 'var(--app-text-xs)', fontWeight: 600, textAlign: 'center', lineHeight: 1.2 }}>{libelles[r]}</span>
+            </button>
+          )
+        })}
+      </div>
+      {passer && (
+        <div style={{ textAlign: 'center', marginTop: 4 }}>
+          <button type="button" style={boutonTexte} onClick={() => surChoix('passe')}>Passer</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -359,13 +401,13 @@ function PaireGlissee({ p, surReponse, actionRef }: {
 
 // ─── Écran ───────────────────────────────────────────────────────────────────
 
-const boutonRond: React.CSSProperties = {
+export const boutonRond: React.CSSProperties = {
   width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center',
   background: 'var(--app-surface)', border: '1px solid var(--app-border)', color: 'var(--app-text)',
   cursor: 'pointer', padding: 0, flexShrink: 0,
 }
 
-const boutonTexte: React.CSSProperties = {
+export const boutonTexte: React.CSSProperties = {
   background: 'none', border: 'none', color: 'var(--app-text-muted)', cursor: 'pointer',
   fontSize: 'var(--app-text-sm)', fontWeight: 600, padding: '0 12px',
 }
@@ -376,13 +418,13 @@ const boutonPilule: React.CSSProperties = {
   fontSize: 'var(--app-text-sm)', fontWeight: 600, cursor: 'pointer',
 }
 
-const boutonPrincipal: React.CSSProperties = {
+export const boutonPrincipal: React.CSSProperties = {
   width: '100%', borderRadius: 'var(--app-radius)', padding: '0 16px', minHeight: 50,
   background: 'var(--app-grad)', border: 'none', color: 'var(--app-on-primary)',
   fontSize: 'var(--app-text-base)', fontWeight: 700, cursor: 'pointer',
 }
 
-function Message({ titre, texte, children }: { titre: string; texte?: string; children?: React.ReactNode }) {
+export function Message({ titre, texte, children }: { titre: string; texte?: string; children?: React.ReactNode }) {
   return (
     <div style={{ margin: 'auto 0', textAlign: 'center', padding: '0 8px' }}>
       <h2 style={{ fontSize: 'var(--app-text-xl)', fontWeight: 800, margin: '0 0 10px', color: 'var(--app-text)' }}>{titre}</h2>
@@ -468,8 +510,6 @@ export default function JeuCartes({ origine, retour = '/app/profil', libelleReto
       display: 'flex', flexDirection: 'column', overscrollBehavior: 'none',
       padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px)',
     }}>
-      <style>{`@keyframes jeu-apparition { from { opacity: 0; transform: scale(0.96) } to { opacity: 1; transform: none } }
-@media (prefers-reduced-motion: reduce) { [style*="jeu-apparition"] { animation: none !important } }`}</style>
 
       <div style={{ maxWidth: 560, width: '100%', margin: '0 auto', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* En-tête : fermer, progression, annuler */}
@@ -596,28 +636,7 @@ export default function JeuCartes({ origine, retour = '/app/profil', libelleReto
 
             {question.format === 'carte' ? (
               <div style={{ marginTop: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                  {ORDRE_BOUTONS.map(r => {
-                    const sens = SENS_CARTE[r]
-                    return (
-                      <button key={r} type="button" onClick={() => actionCarte.current?.(r)} style={{
-                        flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                        background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--app-text-muted)',
-                      }}>
-                        <span style={{
-                          width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                          border: `2px solid ${sens.couleur}`, color: sens.couleur, background: 'var(--app-surface)',
-                        }}>
-                          <Icone d={FLECHES[r]} />
-                        </span>
-                        <span style={{ fontSize: 'var(--app-text-xs)', fontWeight: 600, textAlign: 'center', lineHeight: 1.2 }}>{sens.libelle}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <div style={{ textAlign: 'center', marginTop: 4 }}>
-                  <button type="button" style={boutonTexte} onClick={() => actionCarte.current?.('passe')}>Passer</button>
-                </div>
+                <BoutonsCarte surChoix={r => actionCarte.current?.(r)} />
               </div>
             ) : (
               <div style={{ marginTop: 14 }}>

@@ -134,10 +134,15 @@ d'invitation sur l'accueil, le profil et la page d'un événement
 (`InvitationProfil.tsx`), `onboarding_done` posé à la première décision et à
 l'enregistrement du profil dans l'appli ; test sur téléphone à faire. Le premier
 lancement se fait en dialogue avec Iris, la mascotte (`docs/mascotte.md`,
-`Mascotte.tsx`, poses dans `public/mascotte/`). Suivante : étape 7 (retour après
-l'événement). Décidé le 22/12/2026 : en v1, présence et satisfaction déclarées
-sont enregistrées sans effet sur le Rᵢ, pour comparer d'abord prédiction et vécu
-sur données réelles. La simulation a ajouté un 4e
+`Mascotte.tsx`, poses dans `public/mascotte/`). Étape 7 faite : retour après
+l'événement `/app/evenements/[id]/retour` (`RetourEvenement.tsx`,
+`lib/question-engine/retour.ts`, route `/api/events/[id]/retour`) : présence,
+une carte par activité du scénario retenu, avis d'ensemble, puis récapitulatif ;
+partie d'origine `retour` liée à l'événement ; **SQL
+`supabase/sql/2026-12-22_retour_evenement.sql` à exécuter avant de déployer** ;
+test sur téléphone à faire. Décidé le 22/12/2026 : en v1, présence et
+satisfaction déclarées sont enregistrées sans effet sur le Rᵢ, pour comparer
+d'abord prédiction et vécu sur données réelles. La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
 limites dans la doc. Illustrations livrées et converties le 22/12/2026 (21 WebP dans
 `public/question-engine/` ; les PNG d'origine y restent, ignorés par git ; correction
@@ -206,8 +211,9 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 
 - **Responsive mobile** — pas du tout adapté aux petits écrans, gros chantier à part, pas
   commencé. Les testeurs restent sur ordinateur en attendant.
-- **Feedback post-événement** (mise à jour différée du Rᵢ) — priorité fonctionnelle
-  annoncée juste après le chantier email, avant les emails applicatifs si besoin.
+- **Feedback post-événement** — v1 faite dans l'appli (étape 7 du Question
+  Engine, sans effet sur le Rᵢ). Restent la mise à jour différée du Rᵢ, une fois
+  prédiction et vécu comparés, l'équivalent sur le site et la relance par email.
 - Fenêtres horaires personnalisées, événements récurrents, covoiturage, méthode de
   Schulze, fusion de groupes — reportés, détaillés dans `KNOWN_LIMITATIONS.md`.
 - Délégation automatique — vision long terme. Sélection adaptative des questions du

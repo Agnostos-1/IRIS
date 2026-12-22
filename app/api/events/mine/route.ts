@@ -10,6 +10,11 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { dateRetenueDe, participation, PHASE_DISPONIBILITES_CLOSES, type LigneDisponibilite } from '@/lib/iris/participation'
+import { retoursDe } from '@/lib/question-engine/stockage'
+import { JOURS_SIGNALEMENT, joursDepuis, maintenantParis, sortiePassee, type StatutRetour } from '@/lib/question-engine/retour'
+
+/** Phase d'un événement conclu. */
+const PHASE_TERMINE = 7
 
 // Liste les événements auxquels j'ai pris part d'une façon ou d'une autre — organisé,
 // membre d'un groupe lié, invité nommément, ou extra par email — pour le sélecteur
@@ -33,7 +38,7 @@ export async function GET(req: Request) {
 
   let query = adminSupabase
     .from('events')
-    .select('id, name, phase, selected_date, proposed_dates, created_at, created_by, group_id, group_ids, invited_member_ids, extra_emails, groups(name)')
+    .select('id, name, phase, selected_date, proposed_dates, created_at, created_by, group_id, group_ids, invited_member_ids, extra_emails, cancelled_at, jour_sortie:winning_scenario_snapshot->>date, fin_sortie:winning_scenario_snapshot->windowEnd, groups(name)')
     .order('created_at', { ascending: false })
     .limit(200)
 
@@ -71,11 +76,30 @@ export async function GET(req: Request) {
     lignesParEvenement.set(l.event_id, [...(lignesParEvenement.get(l.event_id) ?? []), l])
   }
 
+  // Retour après l'événement (étape 7) : seulement pour les sorties conclues et passées.
+  const termines = events.filter(e => e.phase === PHASE_TERMINE && !e.cancelled_at)
+  const mesRetours = termines.length > 0 ? await retoursDe(adminSupabase, user.id) : new Map<string, boolean>()
+  const maintenant = maintenantParis()
+
   const results = events.map(e => {
     const selectedDate = e.selected_date as { date?: string; label?: string } | null
     const firstProposed = Array.isArray(e.proposed_dates) && e.proposed_dates.length > 0
       ? (typeof e.proposed_dates[0] === 'string' ? e.proposed_dates[0] : (e.proposed_dates[0] as { date?: string })?.date)
       : null
+    const maParticipation = participation({
+      phase: (e.phase as number) ?? 0,
+      organisateur: e.created_by === user.id,
+      dateRetenue: dateRetenueDe(e.selected_date),
+      lignes: lignesParEvenement.get(e.id) ?? [],
+    })
+    let retour: StatutRetour | null = null
+    const jour = typeof e.jour_sortie === 'string' ? e.jour_sortie : null
+    if (mesRetours && e.phase === PHASE_TERMINE && !e.cancelled_at && jour && maParticipation === 'participant') {
+      const fait = mesRetours.get(e.id)
+      if (fait !== undefined) retour = fait ? 'donne' : 'en_cours'
+      else if (!sortiePassee(jour, typeof e.fin_sortie === 'number' ? e.fin_sortie : null, maintenant)) retour = 'pas_encore'
+      else if (joursDepuis(jour, maintenant) <= JOURS_SIGNALEMENT) retour = 'a_donner'
+    }
     return {
       id:        e.id,
       name:      e.name,
@@ -84,12 +108,9 @@ export async function GET(req: Request) {
       // Ajouté pour la liste de l'application : la phase est le repère central
       // d'IRIS. Le sélecteur de duplication, seul autre consommateur, l'ignore.
       phase:     (e.phase as number) ?? 0,
-      participation: participation({
-        phase: (e.phase as number) ?? 0,
-        organisateur: e.created_by === user.id,
-        dateRetenue: dateRetenueDe(e.selected_date),
-        lignes: lignesParEvenement.get(e.id) ?? [],
-      }),
+      participation: maParticipation,
+      // Retour après la sortie : à donner, en cours, donné ; null si sans objet.
+      retour,
     }
   })
 

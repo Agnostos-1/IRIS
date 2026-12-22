@@ -10,6 +10,7 @@ import { VERSION_BANQUE } from '@/lib/question-engine/banque'
 import type { ProfilDepart } from '@/lib/question-engine/modele'
 import { estDepartage, prochaineQuestion, questionDe, type Presentation } from '@/lib/question-engine/parcours'
 import type { EtatParcours, Origine } from '@/lib/question-engine/stockage'
+import { estDepartRetour, prochaineQuestionRetour, type QuestionRetour } from '@/lib/question-engine/retour'
 import type { Etape, Reponse, ReponseCarte, ReponsePaire } from '@/lib/question-engine/types'
 
 /**
@@ -52,7 +53,45 @@ async function appeler(url: string, corps?: unknown): Promise<{ ok: boolean; sta
   }
 }
 
+/** D'où vient une partie et comment trouver sa question suivante. */
+export interface SourceParcours<Q extends { id: string; format: string }> {
+  /** POST qui démarre ou reprend la partie ; renvoie { etat, repris }. */
+  demarrer: { url: string; corps: unknown }
+  /** GET qui relit la partie ; renvoie { etat } (null : plus de partie en cours). */
+  relire: string
+  /** Question suivante, calculée comme sur le serveur. */
+  suivante: (depart: ProfilDepart, reponses: Reponse[]) => Q | null
+  /** Message si le démarrage échoue sans explication du serveur. */
+  echec: string
+}
+
+const jouer = (depart: ProfilDepart, reponses: Reponse[]) => prochaineQuestion(depart, reponses)
+
 export function useParcours(origine: Origine) {
+  const source = useMemo<SourceParcours<Presentation>>(() => ({
+    demarrer: { url: '/api/question-engine', corps: { origine } },
+    relire: '/api/question-engine',
+    suivante: jouer,
+    echec: 'Impossible de démarrer le jeu.',
+  }), [origine])
+  return useSuite(source)
+}
+
+const suivreRetour = (depart: ProfilDepart, reponses: Reponse[]) =>
+  estDepartRetour(depart) ? prochaineQuestionRetour(depart.retour, reponses) : null
+
+/** Retour après un événement : même déroulé que le jeu, questions propres au retour. */
+export function useRetour(eventId: string) {
+  const source = useMemo<SourceParcours<QuestionRetour>>(() => ({
+    demarrer: { url: `/api/events/${encodeURIComponent(eventId)}/retour`, corps: {} },
+    relire: `/api/events/${encodeURIComponent(eventId)}/retour`,
+    suivante: suivreRetour,
+    echec: 'Impossible d\u2019ouvrir ton retour.',
+  }), [eventId])
+  return useSuite(source)
+}
+
+export function useSuite<Q extends { id: string; format: string; presente?: Reponse['presente'] }>(source: SourceParcours<Q>) {
   const [statut, setStatut] = useState<Statut>('chargement')
   const [erreur, setErreur] = useState<string | null>(null)
   const [parcoursId, setParcoursId] = useState<string | null>(null)
@@ -84,9 +123,9 @@ export function useParcours(origine: Origine) {
   // Aucun changement d'état avant la première attente : appelée depuis un effet.
   const charger = useCallback(async () => {
     try {
-      const r = await appeler('/api/question-engine', { origine })
+      const r = await appeler(source.demarrer.url, source.demarrer.corps)
       if (!r.ok || !r.json?.etat) {
-        setErreur(r.statut === 401 ? 'Ta session a expiré. Reconnecte-toi.' : String(r.json?.error ?? 'Impossible de démarrer le jeu.'))
+        setErreur(r.statut === 401 ? 'Ta session a expiré. Reconnecte-toi.' : String(r.json?.error ?? source.echec))
         setStatut('erreur'); return
       }
       const etat = r.json.etat as EtatParcours
@@ -97,7 +136,7 @@ export function useParcours(origine: Origine) {
       setErreur('Pas de connexion. Vérifie ton réseau et réessaie.')
       setStatut('erreur')
     }
-  }, [origine, adopter])
+  }, [source, adopter])
 
   // Les mises à jour d'état suivent toutes l'attente du réseau (même règle que l'écran Profil).
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -112,13 +151,13 @@ export function useParcours(origine: Origine) {
   const recaler = useCallback(async (message: string) => {
     generation.current++
     try {
-      const r = await appeler('/api/question-engine')
+      const r = await appeler(source.relire)
       const etat = r.json?.etat as EtatParcours | null | undefined
       if (etat) adopter(etat)
       else if (r.ok) setTermine(true) // plus de parcours en cours : terminé ailleurs
     } catch { /* l'alerte suffit ; le prochain envoi réessaiera */ }
     setAlerte(message)
-  }, [adopter])
+  }, [source, adopter])
 
   const mettreEnFile = useCallback((op: Operation) => {
     const id = parcoursId
@@ -140,14 +179,14 @@ export function useParcours(origine: Origine) {
   }, [parcoursId, recaler])
 
   const question = useMemo(
-    () => (depart && !perime && !termine ? prochaineQuestion(depart, reponses) : null),
-    [depart, reponses, perime, termine],
+    () => (depart && !perime && !termine ? source.suivante(depart, reponses) : null),
+    [source, depart, reponses, perime, termine],
   )
 
-  const repondre = useCallback((p: Presentation, reponse: ReponseCarte | ReponsePaire) => {
+  const repondre = useCallback((p: Q, reponse: ReponseCarte | ReponsePaire) => {
     const r: Reponse = {
       question: p.id, version: VERSION_BANQUE, reponse,
-      ...(p.format === 'paire' ? { presente: p.presente } : {}),
+      ...(p.format === 'paire' && p.presente ? { presente: p.presente } : {}),
       le: new Date().toISOString(),
     }
     const apres = [...reponsesRef.current, r]
@@ -169,7 +208,7 @@ export function useParcours(origine: Origine) {
     Promise.race([file.current, new Promise<void>(r => setTimeout(r, delai))]), [])
 
   return {
-    statut, erreur, parcoursId, question, reponses, perime, termine, applique, repris, alerte,
+    statut, erreur, parcoursId, depart, question, reponses, perime, termine, applique, repris, alerte,
     effacerAlerte: () => setAlerte(null),
     repondre, annuler, vider, recommencer, adopter,
   }

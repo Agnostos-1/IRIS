@@ -21,6 +21,8 @@ type Evenement = {
   phase: number
   /** Absent d'une ancienne réponse du serveur : on suppose « participant ». */
   participation?: Participation
+  /** Retour après la sortie (étape 7) : à donner, en cours, donné ; null si sans objet. */
+  retour?: 'pas_encore' | 'a_donner' | 'en_cours' | 'donne' | null
 }
 
 type Etat =
@@ -269,6 +271,16 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
           Étape {etape} sur {DERNIERE_PHASE}
         </span>
       </div>
+
+      {(evenement.retour === 'a_donner' || evenement.retour === 'en_cours') && (
+        <p style={{
+          display: 'flex', alignItems: 'center', gap: 8, margin: 'var(--app-space-3) 0 0',
+          fontSize: 'var(--app-text-sm)', fontWeight: 700, color: 'var(--app-primary)',
+        }}>
+          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--app-grad-accent)', flexShrink: 0 }} />
+          {evenement.retour === 'en_cours' ? 'Ton retour est à finir' : 'Donne ton avis sur la sortie'}
+        </p>
+      )}
     </Carte>
     </Link>
   )

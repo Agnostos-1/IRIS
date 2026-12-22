@@ -43,11 +43,12 @@ distinguer "avoir voix au chapitre" de "certitude de présence physique".
 
 ## Fonctionnalités volontairement reportées (roadmap)
 
-- **Feedback post-événement** : confrontation du scénario retenu au vécu réel,
-  et mise à jour différée du Rᵢ (appliquée après la date de l'événement plutôt
-  qu'immédiatement à la conclusion du vote), avec validation croisée par les
-  participants pour la disponibilité conditionnelle. Priorité haute, dès que
-  l'envoi d'email est opérationnel.
+- **Feedback post-événement** : la v1 existe dans l'appli depuis le 22/12/2026
+  (présence, avis sur chaque activité et sur la sortie, goûts ajustés avec
+  accord ; voir `docs/question-engine.md`, étape 7). Restent : la mise à jour
+  différée du Rᵢ (aucun effet en v1, le temps de comparer prédiction et vécu),
+  la validation croisée par les participants pour la disponibilité
+  conditionnelle, l'équivalent sur le site et la relance par email.
 - **Événements récurrents** : une série avec rythme défini et génération
   automatique des occurrences (distinct de la duplication ponctuelle, déjà
   implémentée)
