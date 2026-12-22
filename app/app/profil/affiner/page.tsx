@@ -7,13 +7,8 @@
 
 import JeuCartes from '../../_components/JeuCartes'
 
-// Jeu de cartes du Question Engine. ?origine=premier_lancement depuis l'accueil
-// d'un nouveau compte (étape 6) ; sinon « Affiner mes préférences ».
-export default async function AffinerPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ origine?: string }>
-}) {
-  const { origine } = await searchParams
-  return <JeuCartes origine={origine === 'premier_lancement' ? 'premier_lancement' : 'affiner'} />
+// Jeu de cartes du Question Engine, « Affiner mes préférences » depuis la page
+// Profil. Le premier lancement a sa propre page : /app/bienvenue.
+export default function AffinerPage() {
+  return <JeuCartes origine="affiner" />
 }

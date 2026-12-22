@@ -41,7 +41,10 @@ export async function proxy(request: NextRequest) {
   if (isProtected && !user) {
     const url = request.nextUrl.clone()
     url.pathname = '/auth/login'
-    url.searchParams.set('next', request.nextUrl.pathname)
+    // Le chemin garde ses paramètres (ex. /app/bienvenue?retour=…), qui
+    // seraient sinon perdus au retour de la connexion.
+    url.search = ''
+    url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search)
     return NextResponse.redirect(url)
   }
 

@@ -28,7 +28,6 @@ type Carte = Extract<Presentation, { format: 'carte' }>
 type Paire = Extract<Presentation, { format: 'paire' }>
 type ReponseCarteJouee = Exclude<ReponseCarte, 'passe'>
 
-const RETOUR = '/app/profil'
 const DUREE_SORTIE = 230
 
 /** Teinte de chaque type (guide des illustrations), pour le fond d'attente. */
@@ -392,7 +391,14 @@ function Message({ titre, texte, children }: { titre: string; texte?: string; ch
   )
 }
 
-export default function JeuCartes({ origine }: { origine: Origine }) {
+export default function JeuCartes({ origine, retour = '/app/profil', libelleRetour = 'Retour au profil' }: {
+  origine: Origine
+  /** Page où l'on va en quittant ou en terminant (le profil, ou la page d'où vient le premier lancement). */
+  retour?: string
+  libelleRetour?: string
+}) {
+  const RETOUR = retour
+  const premier = origine === 'premier_lancement'
   const router = useRouter()
   const jeu = useParcours(origine)
   const actionCarte = useRef<((r: ReponseCarte) => void) | null>(null)
@@ -507,7 +513,7 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
         {jeu.statut === 'erreur' && (
           <Message titre="Le jeu n'a pas pu démarrer" texte={jeu.erreur ?? undefined}>
             <button type="button" style={boutonPrincipal} onClick={jeu.recommencer}>Réessayer</button>
-            <button type="button" style={{ ...boutonTexte, minHeight: 44 }} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+            <button type="button" style={{ ...boutonTexte, minHeight: 44 }} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
           </Message>
         )}
 
@@ -520,15 +526,17 @@ export default function JeuCartes({ origine }: { origine: Origine }) {
 
         {jeu.statut === 'pret' && !jeu.perime && jeu.termine && (
           jeu.applique && gardes !== null ? (
-            <Message titre={gardes > 0 ? 'Profil mis à jour' : 'C\u2019est noté'}
+            <Message titre={premier ? 'Ton profil est prêt' : gardes > 0 ? 'Profil mis à jour' : 'C\u2019est noté'}
               texte={gardes > 0
-                ? `${gardes > 1 ? `${gardes} changements enregistrés` : '1 changement enregistré'}. Tu peux toujours les ajuster à la main dans ton profil.`
-                : 'Ton profil reste tel quel. Tu pourras rejouer quand tu veux pour l\u2019affiner.'}>
-              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+                ? `${gardes > 1 ? `${gardes} changements enregistrés` : '1 changement enregistré'}. Tu peux toujours les ajuster à la main dans l\u2019onglet Profil.`
+                : premier
+                  ? 'Ton profil garde ses valeurs de départ. Tu pourras rejouer depuis l\u2019onglet Profil pour l\u2019affiner.'
+                  : 'Ton profil reste tel quel. Tu pourras rejouer quand tu veux pour l\u2019affiner.'}>
+              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
             </Message>
           ) : (
             <Message titre="Partie terminée" texte="Cette partie est close. Tu pourras en commencer une nouvelle depuis ton profil.">
-              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>Retour au profil</button>
+              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
             </Message>
           )
         )}

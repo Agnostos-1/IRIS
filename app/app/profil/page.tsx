@@ -10,9 +10,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import Ecran, { Carte } from '../_components/Ecran'
 import ChampAdresse from '../_components/ChampAdresse'
+import { Choix, ChoixContraintes } from '../_components/Choix'
+import InvitationProfil from '../_components/InvitationProfil'
 import {
   ajusterPoids, arrondirPoids, normaliserPoids,
-  CATEGORIES_CONTRAINTES, CONTRAINTES, LIBELLES_CRITERES, NIVEAUX_SOCIAUX,
+  LIBELLES_CRITERES, NIVEAUX_SOCIAUX,
   ORDRE_CRITERES, POIDS_PAR_DEFAUT, PREFERENCE_NEUTRE, TRANSPORTS,
   enregistrerProfil, listerTypesActivite,
   type ProfilComplet,
@@ -89,9 +91,12 @@ export default function ProfilApp() {
     try {
       // Les poids partent arrondis : c'est ce qui est affiché, donc ce qui
       // doit être stocké, sans écart entre l'écran et la base.
+      // Enregistrer cet écran vaut profil rempli, comme sur la page Profil du
+      // site : sans cette marque, le moteur écarte la personne des propositions.
       const aEnvoyer: ProfilComplet = {
         ...brouillon,
         weights: arrondirPoids(brouillon.weights ?? POIDS_PAR_DEFAUT),
+        onboarding_done: true,
       }
       await enregistrerProfil(aEnvoyer)
       setEnregistre(aEnvoyer)
@@ -144,6 +149,8 @@ export default function ProfilApp() {
             display: 'grid', gap: 'var(--app-space-3)',
             paddingBottom: barreVisible ? 80 : 0,
           }}>
+            <InvitationProfil key={enregistre?.onboarding_done ? 'rempli' : 'a-creer'} affiner />
+
             {brouillon.fairness && <Equite fairness={brouillon.fairness} />}
 
             <Bloc titre="Identité">
@@ -300,51 +307,10 @@ export default function ProfilApp() {
                 Elles excluent des activités, elles ne les dévaluent pas.
               </p>
 
-              <div style={{ display: 'grid', gap: 'var(--app-space-4)' }}>
-                {CATEGORIES_CONTRAINTES.map(categorie => (
-                  <div key={categorie} style={{ minWidth: 0 }}>
-                    <span style={{
-                      display: 'block', fontSize: 10, fontWeight: 700,
-                      textTransform: 'uppercase', letterSpacing: '0.06em',
-                      color: 'var(--app-text-dim)', marginBottom: 'var(--app-space-2)',
-                    }}>
-                      {categorie}
-                    </span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--app-space-2)' }}>
-                      {CONTRAINTES.filter(c => c.categorie === categorie).map(contrainte => {
-                        const actif = brouillon.hard_constraints?.[contrainte.cle] === true
-                        return (
-                          <button
-                            key={contrainte.cle}
-                            type="button"
-                            aria-pressed={actif}
-                            onClick={() => modifier({
-                              hard_constraints: {
-                                ...(brouillon.hard_constraints ?? {}),
-                                [contrainte.cle]: !actif,
-                              },
-                            })}
-                            style={{
-                              minHeight: 38,
-                              padding: '0 var(--app-space-3)',
-                              borderRadius: 'var(--app-radius-full)',
-                              border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
-                              background: actif ? 'var(--app-primary)' : 'transparent',
-                              color: actif ? 'var(--app-on-primary)' : 'var(--app-text-muted)',
-                              fontSize: 'var(--app-text-xs)',
-                              fontWeight: actif ? 700 : 500,
-                              cursor: 'pointer',
-                              minWidth: 0, overflowWrap: 'anywhere',
-                            }}
-                          >
-                            {contrainte.libelle}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ChoixContraintes
+                valeur={brouillon.hard_constraints}
+                onChange={hard_constraints => modifier({ hard_constraints })}
+              />
             </Bloc>
 
             <Adresse
@@ -407,53 +373,6 @@ const champStyle: React.CSSProperties = {
   color: 'var(--app-text)',
   outline: 'none',
   boxSizing: 'border-box',
-}
-
-function Choix({
-  options, valeur, onChange,
-}: {
-  options: { valeur: string | number; libelle: string; detail?: string }[]
-  valeur: string | number
-  onChange: (v: string | number) => void
-}) {
-  return (
-    <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap' }}>
-      {options.map(option => {
-        const actif = option.valeur === valeur
-        return (
-          <button
-            key={option.valeur}
-            type="button"
-            aria-pressed={actif}
-            onClick={() => onChange(option.valeur)}
-            style={{
-              flex: '1 1 0', minWidth: 72,
-              display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center', gap: 1,
-              padding: 'var(--app-space-2)',
-              borderRadius: 'var(--app-radius-sm)',
-              border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
-              background: actif ? 'rgba(139, 92, 246, 0.16)' : 'transparent',
-              color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
-              cursor: 'pointer',
-            }}
-          >
-            <span style={{
-              fontSize: 'var(--app-text-sm)', fontWeight: actif ? 700 : 600,
-              overflowWrap: 'anywhere',
-            }}>
-              {option.libelle}
-            </span>
-            {option.detail && (
-              <span style={{ fontSize: 10, color: 'var(--app-text-dim)', overflowWrap: 'anywhere' }}>
-                {option.detail}
-              </span>
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 function BarreEnregistrement({

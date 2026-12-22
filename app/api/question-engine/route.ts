@@ -8,17 +8,20 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { demarrer, lireEtat, ORIGINES, versHttp, type Origine } from '@/lib/question-engine/stockage'
+import { demarrer, lireEtat, ORIGINES, profilIncomplet, versHttp, type Origine } from '@/lib/question-engine/stockage'
 
 // ─── GET /api/question-engine ────────────────────────────────────────────────
-// Parcours en cours de la personne connectée : { etat } (null s'il n'y en a pas).
+// Parcours en cours de la personne connectée : { etat } (null s'il n'y en a pas),
+// et profilIncomplet : vrai tant qu'aucun profil n'a été validé (premier lancement à proposer).
 
 export async function GET() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  return NextResponse.json({ etat: await lireEtat(createAdminClient(), user.id) })
+  const admin = createAdminClient()
+  const [etat, incomplet] = await Promise.all([lireEtat(admin, user.id), profilIncomplet(admin, user.id)])
+  return NextResponse.json({ etat, profilIncomplet: incomplet })
 }
 
 // ─── POST /api/question-engine ───────────────────────────────────────────────

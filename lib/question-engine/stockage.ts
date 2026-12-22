@@ -279,9 +279,19 @@ export async function agir(admin: Admin, userId: string, parcoursId: string, act
 
 // ─── Récapitulatif et écriture du profil ─────────────────────────────────────
 
-const COLONNES_PROFIL = 'activity_prefs, weights, social_level, updated_at'
+const COLONNES_PROFIL = 'activity_prefs, weights, social_level, onboarding_done, updated_at'
 
-type ProfilLu = ProfilActuel & { updated_at: string }
+type ProfilLu = ProfilActuel & { onboarding_done: boolean | null; updated_at: string }
+
+/**
+ * Vrai tant que la personne n'a jamais validé de profil (`onboarding_done`) :
+ * l'appli lui propose alors le premier lancement plutôt que « Affiner ».
+ */
+export async function profilIncomplet(admin: Admin, userId: string): Promise<boolean> {
+  const { data, error } = await admin.from('users').select('onboarding_done').eq('id', userId).maybeSingle()
+  if (error) throw new Error(`Lecture du profil : ${error.message}`)
+  return data?.onboarding_done !== true
+}
 
 async function lireProfil(admin: Admin, userId: string): Promise<ProfilLu | null> {
   const { data, error } = await admin.from('users').select(COLONNES_PROFIL).eq('id', userId).maybeSingle()
@@ -317,6 +327,10 @@ const resume = (l: Ligne) => ({ cle: l.cle, avant: l.avant, apres: l.apres }) as
  * Écrit dans le profil les lignes acceptées et clôt la partie. `acceptes`
  * associe la clé de chaque ligne acceptée à la valeur affichée ; un objet vide
  * vaut « ne rien changer » (la décision est tout de même enregistrée).
+ *
+ * La première décision marque aussi le profil comme rempli
+ * (`onboarding_done`), même sans rien garder : les faits ont été donnés et
+ * les goûts examinés. Le moteur ne tient compte que des profils marqués.
  *
  * Une seule décision par partie : la partie est d'abord réservée
  * (`applique_le`), puis le profil est écrit à condition de ne pas avoir changé
@@ -356,9 +370,10 @@ export async function appliquer(admin: Admin, userId: string, parcoursId: string
         return { ok: false, statut: 409, code: 'recapitulatif_change',
           message: 'Ton profil a changé entre-temps : vérifie le récapitulatif mis à jour.' }
       }
-      if (Object.keys(choix.modifications).length) {
+      const ecriture = { ...choix.modifications, ...(profil.onboarding_done !== true ? { onboarding_done: true } : {}) }
+      if (Object.keys(ecriture).length) {
         const { data: ecrit, error } = await admin.from('users')
-          .update({ ...choix.modifications, updated_at: new Date().toISOString() })
+          .update({ ...ecriture, updated_at: new Date().toISOString() })
           .eq('id', userId).eq('updated_at', profil.updated_at)
           .select('id')
         if (error) throw new Error(`Écriture du profil : ${error.message}`)

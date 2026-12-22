@@ -12,6 +12,7 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../_components/Ecran'
 import Invitation from '../../_components/Invitation'
+import InvitationProfil from '../../_components/InvitationProfil'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
@@ -245,6 +246,9 @@ function Contenu({
       )}
 
       <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
+
+        {/* Le profil compte jusqu'à la validation des scénarios, où le filtre est figé. */}
+        {actif && jeParticipe && evenement.phase <= PHASE_SCENARIOS && <InvitationProfil />}
 
         {evenement.description && (
           <Bloc titre="Description">

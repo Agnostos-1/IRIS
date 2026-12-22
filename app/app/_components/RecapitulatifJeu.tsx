@@ -168,7 +168,7 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
         <p style={{ color: 'var(--app-text-muted)', fontSize: 'var(--app-text-base)', lineHeight: 1.55, margin: '0 0 24px' }}>
           Ce récapitulatif a déjà été validé ; ton profil en tient compte.
         </p>
-        <button type="button" style={boutonPrincipal} onClick={surRetour}>Retour au profil</button>
+        <button type="button" style={boutonPrincipal} onClick={surRetour}>Continuer</button>
       </div>
     )
   }

@@ -128,8 +128,12 @@ faites. Étape 4 faite : écran de jeu `/app/profil/affiner` (`app/app/_componen
 avant → après (`lib/question-engine/recapitulatif.ts`, `RecapitulatifJeu.tsx`),
 lignes cochées par défaut, poids proposés seulement s'ils bougent d'au moins 8
 points ; écriture du profil par l'action `appliquer` (une décision par partie,
-refus si le profil a changé entre-temps). Suivante : premier lancement et bouton
-« Affiner mes préférences » dans le profil (étape 6). La simulation a ajouté un 4e
+refus si le profil a changé entre-temps). Étape 6 faite : premier lancement
+`/app/bienvenue` (faits, puis jeu, puis récapitulatif ; `PremiersPas.tsx`), carte
+d'invitation sur l'accueil, le profil et la page d'un événement
+(`InvitationProfil.tsx`), `onboarding_done` posé à la première décision et à
+l'enregistrement du profil dans l'appli ; test sur téléphone à faire. Suivante :
+étape 7 (feedback après l'événement, décision sur le Rᵢ). La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
 limites dans la doc. Illustrations livrées et converties le 22/12/2026 (21 WebP dans
 `public/question-engine/` ; les PNG d'origine y restent, ignorés par git ; correction

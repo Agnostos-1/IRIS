@@ -61,7 +61,7 @@ dans la durée.
 | `home_lat/lng`, `zone` | trajets | question directe |
 | `transport` | vitesse des trajets | question directe |
 | `hard_constraints` | exclusion d'activités | question directe |
-| `onboarding_done` | bandeau « profil incomplet » | passé à vrai à la fin du premier parcours |
+| `onboarding_done` | seuls les profils marqués entrent dans les propositions ; carte « profil à créer » | passé à vrai à la première décision sur un récapitulatif, ou à l'enregistrement de la page Profil |
 
 Les poids restent normalisés à 100, les notes entre 0 et 100, `social_level`
 entre 1 et 5 : les mêmes échelles que la page Profil. Toute écriture passe par
@@ -235,8 +235,8 @@ effacement en cascade ; tout a été supprimé ensuite.
 ## Écran de jeu (étape 4)
 
 Page `/app/profil/affiner` de l'appli (`app/app/_components/JeuCartes.tsx`,
-logique dans `app/app/_lib/jeu.ts`). `?origine=premier_lancement` est prévu pour
-l'étape 6 ; sans lui, la partie est une partie « Affiner ». L'écran occupe tout
+logique dans `app/app/_lib/jeu.ts`). La partie y est toujours une partie
+« Affiner » ; le premier lancement a sa page, `/app/bienvenue` (étape 6). L'écran occupe tout
 l'écran : barre d'onglets masquée, rafraîchissement par glissement désactivé
 (il entrerait en conflit avec le geste *Bof*).
 
@@ -325,7 +325,8 @@ affichée) :
 - la colonne `applique` garde les lignes acceptées et refusées (clé, avant,
   après), et la partie est close. Une partie décidée compte comme close
   partout, même si l'écriture de sa clôture avait échoué ;
-- `onboarding_done` n'est pas modifié : ce sera au premier lancement (étape 6).
+- `onboarding_done` passe à vrai à la première décision (voir *Premier
+  lancement*).
 
 Une partie arrêtée en cours de route peut être récapitulée et appliquée : ce
 qui est répondu compte, le reste n'est pas posé.
@@ -346,6 +347,70 @@ Contrôlé :
   écrit sans les lignes décochées, arrêt après 16 cartes, profil modifié
   pendant le récapitulatif, retour au jeu, annulation depuis la fin de partie,
   « Tout décocher » et fin sans changement, thèmes clair et sombre.
+
+## Premier lancement (étape 6)
+
+Page `/app/bienvenue` de l'appli (`app/app/bienvenue/page.tsx`,
+`app/app/_components/PremiersPas.tsx`), dans cet ordre :
+1. un écran d'accueil (durée, « tu valides tout à la fin ») ;
+2. cinq écrans de faits : prénom ou pseudo ; adresse de départ (on peut la
+   passer) ; moyen de transport et distance maximale ; budget par sortie ;
+   contraintes (facultatives) ;
+3. une présentation des gestes ;
+4. le jeu (`JeuCartes`, origine `premier_lancement`), puis son récapitulatif.
+
+Les faits sont enregistrés à la fin du cinquième écran, avant le jeu (profil
+complet par `enregistrerProfil`, `onboarding_done` laissé tel quel) : le jeu
+copie le budget, le transport et la distance au démarrage pour afficher les
+prix et les trajets. Quand le profil n'en a pas, les valeurs proposées sont
+celles du moteur (transports en commun, 15 km, 30 €). « Plus tard » ramène à la
+page d'origine sans rien écrire. Une partie déjà commencée reprend directement
+au jeu.
+
+`?retour=` donne la page où revenir à la fin ou en quittant. Seul un chemin de
+l'appli est accepté (`/app/…`, sauf `/app/bienvenue`), sinon `/app/evenements`.
+Le proxy garde désormais les paramètres dans `next` quand il renvoie vers la
+connexion : la page de retour survit à une session expirée.
+
+**Profil rempli.** `onboarding_done` sert au moteur : seuls les profils marqués
+entrent dans le calcul des propositions, et l'organisateur est prévenu des
+profils incomplets. Il passe à vrai :
+- à la première décision sur un récapitulatif, quelle que soit l'origine de la
+  partie et même si rien n'est gardé (le serveur, dans `appliquer`) ;
+- à l'enregistrement de la page Profil, sur le site comme dans l'appli. L'appli
+  ne le faisait pas : sur 33 comptes au 22/12/2026, 5 avaient des préférences
+  sans la marque, donc étaient écartés des propositions. Ils le restent jusqu'à
+  leur prochain enregistrement ou leur première partie.
+
+**Invitation** (`app/app/_components/InvitationProfil.tsx`). Tant que le profil
+n'est pas marqué, une carte « Ton profil reste à créer » mène au premier
+lancement (« Reprendre (N réponses) » si une partie est en cours). Elle apparaît
+sur l'accueil, sur la page Profil, et sur la page d'un événement auquel la
+personne participe jusqu'à la validation des scénarios (ensuite le filtre est
+figé et le profil ne compte plus pour cet événement) ; depuis un événement, le
+retour se fait vers lui. C'est le chemin d'un invité, qui arrive directement sur
+l'événement. Une fois le profil marqué, la page Profil montre à la place
+« Affiner mes préférences » (`/app/profil/affiner`). `GET /api/question-engine`
+renvoie pour cela `profilIncomplet`.
+
+Fin de partie : au premier lancement, « Ton profil est prêt » et un bouton
+« Continuer » vers la page d'origine ; pour « Affiner », « Profil mis à jour »
+ou « C'est noté », et retour au profil.
+
+Contrôlé :
+- routes, sur la base simulée : la première décision marque le profil, même
+  sans rien garder, sans toucher aux autres champs ; une décision suivante sans
+  changement n'écrit plus rien ; `profilIncomplet` suit la marque ; les 30
+  contrôles existants passent toujours ;
+- dans le navigateur, en taille téléphone, avec un faux serveur qui appelle le
+  vrai calcul : parcours complet (faits enregistrés, partie démarrée avec le
+  budget, le transport et la distance saisis, récapitulatif, profil marqué,
+  « Ton profil est prêt ») ; adresse passée ; reprise d'une partie interrompue
+  après rechargement ; cartes d'invitation dans leurs trois états ; page Profil
+  après l'extraction des contraintes dans `Choix.tsx` (contrainte enregistrée,
+  marque posée, carte qui passe à « Affiner ») ; thème clair ;
+- sur le serveur de développement : redirection vers la connexion avec
+  `next=/app/bienvenue?retour=…` conservé ; route sans session : 401.
 
 ## Illustrations à générer
 
@@ -492,10 +557,10 @@ Générés depuis `banque.ts`. Tous provisoires.
 - Sous-types et types personnalisés : hors v1, le moteur reprend déjà la note du
   type parent. Les données sont à nettoyer avant de les intégrer (doublons,
   emoji dans une clé, sous-type « Sport » rangé sous Sport).
-- Étape 6 : quand la connexion a expiré, le proxy renvoie vers la page de
-  connexion avec le chemin seul dans `next`, sans ses paramètres :
-  `?origine=premier_lancement` serait perdu. Le premier lancement pourrait
-  plutôt être reconnu par le serveur (aucun parcours encore fait).
+- Premier lancement : « Plus tard » n'entraîne aucune relance hors des cartes
+  d'invitation. À revoir si beaucoup de profils restent vides.
+- La page Profil de l'appli marque le profil comme rempli dès un enregistrement,
+  comme celle du site, même si seul le prénom a changé.
 - Les vitesses affichées dans la page Profil de l'appli (transports ~20 km/h,
   voiture ~30 km/h) diffèrent de celles du moteur (22 et 35 km/h).
 
@@ -508,7 +573,8 @@ Générés depuis `banque.ts`. Tous provisoires.
    (test sur téléphone à faire).
 5. Récapitulatif « avant → après » et écriture du profil — *fait*.
 6. Branchement : premier lancement (faits, puis jeu, puis récapitulatif) et
-   bouton « Affiner mes préférences » dans le profil.
+   bouton « Affiner mes préférences » dans le profil — *fait* (test sur
+   téléphone à faire).
 7. Feedback après l'événement, avec les mêmes cartes ; décision sur le Rᵢ.
 
 Ensuite : équivalent sur le site, sélection adaptative des questions.

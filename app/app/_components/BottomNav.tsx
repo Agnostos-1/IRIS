@@ -56,7 +56,7 @@ export default function BottomNav() {
 
   // Écrans plein écran : le jeu de cartes occupe tout l'écran, sans onglets
   // (un appui sur un onglet en plein geste ferait quitter la partie).
-  if (chemin.startsWith('/app/profil/affiner')) return null
+  if (chemin.startsWith('/app/profil/affiner') || chemin.startsWith('/app/bienvenue')) return null
 
   return (
     <nav
