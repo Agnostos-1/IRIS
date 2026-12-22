@@ -7,6 +7,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
 import type { DateObj } from '@/lib/iris/scenario-engine'
 import { persistWinningScenario, FinalisteFige, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
@@ -184,6 +185,8 @@ export async function GET(
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  const refus = await refusAcces(adminSupabase, eventId, user)
+  if (refus) return refus
 
   const event = await chargerEvenement(adminSupabase, eventId)
   if (!event) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })

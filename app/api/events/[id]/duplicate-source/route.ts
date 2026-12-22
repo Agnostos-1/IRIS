@@ -7,6 +7,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { aAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
 
 // ─── GET /api/events/[id]/duplicate-source ─────────────────────────────────────
@@ -37,21 +38,16 @@ export async function GET(
   // dupliquer un événement auquel on a pris part est légitime (nom, description, lieu,
   // groupes sont déjà visibles à tous). Seule la visibilité du budget est respectée
   // séparément ci-dessous, la vraie donnée sensible ici.
-  const isOrganizer = event.created_by === user.id
-  if (!isOrganizer) {
-    const groupIdsForCheck: string[] = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
-    const { data: membership } = groupIdsForCheck.length > 0
-      ? await adminSupabase.from('group_members').select('user_id').eq('user_id', user.id).in('group_id', groupIdsForCheck).limit(1).maybeSingle()
-      : { data: null }
-    const isInvitedMember = event.invited_member_ids?.includes(user.id) ?? false
-    const isExtra = (event.extra_emails ?? []).includes(user.email ?? '')
-    const { data: hasAvailability } = await adminSupabase
-      .from('availabilities').select('id').eq('event_id', eventId).eq('user_id', user.id).limit(1).maybeSingle()
-
-    if (!membership && !isInvitedMember && !isExtra && !hasAvailability) {
-      return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
-    }
+  // Même règle que pour lire l'événement : organisateur, membre d'un groupe lié,
+  // invité nommément ou par email, ou personne ayant déjà répondu.
+  let autorise: boolean
+  try {
+    autorise = await aAcces(adminSupabase, event, user)
+  } catch {
+    return NextResponse.json({ error: 'Vérification de l\u2019accès impossible. Réessayez.' }, { status: 500 })
   }
+  if (!autorise) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
+  const isOrganizer = event.created_by === user.id
 
   const { count: activityCount } = await adminSupabase
     .from('activities')

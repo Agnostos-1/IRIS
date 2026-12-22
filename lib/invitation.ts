@@ -6,6 +6,7 @@
 // (at your option) any later version.
 
 import type { createAdminClient } from '@/lib/supabase/admin'
+import { enTableau } from '@/lib/iris/acces-evenement'
 
 type ClientAdmin = ReturnType<typeof createAdminClient>
 
@@ -20,6 +21,56 @@ type ClientAdmin = ReturnType<typeof createAdminClient>
  */
 export function cheminInvitation(code: string): string {
   return `/app/rejoindre/${code}`
+}
+
+const ESSAIS_MAX = 25
+
+/**
+ * Ajoute une adresse à extra_emails sans en effacer une autre.
+ *
+ * Lire la liste puis la réécrire en entier perdait des adresses quand
+ * plusieurs personnes rejoignaient au même moment (un QR code montré en
+ * réunion) : chaque écriture repartait de la liste lue, sans les ajouts faits
+ * entre-temps. Depuis le contrôle d'accès (lib/iris/acces-evenement.ts), une
+ * personne effacée de la liste recevait « Événement introuvable ».
+ *
+ * L'écriture ne passe donc que si la liste n'a pas changé depuis la lecture ;
+ * sinon, on relit et on recommence. Pas de fonction SQL à créer : la condition
+ * porte sur la liste entière, comparée par la base (colonne jsonb).
+ *
+ * Renvoie 'deja' si l'adresse y figure (casse ignorée, comme pour l'accès).
+ * Lève une erreur si la base ne répond pas ou reste trop disputée.
+ */
+export async function ajouterExtraEmail(
+  admin: ClientAdmin,
+  evenementId: string,
+  email: string,
+): Promise<'ajoute' | 'deja'> {
+  const cible = email.trim().toLowerCase()
+  for (let essai = 0; essai < ESSAIS_MAX; essai++) {
+    const { data, error } = await admin
+      .from('events').select('extra_emails').eq('id', evenementId).maybeSingle()
+    if (error) throw new Error(error.message)
+    if (!data) throw new Error('Événement introuvable')
+
+    const lu: unknown = data.extra_emails ?? null
+    const liste = enTableau(lu)
+    if (liste.some(e => e.trim().toLowerCase() === cible)) return 'deja'
+
+    const maj = admin.from('events').update({ extra_emails: [...liste, email.trim()] }).eq('id', evenementId)
+    const { data: ecrit, error: e2 } = await (lu === null
+      ? maj.is('extra_emails', null)
+      : maj.eq('extra_emails', JSON.stringify(lu))
+    ).select('id')
+    if (e2) throw new Error(e2.message)
+    if (ecrit?.length) return 'ajoute'
+
+    // Quelqu'un a écrit entre la lecture et l'écriture : on attend un délai
+    // tiré au hasard, dont le plafond double à chaque essai (jusqu'à 1 s),
+    // pour que les personnes en concurrence ne se gênent plus.
+    await new Promise(r => setTimeout(r, Math.random() * Math.min(1000, 50 * 2 ** essai)))
+  }
+  throw new Error('Trop de personnes rejoignent en même temps : réessayez dans un instant.')
 }
 
 /**
@@ -39,19 +90,9 @@ export async function rejoindreParLienEvenement(
   evenement: { id: string; group_id: string | null; group_ids: string[] | null },
   utilisateur: { id: string; email?: string | null },
 ): Promise<void> {
-  const { data: evFull } = await admin
-    .from('events')
-    .select('extra_emails')
-    .eq('id', evenement.id)
-    .single()
-
-  const extras: string[] = evFull?.extra_emails ?? []
-  if (utilisateur.email && !extras.includes(utilisateur.email)) {
-    await admin
-      .from('events')
-      .update({ extra_emails: [...extras, utilisateur.email] })
-      .eq('id', evenement.id)
-  }
+  // C'est cette adresse qui donne accès à l'événement : un échec doit se voir
+  // ici plutôt que finir en « introuvable » sur la page de l'événement.
+  if (utilisateur.email) await ajouterExtraEmail(admin, evenement.id, utilisateur.email)
 
   // Si cette personne a déjà une invitation de groupe en attente pour un groupe
   // lié à cet événement (ex. ajoutée par l'organisateur mais jamais passée par

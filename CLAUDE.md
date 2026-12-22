@@ -140,6 +140,16 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 
 ## Repères techniques utiles
 
+- **Accès à un événement** (depuis le 22/12/2026) : les routes lisent la base avec le
+  client administrateur, qui passe outre la RLS ; le contrôle se fait donc dans le code,
+  via `lib/iris/acces-evenement.ts` (`refusAcces` juste après le contrôle de connexion).
+  Ont accès l'organisateur, les membres actifs ou invités et le propriétaire d'un groupe
+  lié, les invités nommés, les adresses de `extra_emails` (invitation par email ou par
+  lien), et quiconque a déjà répondu. Les autres reçoivent 404. Toute nouvelle route sous
+  `app/api/events/[id]/` doit l'appeler. Pour ajouter une adresse à `extra_emails`,
+  passer par `ajouterExtraEmail` (`lib/invitation.ts`), jamais par lecture puis
+  réécriture de la liste : des jonctions simultanées (QR code) effaçaient des adresses,
+  donc des accès.
 - Moteur réel : `lib/iris/pareto-engine.ts` (scoring 5 facteurs + Rᵢ + filtre Pareto),
   `lib/iris/scenario-engine.ts` (génération combinatoire), `lib/iris/condorcet.ts` (vote).
   Bien distincts de l'ancien `lib/algorithm/*` (prototype v5, supprimé lors de la diffusion).

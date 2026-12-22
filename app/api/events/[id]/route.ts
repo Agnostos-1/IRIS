@@ -7,6 +7,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
 import { dateRetenueDe, participation } from '@/lib/iris/participation'
 
@@ -20,6 +21,8 @@ export async function GET(
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  const refus = await refusAcces(adminSupabase, id, user)
+  if (refus) return refus
 
   // Récupère l'événement
   const { data: ev, error } = await adminSupabase

@@ -7,6 +7,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
 import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
 import { figerFiltre, lireFinalistes, oublierFinalistes } from '@/lib/iris/vote-finalists'
@@ -26,6 +27,8 @@ export async function GET(
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  const refus = await refusAcces(adminSupabase, eventId, user)
+  if (refus) return refus
 
   const { data: event } = await adminSupabase
     .from('events')

@@ -7,9 +7,10 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
 import { sendEventInviteEmail } from '@/lib/email/send'
-import { cheminInvitation } from '@/lib/invitation'
+import { ajouterExtraEmail, cheminInvitation } from '@/lib/invitation'
 
 // ─── POST /api/events/[id]/invite ──────────────────────────────────────────────
 // Invitation par email directement à CET événement (pas au groupe) — n'a de sens
@@ -27,6 +28,8 @@ export async function POST(
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
+  const refus = await refusAcces(adminSupabase, eventId, user)
+  if (refus) return refus
 
   const { email } = await request.json()
   const clean = email?.trim().toLowerCase()
@@ -34,7 +37,7 @@ export async function POST(
 
   const { data: event } = await adminSupabase
     .from('events')
-    .select('created_by, open_invite, extra_emails, name, invite_code')
+    .select('created_by, open_invite, name, invite_code')
     .eq('id', eventId)
     .single()
 
@@ -46,17 +49,16 @@ export async function POST(
     return NextResponse.json({ error: "L'invitation par email n'est pas ouverte à tous pour cet événement." }, { status: 403 })
   }
 
-  const currentExtras: string[] = event.extra_emails ?? []
-  if (currentExtras.includes(clean)) {
+  // Ajout sans écraser une adresse ajoutée au même moment (jonction par lien).
+  let ajout: 'ajoute' | 'deja'
+  try {
+    ajout = await ajouterExtraEmail(adminSupabase, eventId, clean)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Invitation impossible' }, { status: 500 })
+  }
+  if (ajout === 'deja') {
     return NextResponse.json({ error: 'Cette personne est déjà invitée à cet événement.' }, { status: 409 })
   }
-
-  const { error } = await adminSupabase
-    .from('events')
-    .update({ extra_emails: [...currentExtras, clean] })
-    .eq('id', eventId)
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   // Indique si un compte IRIS existe déjà pour cet email, pour adapter le message
   // affiché ET le contenu de l'email envoyé.
