@@ -127,8 +127,9 @@ faites. Étape 4 faite : écran de jeu `/app/profil/affiner` (`app/app/_componen
 `app/app/_lib/jeu.ts`), test sur téléphone à faire ; suivante : récapitulatif
 avant → après et écriture du profil (étape 5). La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
-limites dans la doc. Illustrations en cours de génération par Agnostos (dossier
-`public/question-engine/`). Le fichier `QUESTION_ENGINE.md` à la racine (non
+limites dans la doc. Illustrations livrées et converties le 22/12/2026 (21 WebP dans
+`public/question-engine/` ; les PNG d'origine y restent, ignorés par git ; correction
+de luminosité décrite dans `docs/question-engine-illustrations.md`). Le fichier `QUESTION_ENGINE.md` à la racine (non
 suivi) est l'ébauche d'origine, rédigée sans accès au moteur.
 
 ## Règle de décision : scores, retour arrière, poursuite (actée le 22/12/2026)

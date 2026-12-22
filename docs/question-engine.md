@@ -264,8 +264,9 @@ profil : c'est l'étape 5.
 Le jeu tutoie, comme les textes de la banque (décision du 22/12/2026), alors
 que le reste de l'appli vouvoie encore.
 
-Illustrations : `public/question-engine/<nom>.webp`. Tant qu'un fichier manque,
-la carte affiche un fond teinté avec le nom du type.
+Illustrations : `public/question-engine/<nom>.webp`, les 21 en place depuis le
+22/12/2026. Si un fichier manquait, la carte afficherait un fond teinté avec le
+nom du type.
 
 Contrôlé dans le navigateur en taille téléphone, avec un faux serveur :
 parcours complet (34 réponses), quatre gestes, boutons, clavier, annulation,

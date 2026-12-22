@@ -49,3 +49,6 @@ Thumbs.db
 # Supabase
 /supabase/.branches
 /supabase/.temp
+
+# Question Engine : sources des illustrations (PNG d'environ 2 Mo) ; seuls les .webp convertis sont suivis
+/public/question-engine/*.png

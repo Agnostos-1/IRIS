@@ -73,7 +73,13 @@ activité a ainsi sa couleur, et la série reste unie.
   correction automatique est appliquée à la conversion (validée le
   22/12/2026) : la luminosité perçue de la bande centrale est rapprochée de
   moitié d'une valeur commune (44 sur 100), par un multiplicateur qui laisse
-  les noirs intacts. Sur G1 à G7 : de 28–52 à 36–48. Pour les scènes de jour
+  les noirs intacts. Sur les 16 types : de 28–52 à 36–48. Les 5 variantes
+  d'ambiance ne sont montrées qu'entre elles, dans trois paires fixes (AM1 à
+  AM3) que tout le monde voit : un écart y pèserait toujours dans le même sens.
+  Elles sont donc toutes ramenées à 36, le bas de la plage des types (avant :
+  restaurant calme 29 contre animé 51, bar calme 26). Les ramener à 44
+  éclaircissait trop les scènes calmes : bougies brûlées, couleurs délavées.
+  Pour les scènes de jour
   (visite, pique-nique, shopping), ajouter au prompt : « Lighting: evening
   golden-hour light; keep the overall brightness as low as the reference
   image, deep violet shadows, no large bright or white areas, dark calm top
@@ -82,6 +88,9 @@ activité a ainsi sa couleur, et la série reste unie.
   bouteille, paroles à l'écran, filigrane, cadre.
 - **Modes clair et sombre** : les images gardent leur propre fond sombre dans les
   deux modes ; ce sont des fenêtres sur une scène, pas des éléments d'interface.
+- **Série livrée** (22/12/2026) : les 21 images, converties en WebP qualité 80
+  (58 à 200 Ko, 2,5 Mo en tout). Les PNG d'origine restent dans le dossier,
+  ignorés par git.
 
 ## Méthode conseillée
 
