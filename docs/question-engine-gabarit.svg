@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1536" width="1024" height="1536" font-family="system-ui, -apple-system, sans-serif">
+  <!--
+    Gabarit de cadrage des illustrations du Question Engine (2:3, 1024 x 1536).
+    À superposer à une image générée : le sujet principal doit tenir dans le
+    cadre vert, le bas doit rester calme. Voir docs/question-engine-illustrations.md.
+  -->
+  <defs>
+    <pattern id="hachures" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="24" height="24" fill="#7A6D96" fill-opacity="0.18"/>
+      <line x1="0" y1="0" x2="0" y2="24" stroke="#7A6D96" stroke-width="6" stroke-opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Tiers gauche et droit : décor, peut être coupé -->
+  <rect x="0" y="0" width="341.3" height="1536" fill="url(#hachures)"/>
+  <rect x="682.7" y="0" width="341.3" height="1536" fill="url(#hachures)"/>
+  <text x="170.7" y="768" fill="#3B2F55" font-size="34" font-weight="600" text-anchor="middle" transform="rotate(-90 170.7 768)">Décor — peut être coupé</text>
+  <text x="853.3" y="768" fill="#3B2F55" font-size="34" font-weight="600" text-anchor="middle" transform="rotate(90 853.3 768)">Décor — peut être coupé</text>
+
+  <!-- Bas : texte et badges -->
+  <rect x="0" y="1024" width="1024" height="512" fill="#0B0714" fill-opacity="0.55"/>
+  <text x="512" y="1250" fill="#F4F1FB" font-size="40" font-weight="700" text-anchor="middle">Texte et badges</text>
+  <text x="512" y="1305" fill="#F4F1FB" font-size="30" text-anchor="middle">zone calme et sombre, sans détail important</text>
+
+  <!-- Haut : question et progression -->
+  <rect x="0" y="0" width="1024" height="140" fill="#F4F1FB" fill-opacity="0.55"/>
+  <text x="512" y="84" fill="#1A1130" font-size="30" font-weight="600" text-anchor="middle">Question et progression — zone calme</text>
+
+  <!-- Plein écran : environ 70 % de la largeur -->
+  <rect x="153.6" y="4" width="716.8" height="1528" fill="none" stroke="#3B82F6" stroke-width="6" stroke-dasharray="24 16"/>
+  <text x="166" y="182" fill="#1D4ED8" font-size="28" font-weight="700">Plein écran (≈ 70 %)</text>
+
+  <!-- Sujet principal : tiers central, deux tiers supérieurs -->
+  <rect x="341.3" y="140" width="341.4" height="884" fill="#22C55E" fill-opacity="0.08" stroke="#16A34A" stroke-width="8"/>
+  <text x="512" y="560" fill="#15803D" font-size="34" font-weight="700" text-anchor="middle">Sujet principal</text>
+  <text x="512" y="604" fill="#15803D" font-size="26" text-anchor="middle">visible sur une</text>
+  <text x="512" y="638" fill="#15803D" font-size="26" text-anchor="middle">moitié d'écran</text>
+</svg>

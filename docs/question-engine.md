@@ -96,40 +96,20 @@ Au plus 36 réponses, interruptibles à tout moment (ce qui est répondu compte)
 
 ## Illustrations à générer
 
-Une illustration par type, pas par question : prix, trajet, ambiance, créneau et
-attente s'affichent en badges par-dessus l'image, si bien qu'une même image sert
-à de nombreuses paires. En attendant, chaque carte affiche son texte sur un fond
-dégradé.
+21 images : une par type (16) et 5 variantes d'ambiance (restaurant et bar).
+Liste complète, prompts, format, cadrage et esthétique :
+`docs/question-engine-illustrations.md` ; gabarit de cadrage :
+`docs/question-engine-gabarit.svg`.
 
-- **Format** : portrait 3:4, 900 × 1200 px, WebP.
-- **Contenu** : aucun texte, chiffre ni logo dans l'image ; adultes variés, de
-  dos ou de trois quarts plutôt que portraits ; même style et même palette pour
-  toute la série, pour qu'aucune carte n'attire l'œil plus qu'une autre.
-- **Dossier** : `public/question-engine/`.
-
-| Fichier | Contenu | Utilisée par |
-|---|---|---|
-| `restaurant.webp` | Quatre amis attablés dans un restaurant, plats partagés, lumière chaude. | Restaurant : carte G1, et toute paire où ce type est tiré |
-| `escape-game.webp` | Un petit groupe penché sur un coffre à cadenas, dans une pièce décorée façon mystère. | Escape Game : carte G2, et toute paire où ce type est tiré |
-| `randonnee.webp` | Trois marcheurs sur un sentier de forêt, sacs à dos, vue dégagée au loin. | Randonnée : carte G3, et toute paire où ce type est tiré |
-| `cinema.webp` | Une rangée de spectateurs de dos face à un grand écran lumineux, salle sombre. | Cinéma : carte G4, et toute paire où ce type est tiré |
-| `soiree.webp` | Un groupe d’amis debout autour d’une table haute dans un bar, verres à la main. | Soirée : carte G5, et toute paire où ce type est tiré |
-| `musee.webp` | Deux visiteurs devant de grands tableaux dans une salle de musée claire. | Musée : carte G6, et toute paire où ce type est tiré |
-| `sport.webp` | Un groupe qui joue au volley sur une pelouse, en mouvement, ambiance joyeuse. | Sport : carte G7, et toute paire où ce type est tiré |
-| `karaoke.webp` | Une personne chante au micro, les autres rient sur une banquette, lumières colorées. | Karaoké : carte G8, et toute paire où ce type est tiré |
-| `detente.webp` | Bassin calme d’un spa, peignoirs, bougies, lumière tamisée. | Détente : carte G9, et toute paire où ce type est tiré |
-| `jeux.webp` | Une boule de bowling lancée vers les quilles, le groupe qui encourage derrière. | Jeux : carte G10, et toute paire où ce type est tiré |
-| `visite.webp` | Un guide qui montre une façade ancienne à un petit groupe dans une rue pavée. | Visite : carte G11, et toute paire où ce type est tiré |
-| `spectacle.webp` | Une scène éclairée vue depuis le public, silhouettes de spectateurs au premier plan. | Spectacle : carte G12, et toute paire où ce type est tiré |
-| `atelier.webp` | Mains qui façonnent de l’argile sur un tour de potier, établi en bois. | Atelier : carte G13, et toute paire où ce type est tiré |
-| `gastronomie.webp` | Une planche de fromages et des verres de vin sur un comptoir, mains qui se servent. | Gastronomie : carte G14, et toute paire où ce type est tiré |
-| `pique-nique.webp` | Une nappe dans l’herbe, paniers et boissons, un groupe assis au soleil. | Pique-nique : carte G15, et toute paire où ce type est tiré |
-| `shopping.webp` | Deux amis qui fouillent un étal de brocante dans une rue animée. | Shopping : carte G16, et toute paire où ce type est tiré |
-| `restaurant-calme.webp` | Petite salle de restaurant feutrée, deux ou trois tables, conversation à voix basse. | Restaurant, ambiance calme : AM1 |
-| `restaurant-anime.webp` | Grande tablée bruyante dans une brasserie pleine, rires, serveurs qui passent. | Restaurant, ambiance festive : AM1 |
-| `soiree-calme.webp` | Bar presque vide, fauteuils, lumière douce, deux personnes qui discutent. | Soirée, ambiance calme : AM2 |
-| `soiree-ambiance.webp` | Bar animé mais pas bondé, musique en fond, groupes autour des tables. | Soirée, ambiance équilibrée : AM2, AM3 |
-| `soiree-festive.webp` | Soirée dansante, piste pleine, lumières de couleur, musique forte. | Soirée, ambiance festive : AM3 |
+En bref :
+- une image par type, pas par paire : l'appli assemble les deux moitiés d'une
+  paire et affiche prix, trajet, ambiance, créneau et attente en badges ;
+- portrait 2:3, 1024 × 1536 px ; le sujet tient dans le tiers central (seul
+  visible sur une moitié d'écran), le bas reste calme pour le texte ;
+- illustration éditoriale à aplats, base violet nuit de l'appli, une teinte
+  dominante par type tirée du spectre du logo ;
+- dossier `public/question-engine/` ; en attendant, chaque carte affiche son texte
+  sur un fond dégradé.
 
 Les types personnalisés et les sous-types n'ont pas d'illustration : s'ils
 entrent un jour dans le jeu, ils auront une carte de texte.
