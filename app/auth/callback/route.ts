@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { destinationInterne } from '@/lib/redirection'
 
 // Logs de debug actifs uniquement en local — jamais en production (dépôt public,
 // et exchangeCodeForSession renvoie les tokens de session dans `data`).
@@ -17,7 +18,9 @@ const devLog = (...args: unknown[]) => {
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
-  const next = searchParams.get('next') ?? '/dashboard'
+  // Chemin interne seulement : collé tel quel à l'origine, « .evil.com » ou
+  // « @evil.com » envoyaient vers un autre site.
+  const next = destinationInterne(searchParams.get('next'))
 
   devLog('CALLBACK params:', Object.fromEntries(searchParams.entries()))
   devLog('CALLBACK cookies:', request.cookies.getAll().map(c => c.name))

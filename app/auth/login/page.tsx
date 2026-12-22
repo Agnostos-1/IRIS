@@ -7,14 +7,23 @@
 
 'use client'
 
-import { useState, useEffect  } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
 import Link from 'next/link'
+import { destinationInterne } from '@/lib/redirection'
 
 type Mode = 'password' | 'magic'
 type Status = 'idle' | 'loading' | 'sent' | 'error' | 'confirm-email'
+
+// La chaîne de requête n'existe pas au rendu serveur. useSyncExternalStore
+// rend d'abord la valeur du serveur (vide, donc pas d'écart à l'hydratation),
+// puis celle du navigateur juste après. Elle ne change pas tant qu'on reste
+// sur la page : rien à écouter.
+const aucunAbonnement     = () => () => {}
+const rechercheNavigateur = () => window.location.search
+const rechercheServeur    = () => ''
 
 export default function LoginPage() {
   const router = useRouter()
@@ -35,10 +44,10 @@ export default function LoginPage() {
   const checkForm = (e: React.FormEvent<HTMLFormElement>) =>
     setFormOk(e.currentTarget.checkValidity())
 
-  const [next, setNext] = useState('/dashboard')
-  useEffect(() => {
-    setNext(new URLSearchParams(window.location.search).get('next') ?? '/dashboard')
-  }, [])
+  // Chemin interne seulement : « https://evil.com » ou « //evil.com » feraient
+  // sortir du site après la connexion.
+  const recherche = useSyncExternalStore(aucunAbonnement, rechercheNavigateur, rechercheServeur)
+  const next = destinationInterne(new URLSearchParams(recherche).get('next'))
 
   async function handlePassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -188,7 +197,7 @@ export default function LoginPage() {
             🎉 Tu as été invité(e) à un événement IRIS !
             <br/>
             <span style={{ fontSize: 12, color: '#7C3AED' }}>
-              Connecte-toi ou crée un compte — c'est simple et rapide.
+              Connecte-toi ou crée un compte — c&apos;est simple et rapide.
             </span>
           </div>
         )}
@@ -223,7 +232,7 @@ export default function LoginPage() {
             <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>
               Un email de confirmation a été envoyé à <strong style={{ color: '#4C1D95' }}>{email}</strong>.
               <br/>
-              Clique sur le lien qu'il contient pour activer ton compte, puis connecte-toi.
+              Clique sur le lien qu&apos;il contient pour activer ton compte, puis connecte-toi.
             </p>
             <button onClick={() => { setStatus('idle'); setIsSignUp(false) }}
               style={{ background: 'none', border: 'none', cursor: 'pointer',
@@ -383,7 +392,7 @@ export default function LoginPage() {
         <div style={{ textAlign: 'center', marginTop: 24, paddingTop: 20,
           borderTop: '1px solid #F1F5F9' }}>
           <Link href="/" style={{ fontSize: 13, color: '#94A3B8', textDecoration: 'none' }}>
-            ← Retour à l'accueil
+            ← Retour à l&apos;accueil
           </Link>
         </div>
       </div>

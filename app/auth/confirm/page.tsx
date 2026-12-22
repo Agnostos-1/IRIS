@@ -11,6 +11,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
+import { destinationInterne } from '@/lib/redirection'
 
 function LoadingScreen() {
   return (
@@ -52,7 +53,7 @@ function LoadingScreen() {
 function ConfirmContent() {
   const router       = useRouter()
   const searchParams = useSearchParams()
-  const next         = searchParams.get('next') ?? '/dashboard'
+  const next         = destinationInterne(searchParams.get('next'))
   const [status, setStatus] = useState<'loading' | 'error'>('loading')
 
   useEffect(() => {
