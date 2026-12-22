@@ -9,6 +9,7 @@
 
 import type { Ligne } from '@/lib/question-engine/recapitulatif'
 import type { EtatParcours, Origine } from '@/lib/question-engine/stockage'
+import Mascotte from './Mascotte'
 import {
   libelleAmbiance, libelleCritere, libelleType, motifNote, phrasesPoids, useRecapitulatif,
 } from '../_lib/recapitulatif'
@@ -183,14 +184,27 @@ export default function RecapitulatifJeu({ parcoursId, origine, avantLecture, su
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', margin: '0 -4px', padding: '0 4px 12px' }}>
-        <h1 style={{ fontSize: 'var(--app-text-xl)', fontWeight: 800, letterSpacing: '-0.02em', margin: '14px 0 6px', color: 'var(--app-text)' }}>
-          {premier ? 'Ton profil, d\u2019après tes réponses' : 'Ce que tes réponses changent'}
-        </h1>
-        <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: 0 }}>
-          {lignes.length
-            ? `D'après tes ${reponses} réponses. Décoche ce que tu ne veux pas garder : rien n'est modifié sans ton accord.`
-            : `Tes ${reponses} réponses confirment ton profil : il n'y a rien à changer.`}
-        </p>
+        {premier ? (
+          // Premier lancement : Iris présente ce qu'elle a compris (suite du dialogue de l'accueil).
+          <div style={{ marginTop: 14 }}>
+            <Mascotte pose="tablette" titre={'Voilà ce que j\u2019ai compris de tes goûts.'} apres={[
+              lignes.length
+                ? `D\u2019après tes ${reponses} réponses. Décoche ce que tu ne veux pas garder : je ne change rien sans ton accord.`
+                : `Tes ${reponses} réponses confirment ton profil : il n\u2019y a rien à changer.`,
+            ]} />
+          </div>
+        ) : (
+          <>
+            <h1 style={{ fontSize: 'var(--app-text-xl)', fontWeight: 800, letterSpacing: '-0.02em', margin: '14px 0 6px', color: 'var(--app-text)' }}>
+              Ce que tes réponses changent
+            </h1>
+            <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: 0 }}>
+              {lignes.length
+                ? `D'après tes ${reponses} réponses. Décoche ce que tu ne veux pas garder : rien n'est modifié sans ton accord.`
+                : `Tes ${reponses} réponses confirment ton profil : il n'y a rien à changer.`}
+            </p>
+          </>
+        )}
 
         {recap.message && (
           <div role="status" style={{

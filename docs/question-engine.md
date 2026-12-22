@@ -41,10 +41,13 @@ dans la durée.
   et acceptée ligne par ligne.
 - **L'appli d'abord** (le geste y est naturel), un équivalent sur le site une fois
   le système stable.
-- **Feedback après l'événement** : réutilisera les mêmes cartes. Son effet
-  éventuel sur le Rᵢ reste à décider (étape 7) : si la satisfaction déclarée
-  alimente le Rᵢ, déclarer une mauvaise expérience donne la priorité la fois
-  suivante.
+- **Feedback après l'événement** : réutilisera les mêmes cartes. Effet sur le
+  Rᵢ décidé le 22/12/2026 : aucun en v1. Présence et satisfaction déclarées sont
+  enregistrées, le Rᵢ reste calculé sur l'utilité prédite. Si la satisfaction
+  déclarée l'alimentait, déclarer une mauvaise expérience donnerait la priorité
+  la fois suivante ; si la présence comptait, quelqu'un de très bien servi
+  pourrait se dire absent pour éviter la baisse de son Rᵢ. On compare d'abord
+  prédiction et vécu sur données réelles.
 
 ## Correspondance entre le profil et les questions
 
@@ -351,8 +354,11 @@ Contrôlé :
 ## Premier lancement (étape 6)
 
 Page `/app/bienvenue` de l'appli (`app/app/bienvenue/page.tsx`,
-`app/app/_components/PremiersPas.tsx`), dans cet ordre :
-1. un écran d'accueil (durée, « tu valides tout à la fin ») ;
+`app/app/_components/PremiersPas.tsx`), en dialogue avec Iris, la mascotte
+(`docs/mascotte.md`) : une page par question, où sa bulle réagit d'abord à la
+réponse précédente. Dans cet ordre :
+1. un écran d'accueil où Iris se présente et présente IRIS (durée, « tu
+   valides tout à la fin ») ;
 2. cinq écrans de faits : prénom ou pseudo ; adresse de départ (on peut la
    passer) ; moyen de transport et distance maximale ; budget par sortie ;
    contraintes (facultatives) ;
@@ -392,6 +398,9 @@ retour se fait vers lui. C'est le chemin d'un invité, qui arrive directement su
 l'événement. Une fois le profil marqué, la page Profil montre à la place
 « Affiner mes préférences » (`/app/profil/affiner`). `GET /api/question-engine`
 renvoie pour cela `profilIncomplet`.
+
+Iris présente aussi le récapitulatif du premier lancement (« Voilà ce que j'ai
+compris de tes goûts ») et son écran de fin.
 
 Fin de partie : au premier lancement, « Ton profil est prêt » et un bouton
 « Continuer » vers la page d'origine ; pour « Affiner », « Profil mis à jour »

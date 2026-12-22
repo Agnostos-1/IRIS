@@ -14,6 +14,7 @@ import type { EtatParcours, Origine } from '@/lib/question-engine/stockage'
 import type { ReponseCarte, ReponsePaire } from '@/lib/question-engine/types'
 import { ETAPES, progression, useParcours } from '../_lib/jeu'
 import RecapitulatifJeu from './RecapitulatifJeu'
+import Mascotte from './Mascotte'
 
 /**
  * Écran du jeu de cartes (Question Engine).
@@ -526,14 +527,25 @@ export default function JeuCartes({ origine, retour = '/app/profil', libelleReto
 
         {jeu.statut === 'pret' && !jeu.perime && jeu.termine && (
           jeu.applique && gardes !== null ? (
-            <Message titre={premier ? 'Ton profil est prêt' : gardes > 0 ? 'Profil mis à jour' : 'C\u2019est noté'}
-              texte={gardes > 0
-                ? `${gardes > 1 ? `${gardes} changements enregistrés` : '1 changement enregistré'}. Tu peux toujours les ajuster à la main dans l\u2019onglet Profil.`
-                : premier
-                  ? 'Ton profil garde ses valeurs de départ. Tu pourras rejouer depuis l\u2019onglet Profil pour l\u2019affiner.'
+            premier ? (
+              // Fin du premier lancement : Iris conclut le dialogue commencé à l'accueil.
+              <div style={{ margin: 'auto 0', display: 'flex', flexDirection: 'column', gap: 24, padding: '0 4px' }}>
+                <Mascotte pose="accueil" grand titre="Ton profil est prêt !" apres={[
+                  gardes > 0
+                    ? `J\u2019ai noté ${gardes > 1 ? `${gardes} changements` : '1 changement'}. Tu pourras toujours les ajuster dans l\u2019onglet Profil, ou rejouer pour affiner.`
+                    : 'Ton profil garde ses valeurs de départ. Tu pourras rejouer depuis l\u2019onglet Profil pour l\u2019affiner.',
+                  'Je m\u2019en sers dès ta prochaine sortie en groupe.',
+                ]} />
+                <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
+              </div>
+            ) : (
+              <Message titre={gardes > 0 ? 'Profil mis à jour' : 'C\u2019est noté'}
+                texte={gardes > 0
+                  ? `${gardes > 1 ? `${gardes} changements enregistrés` : '1 changement enregistré'}. Tu peux toujours les ajuster à la main dans l\u2019onglet Profil.`
                   : 'Ton profil reste tel quel. Tu pourras rejouer quand tu veux pour l\u2019affiner.'}>
-              <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
-            </Message>
+                <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>
+              </Message>
+            )
           ) : (
             <Message titre="Partie terminée" texte="Cette partie est close. Tu pourras en commencer une nouvelle depuis ton profil.">
               <button type="button" style={boutonPrincipal} onClick={() => router.push(RETOUR)}>{libelleRetour}</button>

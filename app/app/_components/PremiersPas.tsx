@@ -12,11 +12,14 @@ import { useRouter } from 'next/navigation'
 import ChampAdresse from './ChampAdresse'
 import { Choix, ChoixContraintes } from './Choix'
 import JeuCartes from './JeuCartes'
+import Mascotte, { prechargerMascotte, type Pose } from './Mascotte'
 import { TRANSPORTS, enregistrerProfil, type ProfilComplet } from '../_lib/profil'
 
 /**
- * Premier lancement : les faits d'abord (ils ne se devinent pas), puis le jeu
- * de cartes, puis son récapitulatif, qui vaut validation du profil.
+ * Premier lancement, en dialogue avec Iris, la mascotte : une page par
+ * question, où sa bulle réagit d'abord à la réponse précédente. Les faits
+ * d'abord (ils ne se devinent pas), puis le jeu de cartes, puis son
+ * récapitulatif, qui vaut validation du profil.
  *
  * Les faits sont enregistrés avant le jeu : le jeu copie le budget, le moyen
  * de transport et la distance au démarrage, pour afficher les prix en euros
@@ -35,6 +38,12 @@ type Etat =
 const NB_ETAPES = 7
 const BUDGETS = [10, 20, 30, 50, 80]
 
+const REACTION_TRANSPORT: Record<string, string> = {
+  foot: 'À pied, c\u2019est noté.',
+  transit: 'En transports en commun, c\u2019est noté.',
+  car: 'En voiture, c\u2019est noté.',
+}
+
 const boutonPrincipal: React.CSSProperties = {
   width: '100%', minHeight: 52, borderRadius: 'var(--app-radius)', background: 'var(--app-grad)', border: 'none',
   color: 'var(--app-on-primary)', fontSize: 'var(--app-text-base)', fontWeight: 700, cursor: 'pointer',
@@ -48,15 +57,10 @@ const champ: React.CSSProperties = {
   border: '1.5px solid var(--app-border-strong)', background: 'var(--app-bg-elev)',
   color: 'var(--app-text)', outline: 'none', boxSizing: 'border-box', fontSize: 'var(--app-text-base)',
 }
-const aide: React.CSSProperties = { fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: '0 0 var(--app-space-5)' }
+const reponse: React.CSSProperties = { marginTop: 'var(--app-space-6)' }
 
-function Titre({ children }: { children: React.ReactNode }) {
-  return (
-    <h1 style={{ fontSize: 'var(--app-text-2xl)', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--app-text)', margin: '0 0 var(--app-space-2)', lineHeight: 1.2 }}>
-      {children}
-    </h1>
-  )
-}
+/** Ce que dit Iris sur une page. */
+type Replique = { pose: Pose; grand?: boolean; avant?: string; titre: string; apres?: string[] }
 
 export default function PremiersPas({ retour }: { retour: string }) {
   const router = useRouter()
@@ -71,7 +75,7 @@ export default function PremiersPas({ retour }: { retour: string }) {
       if (situation?.etat) { setEtat({ nom: 'jeu' }); return }
 
       const reponse = await fetch('/api/profile', { cache: 'no-store' })
-      if (!reponse.ok) throw new Error(reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.' : 'Ton profil n\u2019a pas pu être chargé.')
+      if (!reponse.ok) throw new Error(reponse.status === 401 ? 'Ta session a expiré. Reconnecte-toi.' : 'Je n\u2019arrive pas à charger ton profil.')
       const profil: ProfilComplet = await reponse.json()
       setEtat({
         nom: 'faits', profil, etape: 0, envoi: false, echec: null,
@@ -90,17 +94,23 @@ export default function PremiersPas({ retour }: { retour: string }) {
   // Les mises à jour d'état suivent toutes l'attente du réseau (même règle que l'écran Profil).
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void charger() }, [charger])
+  useEffect(() => { prechargerMascotte() }, [])
 
   if (etat.nom === 'jeu') return <JeuCartes origine="premier_lancement" retour={retour} libelleRetour="Continuer" />
 
-  if (etat.nom === 'chargement') {
-    return <p style={{ margin: 'auto', padding: 40, textAlign: 'center', color: 'var(--app-text-muted)' }}>Préparation…</p>
-  }
-  if (etat.nom === 'erreur') {
+  if (etat.nom === 'chargement' || etat.nom === 'erreur') {
     return (
-      <div style={{ maxWidth: 480, margin: '0 auto', padding: '80px 20px', textAlign: 'center' }}>
-        <p style={aide}>{etat.message}</p>
-        <button type="button" style={boutonPrincipal} onClick={() => { setEtat({ nom: 'chargement' }); void charger() }}>Réessayer</button>
+      <div style={{ maxWidth: 480, margin: '0 auto', padding: 'calc(env(safe-area-inset-top, 0px) + 60px) 20px 24px' }}>
+        {etat.nom === 'chargement'
+          ? <Mascotte pose="reflexion" grand titre="Un instant…" anime={false} />
+          : (
+            <>
+              <Mascotte pose="reflexion" grand avant="Oups." titre={etat.message} />
+              <button type="button" style={{ ...boutonPrincipal, marginTop: 24 }} onClick={() => { setEtat({ nom: 'chargement' }); void charger() }}>
+                Réessayer
+              </button>
+            </>
+          )}
       </div>
     )
   }
@@ -108,87 +118,90 @@ export default function PremiersPas({ retour }: { retour: string }) {
   const { faits, etape, envoi } = etat
   const modifier = (champs: Partial<Faits>) => setEtat({ ...etat, faits: { ...faits, ...champs } })
   const aller = (n: number) => setEtat({ ...etat, etape: n, echec: null })
+  const prenom = faits.display_name?.trim()
 
   // Fin des faits : enregistrement, puis présentation du jeu.
   async function enregistrerFaits() {
     if (etat.nom !== 'faits') return
     setEtat({ ...etat, envoi: true, echec: null })
     try {
-      const nom = faits.display_name?.trim()
-      await enregistrerProfil({ ...etat.profil, ...faits, display_name: nom ? nom : null })
+      await enregistrerProfil({ ...etat.profil, ...faits, display_name: prenom ? prenom : null })
       setEtat({ ...etat, envoi: false, echec: null, etape: etape + 1 })
     } catch (e) {
       setEtat({ ...etat, envoi: false, echec: e instanceof Error && e.message ? e.message : 'Enregistrement impossible. Réessaie.' })
     }
   }
 
-  let contenu: React.ReactNode
+  let replique: Replique
+  let champs: React.ReactNode = null
   let suivant: { libelle: string; action: () => void } = { libelle: 'Suivant', action: () => aller(etape + 1) }
 
   switch (etape) {
     case 0:
-      contenu = (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- image déjà dimensionnée et compressée (jeu de cartes) */}
-          <img src="/question-engine/pique-nique.webp" alt="" style={{
-            display: 'block', width: '100%', height: 'min(38vh, 300px)', objectFit: 'cover',
-            borderRadius: 'var(--app-radius-lg)', marginBottom: 'var(--app-space-6)',
-          }} />
-          <Titre>Bienvenue sur IRIS</Titre>
-          <p style={aide}>
-            Pour proposer des sorties qui plaisent à tout le groupe, IRIS a besoin de te connaître un peu :
-            quelques questions pratiques, puis un jeu de cartes. Environ 4 minutes, et tu valides tout à la fin.
-          </p>
-        </>
-      )
+      replique = {
+        pose: 'accueil', grand: true, titre: 'Salut ! Moi, c\u2019est Iris.',
+        apres: [
+          'Je t\u2019aide à choisir des sorties qui plaisent à tout le groupe : je tiens compte des goûts, du budget et des trajets de chacun, et je veille à ce que ce ne soient pas toujours les mêmes qui cèdent.',
+          'Pour ça, j\u2019ai besoin de te connaître un peu : quelques questions pratiques, puis un jeu de cartes. Environ 4 minutes, et tu valides tout à la fin.',
+        ],
+      }
       suivant = { libelle: 'C\u2019est parti', action: () => aller(1) }
       break
     case 1:
-      contenu = (
-        <>
-          <Titre>Comment t&apos;appelle-t-on&nbsp;?</Titre>
-          <p style={aide}>Ton prénom ou un pseudo, visible par les autres participants.</p>
-          <input type="text" autoComplete="given-name" value={faits.display_name ?? ''} placeholder="Prénom ou pseudo"
-            onChange={e => modifier({ display_name: e.target.value })} style={champ} maxLength={40} />
-        </>
+      replique = {
+        pose: 'explique', avant: 'Commençons par faire connaissance.', titre: 'Comment tu t\u2019appelles\u00a0?',
+        apres: ['Ton prénom ou un pseudo : c\u2019est ce que verront les autres participants.'],
+      }
+      champs = (
+        <input type="text" autoComplete="given-name" aria-label="Prénom ou pseudo" value={faits.display_name ?? ''} placeholder="Prénom ou pseudo"
+          onChange={e => modifier({ display_name: e.target.value })} style={champ} maxLength={40} />
       )
       break
     case 2:
-      contenu = (
-        <>
-          <Titre>D&apos;où pars-tu en général&nbsp;?</Titre>
-          <p style={aide}>
-            Les trajets vers les activités partiront de là. Pour un événement précis, tu pourras indiquer une autre
-            adresse de départ.
-          </p>
-          <ChampAdresse libelle={faits.zone} lat={faits.home_lat} lng={faits.home_lng}
-            onChange={(zone, home_lat, home_lng) => modifier({ zone, home_lat, home_lng })} />
-        </>
+      replique = {
+        pose: 'tablette',
+        avant: prenom ? `Bienvenue, ${prenom} !` : 'Pas de souci, tu pourras le donner plus tard.',
+        titre: 'D\u2019où pars-tu en général\u00a0?',
+        apres: ['Je calcule les trajets à partir de là. Pour un événement précis, tu pourras donner une autre adresse de départ.'],
+      }
+      champs = (
+        <ChampAdresse libelle={faits.zone} lat={faits.home_lat} lng={faits.home_lng}
+          onChange={(zone, home_lat, home_lng) => modifier({ zone, home_lat, home_lng })} />
       )
       if (faits.home_lat === null) suivant = { libelle: 'Passer pour l\u2019instant', action: () => aller(3) }
       break
     case 3:
-      contenu = (
+      replique = {
+        pose: 'tablette',
+        avant: faits.home_lat !== null ? 'C\u2019est noté.' : 'D\u2019accord, tu pourras l\u2019ajouter plus tard dans ton profil.',
+        titre: 'Comment te déplaces-tu\u00a0?',
+        apres: ['Pour estimer la durée des trajets.'],
+      }
+      champs = (
         <>
-          <Titre>Comment te déplaces-tu&nbsp;?</Titre>
-          <p style={aide}>Pour estimer la durée des trajets.</p>
           <Choix options={TRANSPORTS.map(t => ({ valeur: t.valeur, libelle: t.libelle, detail: t.detail }))}
             valeur={faits.transport ?? 'transit'} onChange={v => modifier({ transport: String(v) })} />
           <label htmlFor="pp-distance" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, margin: 'var(--app-space-6) 0 4px' }}>
-            <span style={{ fontSize: 'var(--app-text-base)', color: 'var(--app-text)', fontWeight: 600 }}>Jusqu&apos;où es-tu prêt à aller&nbsp;?</span>
+            <span style={{ fontSize: 'var(--app-text-base)', color: 'var(--app-text)', fontWeight: 600 }}>Jusqu&apos;où acceptes-tu d&apos;aller&nbsp;?</span>
             <span style={{ flexShrink: 0, fontSize: 'var(--app-text-base)', fontWeight: 700, color: 'var(--app-primary)' }}>{faits.distance_max} km</span>
           </label>
           <input id="pp-distance" type="range" min={1} max={100} step={1} value={faits.distance_max ?? 15}
             onChange={e => modifier({ distance_max: Number(e.target.value) })} />
-          <p style={{ ...aide, fontSize: 'var(--app-text-xs)', marginTop: 4 }}>Au-delà, une activité te plaît nettement moins.</p>
+          <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)', lineHeight: 1.5, margin: '4px 0 0' }}>
+            Au-delà, une activité te plaît nettement moins.
+          </p>
         </>
       )
       break
     case 4:
-      contenu = (
+      replique = {
+        pose: 'reflexion',
+        avant: REACTION_TRANSPORT[faits.transport ?? ''] ?? 'C\u2019est noté.',
+        titre: 'Combien dépenses-tu en général pour une sortie\u00a0?',
+        apres: ['Par personne. Une activité plus chère comptera moins pour toi, sans être exclue.'],
+      }
+      champs = (
         <>
-          <Titre>Ton budget pour une sortie&nbsp;?</Titre>
-          <p style={aide}>Ce que tu dépenses en général, par personne. Une activité plus chère compte moins pour toi, sans être exclue.</p>
           <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap', marginBottom: 'var(--app-space-4)' }}>
             {BUDGETS.map(b => {
               const actif = faits.budget === b
@@ -211,27 +224,23 @@ export default function PremiersPas({ retour }: { retour: string }) {
       )
       break
     case 5:
-      contenu = (
-        <>
-          <Titre>Des contraintes à prendre en compte&nbsp;?</Titre>
-          <p style={aide}>Elles excluent les activités concernées. Rien à signaler ? Continue simplement.</p>
-          <ChoixContraintes valeur={faits.hard_constraints} onChange={hard_constraints => modifier({ hard_constraints })} />
-        </>
-      )
+      replique = {
+        pose: 'tablette',
+        avant: faits.budget !== null ? `${faits.budget} € par sortie, c\u2019est noté.` : 'D\u2019accord, sans budget précis.',
+        titre: 'Des contraintes que je dois respecter\u00a0?',
+        apres: ['J\u2019écarterai les activités qui ne les respectent pas. Rien à signaler ? Continue simplement.'],
+      }
+      champs = <ChoixContraintes valeur={faits.hard_constraints} onChange={hard_constraints => modifier({ hard_constraints })} />
       suivant = { libelle: envoi ? 'Enregistrement…' : 'Continuer', action: () => { void enregistrerFaits() } }
       break
     default:
-      contenu = (
-        <>
-          <Titre>À toi de jouer</Titre>
-          <p style={aide}>
-            Une trentaine de cartes. Glisse à droite si ça te tente, à gauche si ce n&apos;est pas pour toi, vers le haut
-            si tu adores, vers le bas pour « bof ». Quand deux sorties sont proposées, choisis celle que tu préfères.
-            Les boutons font la même chose.
-          </p>
-          <p style={aide}>À la fin, tu vois ce que tes réponses donnent et tu choisis ce que tu gardes.</p>
-        </>
-      )
+      replique = {
+        pose: 'explique', grand: true, avant: 'Merci, c\u2019est tout pour les questions pratiques !', titre: 'Maintenant, le jeu.',
+        apres: [
+          'Je vais te montrer une trentaine de cartes. Glisse à droite si ça te tente, à gauche si ce n\u2019est pas pour toi, vers le haut si tu adores, vers le bas pour « bof ». Quand je te propose deux sorties, choisis celle que tu préfères. Les boutons font la même chose.',
+          'À la fin, je te montre ce que j\u2019ai compris de tes goûts, et tu choisis ce que tu gardes.',
+        ],
+      }
       suivant = { libelle: 'Commencer le jeu', action: () => setEtat({ nom: 'jeu' }) }
   }
 
@@ -255,7 +264,11 @@ export default function PremiersPas({ retour }: { retour: string }) {
           <button type="button" onClick={() => router.push(retour)} disabled={envoi} style={{ ...boutonTexte, padding: '0 4px' }}>Plus tard</button>
         </div>
 
-        <div key={etape} style={{ flex: 1, paddingTop: 'var(--app-space-8)' }}>{contenu}</div>
+        {/* La clé remonte la page : Iris réapparaît et sa bulle s'écrit à chaque question. */}
+        <div key={etape} style={{ flex: 1, paddingTop: replique.grand ? 'var(--app-space-6)' : 'var(--app-space-5)', paddingBottom: 'var(--app-space-5)' }}>
+          <Mascotte {...replique} />
+          {champs && <div style={reponse}>{champs}</div>}
+        </div>
 
         {etat.echec && (
           <p role="alert" style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-danger)', margin: '0 0 var(--app-space-3)' }}>{etat.echec}</p>

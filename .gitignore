@@ -52,3 +52,5 @@ Thumbs.db
 
 # Question Engine : sources des illustrations (PNG d'environ 2 Mo) ; seuls les .webp convertis sont suivis
 /public/question-engine/*.png
+# Mascotte Iris : sources en PNG (environ 1 Mo) ; seuls les .webp convertis sont suivis
+/public/mascotte/*.png

@@ -59,13 +59,20 @@ export default function InvitationProfil({ affiner = false, retour }: {
         background: 'linear-gradient(145deg, rgba(124,58,237,0.18), rgba(236,72,153,0.08))',
         borderColor: 'var(--app-border-strong)',
       }}>
-        <h2 style={{ fontSize: 'var(--app-text-lg)', fontWeight: 800, margin: '0 0 6px', color: 'var(--app-text)' }}>
-          Ton profil reste à créer
-        </h2>
-        <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: '0 0 var(--app-space-4)' }}>
-          Sans lui, IRIS ne peut pas tenir compte de tes goûts dans les propositions du groupe.
-          Quelques questions pratiques, puis un jeu de cartes : environ 4 minutes.
-        </p>
+        <div style={{ display: 'flex', gap: 'var(--app-space-3)', alignItems: 'flex-start', marginBottom: 'var(--app-space-4)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={{ fontSize: 'var(--app-text-lg)', fontWeight: 800, margin: '0 0 6px', color: 'var(--app-text)' }}>
+              Ton profil reste à créer
+            </h2>
+            <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.55, margin: 0 }}>
+              Sans lui, IRIS ne peut pas tenir compte de tes goûts dans les propositions du groupe.
+              Quelques questions pratiques, puis un jeu de cartes : environ 4 minutes.
+            </p>
+          </div>
+          {/* Iris, qui mène le premier lancement. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- image déjà dimensionnée et compressée */}
+          <img src="/mascotte/accueil.webp" alt="" width={495} height={720} style={{ flexShrink: 0, height: 92, width: 'auto' }} />
+        </div>
         <Link href={cible} style={{ ...lien, background: 'var(--app-grad)', color: 'var(--app-on-primary)' }}>
           {reponses > 0 ? `Reprendre (${reponses} réponse${reponses > 1 ? 's' : ''})` : 'Créer mon profil'}
         </Link>

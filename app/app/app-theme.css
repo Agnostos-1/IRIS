@@ -177,3 +177,31 @@
   outline: 2px solid var(--app-accent);
   outline-offset: 4px;
 }
+
+/* Iris, la mascotte (Mascotte.tsx) : entrée en douceur, puis léger
+ * flottement. Rien ne bouge si le téléphone demande moins d'animations. */
+@keyframes iris-mascotte-entree {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes iris-mascotte-flotte {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+.iris-app .iris-mascotte {
+  animation: iris-mascotte-entree 320ms ease-out both,
+             iris-mascotte-flotte 3.6s ease-in-out 320ms infinite;
+}
+
+.iris-app .iris-bulle {
+  animation: iris-mascotte-entree 260ms ease-out 80ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-app .iris-mascotte,
+  .iris-app .iris-bulle {
+    animation: none;
+  }
+}

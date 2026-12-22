@@ -132,8 +132,12 @@ refus si le profil a changé entre-temps). Étape 6 faite : premier lancement
 `/app/bienvenue` (faits, puis jeu, puis récapitulatif ; `PremiersPas.tsx`), carte
 d'invitation sur l'accueil, le profil et la page d'un événement
 (`InvitationProfil.tsx`), `onboarding_done` posé à la première décision et à
-l'enregistrement du profil dans l'appli ; test sur téléphone à faire. Suivante :
-étape 7 (feedback après l'événement, décision sur le Rᵢ). La simulation a ajouté un 4e
+l'enregistrement du profil dans l'appli ; test sur téléphone à faire. Le premier
+lancement se fait en dialogue avec Iris, la mascotte (`docs/mascotte.md`,
+`Mascotte.tsx`, poses dans `public/mascotte/`). Suivante : étape 7 (retour après
+l'événement). Décidé le 22/12/2026 : en v1, présence et satisfaction déclarées
+sont enregistrées sans effet sur le Rᵢ, pour comparer d'abord prédiction et vécu
+sur données réelles. La simulation a ajouté un 4e
 niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
 limites dans la doc. Illustrations livrées et converties le 22/12/2026 (21 WebP dans
 `public/question-engine/` ; les PNG d'origine y restent, ignorés par git ; correction
