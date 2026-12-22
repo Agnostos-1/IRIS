@@ -19,10 +19,27 @@ complète d'alignement site / appli ».
   Saisir 30 pour un groupe de 5 élimine tout scénario au-dessus de 6 € par
   personne, et fait passer l'événement en mode « l'organisateur paie tout »
   (le facteur budget de chacun change aussi). Le site ne propose ce champ, en
-  modification, que pour un événement déjà créé dans ce mode.
+  modification, que pour un événement déjà créé dans ce mode. Corrigé le
+  22/12/2026 : le champ n'apparaît plus que pour un événement créé dans ce
+  mode, libellé « Budget total que tu prends en charge », avec le dépassement
+  toléré ; le serveur refuse désormais de changer de mode après la création.
 - **Thème** : après un passage en clair, l'onglet Plus montrait encore
   « Sombre » et ne permettait plus d'y revenir. Corrigé le 22/12/2026
   (`_lib/theme.ts`, choix gardé sur le téléphone).
+
+## Fait depuis l'inventaire
+
+- **Mode budget global** (22/12/2026) : choix à la création (« Chacun paie sa
+  part » ou « Je paie pour tout le groupe » : montant total, dépassement
+  toléré, montant visible ou non) ; montant affiché sur la page de
+  l'événement (« Pris en charge par l'organisateur » s'il est masqué) ;
+  budget personnel remplacé par une mention aux disponibilités ; réglages de
+  l'organisateur ; avertissement des scénarios hors budget. Le filtre
+  affichait déjà les exclusions. Au passage, le montant masqué n'est plus
+  envoyé aux participants : la route de l'événement, celle des scénarios
+  (plafond, remplacé par un indicateur `exceedsBudget` par scénario) et celle
+  des activités (ligne brute de l'événement) le laissaient lire dans les
+  réponses JSON.
 
 ## Manquant dans l'appli
 
@@ -43,8 +60,6 @@ complète d'alignement site / appli ».
 
 ### Options à la création d'un événement
 
-- **Mode budget global** (l'organisateur paie tout) : montant total,
-  dépassement toléré, budget visible ou non des participants.
 - **Quorum** : nombre minimum de participants.
 - **Personnes hors groupe, par email** : `creerEvenement` sait les envoyer
   (`emailsSupplementaires`), mais aucun champ ne les saisit. Avec, sur le site,
@@ -55,15 +70,6 @@ complète d'alignement site / appli ».
   (modifiable ensuite dans les réglages).
 - **Dupliquer un événement passé** : recherche, reprise des réglages et des
   activités (`/api/events/[id]/duplicate-source`).
-
-### Mode budget global, dans les phases
-
-- Disponibilités : l'appli demande le budget personnel même quand
-  l'organisateur paie tout ; le site le masque.
-- Page de l'événement : le site affiche le budget global (s'il est visible) ;
-  ses réglages permettent d'ajuster montant et dépassement toléré.
-- Scénarios : avertissement « dépasse le budget » avec le coût total ;
-  Filtre : nombre de scénarios exclus pour le budget.
 
 ### Invitation à un événement
 

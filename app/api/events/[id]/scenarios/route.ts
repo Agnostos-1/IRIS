@@ -107,6 +107,14 @@ export async function GET(
     budgetGlobal: event.budget_global,
   })
 
+  // Plafond de l'organisateur, dépassement compris. Le dépassement est signalé
+  // scénario par scénario : envoyer le plafond lui-même révélerait un montant
+  // que l'organisateur a pu masquer.
+  const plafond = event.budget_global != null
+    ? event.budget_global * (1 + (event.budget_overrun_pct ?? 0))
+    : null
+  const budgetMontre = event.budget_visible !== false || event.created_by === user.id
+
   // Réponse allégée — aucune donnée personnelle d'autrui (pas de préférences, pas de scores)
   const publicScenarios = scenarios.map(s => ({
     id:               s.id,
@@ -122,6 +130,7 @@ export async function GET(
     totalTimeMinutes: s.totalTimeMinutes,
     totalWaitMinutes: s.totalWaitMinutes,
     participantCount: s.activeUsers.length,
+    exceedsBudget:    plafond != null && s.totalCost * s.activeUsers.length > plafond,
   }))
 
   return NextResponse.json({
@@ -132,9 +141,9 @@ export async function GET(
     activityCount:        activities.length,
     currentUserId:        user.id,
     organizerBudget: event.budget_global != null ? {
-      amount:     event.budget_visible !== false ? event.budget_global : null,
-      overrunPct: event.budget_visible !== false ? (event.budget_overrun_pct ?? 0) : null,
-      limit:      event.budget_global * (1 + (event.budget_overrun_pct ?? 0)), // toujours calculable côté serveur pour le flag, montant caché ou non
+      amount:     budgetMontre ? event.budget_global : null,
+      overrunPct: budgetMontre ? (event.budget_overrun_pct ?? 0) : null,
+      limit:      budgetMontre ? plafond : null,
       visible:    event.budget_visible !== false,
     } : null,
   })

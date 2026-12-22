@@ -26,10 +26,12 @@ type Sauvegarde =
  * répondre.
  */
 export default function ReglagesOrganisateur({
-  evenementId, phase, initiaux, onEnregistre, onAnnule,
+  evenementId, phase, budgetGlobalActif, initiaux, onEnregistre, onAnnule,
 }: {
   evenementId: string
   phase: number
+  /** Tu paies pour tout le groupe : mode choisi à la création, figé ensuite. */
+  budgetGlobalActif: boolean
   initiaux: ReglagesEvenement
   onEnregistre: (reglages: ReglagesEvenement) => void
   onAnnule: () => void
@@ -40,6 +42,9 @@ export default function ReglagesOrganisateur({
   const [confirmeAnnulation, setConfirmeAnnulation] = useState(false)
 
   const modifie = JSON.stringify(brouillon) !== JSON.stringify(initiaux)
+  // En mode « tu paies tout », le montant est obligatoire : le vider
+  // reviendrait à changer de mode, ce que le serveur refuse.
+  const budgetManquant = budgetGlobalActif && !(brouillon.budgetGlobal != null && brouillon.budgetGlobal > 0)
   const annulationPossible = phase < PHASE_ANNULATION_BLOQUEE
 
   function modifier(champs: Partial<ReglagesEvenement>) {
@@ -152,27 +157,62 @@ export default function ReglagesOrganisateur({
             raisonDesactive="Fixe d'abord une échéance."
           />
 
-          <div style={{ minWidth: 0 }}>
-            <label htmlFor="budget-global" style={{
-              display: 'block', fontSize: 'var(--app-text-sm)',
-              color: 'var(--app-text)', marginBottom: 4,
-            }}>
-              Budget indicatif par personne, facultatif
-            </label>
-            <input
-              id="budget-global"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={5}
-              value={brouillon.budgetGlobal ?? ''}
-              onChange={e => modifier({
-                budgetGlobal: e.target.value === '' ? null : Number(e.target.value),
-              })}
-              placeholder="Laisser vide pour ne rien imposer"
-              style={champStyle}
-            />
-          </div>
+          {/* Seulement si tu paies pour tout le groupe : c'est le budget total de
+              la sortie, pas un budget par personne. Sinon, chacun indique le sien
+              avec ses disponibilités. */}
+          {budgetGlobalActif && (
+            <div style={{ minWidth: 0, display: 'grid', gap: 'var(--app-space-3)' }}>
+              <div>
+                <label htmlFor="budget-global" style={{
+                  display: 'block', fontSize: 'var(--app-text-sm)',
+                  color: 'var(--app-text)', marginBottom: 4,
+                }}>
+                  Budget total que tu prends en charge (€)
+                </label>
+                <input
+                  id="budget-global"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={10}
+                  value={brouillon.budgetGlobal ?? ''}
+                  onChange={e => modifier({
+                    budgetGlobal: e.target.value === '' ? null : Number(e.target.value),
+                  })}
+                  style={champStyle}
+                />
+              </div>
+              <div>
+                <label htmlFor="budget-depassement" style={{
+                  display: 'block', fontSize: 'var(--app-text-sm)',
+                  color: 'var(--app-text)', marginBottom: 4,
+                }}>
+                  Dépassement toléré (%)
+                </label>
+                <input
+                  id="budget-depassement"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(brouillon.budgetOverrunPct * 100)}
+                  onChange={e => modifier({
+                    budgetOverrunPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)) / 100,
+                  })}
+                  style={champStyle}
+                />
+              </div>
+              <p style={{
+                fontSize: 'var(--app-text-xs)', color: budgetManquant ? 'var(--app-danger)' : 'var(--app-text-dim)',
+                margin: 0, lineHeight: 1.5,
+              }}>
+                {budgetManquant
+                  ? 'Indique un montant : tu as choisi de payer pour tout le groupe à la création.'
+                  : 'Les scénarios dont le coût total pour le groupe dépasse ce montant, dépassement compris, sont écartés au filtre. Ajustable selon la participation réelle.'}
+              </p>
+            </div>
+          )}
 
           {sauvegarde.nom === 'echec' && (
             <p style={{
@@ -211,12 +251,12 @@ export default function ReglagesOrganisateur({
                   <button
                     type="button"
                     onClick={enregistrer}
-                    disabled={sauvegarde.nom === 'encours'}
+                    disabled={sauvegarde.nom === 'encours' || budgetManquant}
                     style={{
                       flex: 1, minWidth: 0,
                       borderRadius: 'var(--app-radius-sm)', border: 'none',
-                      background: sauvegarde.nom === 'encours' ? 'var(--app-surface-2)' : 'var(--app-grad)',
-                      color: sauvegarde.nom === 'encours' ? 'var(--app-text-dim)' : 'var(--app-on-primary)',
+                      background: sauvegarde.nom === 'encours' || budgetManquant ? 'var(--app-surface-2)' : 'var(--app-grad)',
+                      color: sauvegarde.nom === 'encours' || budgetManquant ? 'var(--app-text-dim)' : 'var(--app-on-primary)',
                       fontSize: 'var(--app-text-sm)', fontWeight: 700, cursor: 'pointer',
                     }}
                   >

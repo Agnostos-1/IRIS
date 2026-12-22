@@ -308,7 +308,7 @@ function CarteScenario({
           )}
           {depasse && (
             <Etiquette ton="danger">
-              {budget?.visible
+              {budget?.limit != null
                 ? `Dépasse le budget : ${euros(totalGroupe)} au total`
                 : 'Dépasse le plafond fixé'}
             </Etiquette>
@@ -321,7 +321,7 @@ function CarteScenario({
           borderTop: '1px solid var(--app-border)',
           padding: 'var(--app-space-4)',
         }}>
-          {depasse && budget?.visible && (
+          {depasse && budget?.limit != null && (
             <p style={{
               fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)',
               margin: '0 0 var(--app-space-3)', lineHeight: 1.5,

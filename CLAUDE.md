@@ -264,10 +264,15 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   `as unknown as` manuels posés en urgence lors de la diffusion.
 - **Passe complète d'alignement site / appli** (demandée le 22/12/2026) : les deux
   interfaces partagent les routes, mais leurs écrans ont divergé. Ce qui manque à
-  l'appli (groupes, options d'événement, mode budget global, compte…) est inventorié
-  dans `docs/ecarts-appli-site.md`, avec un bug à corriger en priorité : le réglage
-  « Budget indicatif par personne » de l'appli écrit en fait le budget total payé par
-  l'organisateur. Écarts dans l'autre sens, ou d'affichage :
+  l'appli (groupes, options d'événement, compte…) est inventorié dans
+  `docs/ecarts-appli-site.md`. Le mode budget global y est fait depuis le 22/12/2026
+  (création, affichage, réglages, scénarios), avec la correction du réglage « Budget
+  indicatif par personne », qui écrivait en fait le budget total de l'organisateur.
+  **Budget global masqué** : seul l'organisateur reçoit le montant ; les autres
+  savent seulement que l'organisateur paie (`budgetGlobalActif`), et le dépassement
+  est signalé scénario par scénario (`exceedsBudget`). Le mode (chacun sa part, ou
+  l'organisateur paie tout) se choisit à la création : le PATCH de l'événement refuse
+  d'en changer. Écarts dans l'autre sens, ou d'affichage :
   - budget et adresse de départ modifiables en phase Activités dans l'appli seulement
     (le site grise tout le formulaire dès la clôture des disponibilités) ;
   - section « Indisponible » et message « vous ne participez pas » dans l'appli

@@ -36,7 +36,9 @@ export async function GET(
   // ── Événement ──────────────────────────────────────────────────────────────
   const { data: event } = await adminSupabase
     .from('events')
-    .select('id, name, phase, proposed_dates, group_ids, budget_global, invited_member_ids, location, created_by, selected_date')
+    // Pas de budget_global : l'événement est renvoyé tel quel, et le montant peut
+    // être masqué aux participants.
+    .select('id, name, phase, proposed_dates, group_ids, invited_member_ids, location, created_by, selected_date')
     .eq('id', eventId)
     .single()
 

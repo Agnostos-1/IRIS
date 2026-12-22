@@ -50,6 +50,8 @@ export interface Scenario {
   totalTimeMinutes: number
   totalWaitMinutes: number
   participantCount: number
+  /** Coût total au-delà du plafond de l'organisateur, calculé par le serveur. */
+  exceedsBudget?: boolean
 }
 
 export interface ActiviteEcartee {
@@ -63,8 +65,12 @@ export interface BudgetOrganisateur {
   /** null quand l'organisateur a masqué le montant. */
   amount: number | null
   overrunPct: number | null
-  /** Plafond dépassement compris, toujours calculé pour le signalement. */
-  limit: number
+  /**
+   * Plafond dépassement compris ; null quand le montant est masqué (sauf pour
+   * l'organisateur), le serveur signalant alors le dépassement scénario par
+   * scénario.
+   */
+  limit: number | null
   visible: boolean
 }
 
@@ -146,5 +152,6 @@ export function minutesVersHeure(minutes: number): string {
  */
 export function depasseBudget(scenario: Scenario, budget: BudgetOrganisateur | null): boolean {
   if (!budget) return false
-  return scenario.totalCost * scenario.participantCount > budget.limit
+  if (scenario.exceedsBudget !== undefined) return scenario.exceedsBudget
+  return budget.limit != null && scenario.totalCost * scenario.participantCount > budget.limit
 }

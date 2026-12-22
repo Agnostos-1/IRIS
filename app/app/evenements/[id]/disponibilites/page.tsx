@@ -46,6 +46,8 @@ type Etat =
       dateRetenue: string | null
       /** Budget et adresse de départ encore modifiables (participant, phase Activités au plus tard). */
       reglagesOuverts: boolean
+      /** L'organisateur paie pour tout le groupe : pas de budget personnel. */
+      budgetPrisEnCharge: boolean
     }
 
 type Envoi = { nom: 'repos' } | { nom: 'encours' } | { nom: 'fait' } | { nom: 'echec'; message: string }
@@ -98,6 +100,7 @@ export default function DisponibilitesApp() {
         nom: 'pret', nomEvenement: d.event.name, dates, participants,
         closes: (d.event.phase ?? 0) >= PHASE_DISPONIBILITES_CLOSES,
         dateRetenue: d.event.selectedDate ?? null,
+        budgetPrisEnCharge: d.event.budgetGlobalActif === true,
         reglagesOuverts: (d.event.phase ?? 0) <= PHASE_ACTIVITES
           && (d.event.myParticipation ?? 'participant') === 'participant'
           && moi?.statuses !== undefined && Object.keys(moi.statuses).length > 0,
@@ -203,6 +206,7 @@ export default function DisponibilitesApp() {
           dispos={dispos}
           dateRetenue={etat.dateRetenue}
           reglagesOuverts={etat.reglagesOuverts}
+          budgetPrisEnCharge={etat.budgetPrisEnCharge}
           onEnregistre={reglages => setDispos(x => x && { ...x, ...reglages })}
         />
       )}
@@ -247,6 +251,7 @@ export default function DisponibilitesApp() {
 
             <BlocBudget
               valeur={dispos.budget}
+              prisEnCharge={etat.budgetPrisEnCharge}
               onChange={b => { setEnvoi({ nom: 'repos' }); setDispos(x => x && ({ ...x, budget: b })) }}
             />
             <BlocAdresse
@@ -328,13 +333,14 @@ type Reglages = Pick<MesDisponibilites, 'budget' | 'startLat' | 'startLng' | 'st
  * d'organisation en parallèle peuvent le justifier.
  */
 function Recapitulatif({
-  evenementId, dates, dispos, dateRetenue, reglagesOuverts, onEnregistre,
+  evenementId, dates, dispos, dateRetenue, reglagesOuverts, budgetPrisEnCharge, onEnregistre,
 }: {
   evenementId: string
   dates: { date: string; label: string }[]
   dispos: MesDisponibilites
   dateRetenue: string | null
   reglagesOuverts: boolean
+  budgetPrisEnCharge: boolean
   onEnregistre: (reglages: Reglages) => void
 }) {
   return (
@@ -342,12 +348,12 @@ function Recapitulatif({
       <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
         <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
           {reglagesOuverts
-            ? 'Les disponibilités sont closes : la date a été fixée. Tes réponses par date ne peuvent plus être modifiées ; ton budget et ton adresse de départ, si, jusqu\u2019à la fin de la phase Activités.'
+            ? `Les disponibilités sont closes : la date a été fixée. Tes réponses par date ne peuvent plus être modifiées ; ${budgetPrisEnCharge ? 'ton adresse de départ, si' : 'ton budget et ton adresse de départ, si'}, jusqu\u2019à la fin de la phase Activités.`
             : 'Les disponibilités sont closes : la date a été fixée. Tes réponses ne peuvent plus être modifiées.'}
         </span>
       </Carte>
       {reglagesOuverts && (
-        <ReglagesModifiables evenementId={evenementId} initiaux={dispos} onEnregistre={onEnregistre} />
+        <ReglagesModifiables evenementId={evenementId} initiaux={dispos} budgetPrisEnCharge={budgetPrisEnCharge} onEnregistre={onEnregistre} />
       )}
       {dates.map(d => {
         const statut = dispos.statuses[d.date]
@@ -385,7 +391,21 @@ function Recapitulatif({
   )
 }
 
-function BlocBudget({ valeur, onChange }: { valeur: number | null; onChange: (budget: number | null) => void }) {
+function BlocBudget({ valeur, prisEnCharge, onChange }: {
+  valeur: number | null
+  /** L'organisateur paie pour tout le groupe : le budget de chacun ne compte pas. */
+  prisEnCharge: boolean
+  onChange: (budget: number | null) => void
+}) {
+  if (prisEnCharge) {
+    return (
+      <Bloc titre="Budget">
+        <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', margin: 0, lineHeight: 1.5 }}>
+          L&apos;organisateur prend en charge le coût de la sortie : tu n&apos;as pas de budget à indiquer.
+        </p>
+      </Bloc>
+    )
+  }
   return (
     <Bloc titre="Budget pour cette sortie, facultatif">
       <p style={{
@@ -458,10 +478,11 @@ function BlocAdresse({
 
 /** Budget et adresse de départ, enregistrés à part des réponses par date. */
 function ReglagesModifiables({
-  evenementId, initiaux, onEnregistre,
+  evenementId, initiaux, budgetPrisEnCharge, onEnregistre,
 }: {
   evenementId: string
   initiaux: Reglages
+  budgetPrisEnCharge: boolean
   onEnregistre: (reglages: Reglages) => void
 }) {
   const depart: Reglages = {
@@ -489,6 +510,7 @@ function ReglagesModifiables({
     <>
       <BlocBudget
         valeur={reglages.budget}
+        prisEnCharge={budgetPrisEnCharge}
         onChange={budget => { setEnvoi({ nom: 'repos' }); setReglages(r => ({ ...r, budget })) }}
       />
       <BlocAdresse
@@ -511,7 +533,7 @@ function ReglagesModifiables({
       >
         {envoi.nom === 'encours' ? 'Envoi…'
           : envoi.nom === 'fait' && !modifie ? 'Enregistré'
-          : modifie ? 'Enregistrer le budget et l\u2019adresse'
+          : modifie ? (budgetPrisEnCharge ? 'Enregistrer l\u2019adresse' : 'Enregistrer le budget et l\u2019adresse')
           : 'Aucune modification'}
       </button>
     </>

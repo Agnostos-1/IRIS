@@ -46,6 +46,8 @@ interface Scenario {
   totalTimeMinutes: number
   totalWaitMinutes: number
   participantCount: number
+  /** Coût total au-delà du plafond de l'organisateur, calculé par le serveur. */
+  exceedsBudget?:   boolean
 }
 
 interface EliminatedActivity {
@@ -62,7 +64,7 @@ interface PageData {
   participantCount:     number
   activityCount:        number
   currentUserId:        string
-  organizerBudget:      { amount: number | null; overrunPct: number | null; limit: number; visible: boolean } | null
+  organizerBudget:      { amount: number | null; overrunPct: number | null; limit: number | null; visible: boolean } | null
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -254,7 +256,7 @@ function ScenarioTimeline({ scenario }: { scenario: Scenario }) {
 function ScenarioCard({ scenario, rank, organizerBudget }: { scenario: Scenario; rank: number; organizerBudget: PageData['organizerBudget'] }) {
   const [expanded, setExpanded] = useState(rank <= 2)
   const realTotalCost = scenario.totalCost * scenario.participantCount
-  const exceedsBudget = organizerBudget != null && realTotalCost > organizerBudget.limit
+  const exceedsBudget = scenario.exceedsBudget === true
 
   return (
     <div style={{
@@ -304,14 +306,14 @@ function ScenarioCard({ scenario, rank, organizerBudget }: { scenario: Scenario;
             <span style={{ fontSize: 12, color: '#D97706' }}>⏳ {scenario.totalWaitMinutes} min d'attente</span>
           )}
           {exceedsBudget && (
-            <span title={organizerBudget?.visible
+            <span title={organizerBudget?.limit != null
               ? `Coût total réel ${realTotalCost}€ > plafond ${Math.round(organizerBudget.limit)}€ (organisateur)`
               : "Dépasse le plafond défini par l'organisateur pour cet événement"}
               style={{
                 fontSize: 11, color: '#991B1B', background: '#FEE2E2',
                 padding: '2px 8px', borderRadius: 6, fontWeight: 600, cursor: 'help',
               }}>
-              ⚠️ Dépasse le budget{organizerBudget?.visible ? ` (${realTotalCost}€ total)` : ''}
+              ⚠️ Dépasse le budget{organizerBudget?.limit != null ? ` (${realTotalCost}€ total)` : ''}
             </span>
           )}
         </div>

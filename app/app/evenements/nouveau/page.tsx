@@ -40,6 +40,11 @@ export default function NouvelEvenementApp() {
   const [dateSaisie, setDateSaisie] = useState('')
   const [modeLieu, setModeLieu] = useState<ModeLieu>('zone')
   const [lieu, setLieu] = useState('')
+  // Budget : chacun paie sa part (défaut), ou l'organisateur paie pour tous.
+  const [jePaieTout, setJePaieTout] = useState(false)
+  const [montantBudget, setMontantBudget] = useState('')
+  const [depassement, setDepassement] = useState('0')
+  const [budgetVisible, setBudgetVisible] = useState(true)
 
   const charger = useCallback(async () => {
     try {
@@ -75,7 +80,8 @@ export default function NouvelEvenementApp() {
     nom.trim().length > 0 &&
     groupeIds.length > 0 &&
     creneaux.length > 0 &&
-    creneaux.every(c => fenetreMinutes(c.startTime, c.endTime) > 0)
+    creneaux.every(c => fenetreMinutes(c.startTime, c.endTime) > 0) &&
+    (!jePaieTout || Number(montantBudget) > 0)
 
   async function creer() {
     if (!valide) return
@@ -84,6 +90,13 @@ export default function NouvelEvenementApp() {
       const id = await creerEvenement({
         nom, groupeIds, creneaux, description,
         lieu, modeLieu,
+        budgetGlobal: jePaieTout
+          ? {
+              montant: Number(montantBudget),
+              depassement: Math.min(100, Math.max(0, Number(depassement) || 0)) / 100,
+              visible: budgetVisible,
+            }
+          : null,
       })
       router.push(`/app/evenements/${id}`)
     } catch (e) {
@@ -337,13 +350,97 @@ export default function NouvelEvenementApp() {
             />
           </Bloc>
 
+          <Bloc titre="Budget">
+            <div style={{ display: 'flex', gap: 'var(--app-space-2)', marginBottom: 'var(--app-space-2)' }}>
+              {([
+                { valeur: false, libelle: 'Chacun paie sa part' },
+                { valeur: true, libelle: 'Je paie pour tout le groupe' },
+              ]).map(choix => {
+                const actif = jePaieTout === choix.valeur
+                return (
+                  <button
+                    key={String(choix.valeur)}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => { setEnvoi({ nom: 'repos' }); setJePaieTout(choix.valeur) }}
+                    style={{
+                      flex: 1, minWidth: 0, padding: 'var(--app-space-2)',
+                      borderRadius: 'var(--app-radius-sm)',
+                      border: `1.5px solid ${actif ? 'var(--app-primary)' : 'var(--app-border)'}`,
+                      background: actif ? 'rgba(139, 92, 246, 0.16)' : 'transparent',
+                      color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
+                      fontSize: 'var(--app-text-sm)', fontWeight: actif ? 700 : 600,
+                      cursor: 'pointer', overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {choix.libelle}
+                  </button>
+                )
+              })}
+            </div>
+
+            <p style={{
+              fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+              margin: jePaieTout ? '0 0 var(--app-space-3)' : 0, lineHeight: 1.5,
+            }}>
+              {jePaieTout
+                ? 'Entreprise, association, cadeau… Personne n’indique de budget ; les scénarios dont le coût total pour le groupe dépasse ton montant sont écartés. Ce choix ne pourra plus changer après la création.'
+                : 'Chacun indique son budget avec ses disponibilités ; le plus bas du groupe filtre les scénarios.'}
+            </p>
+
+            {jePaieTout && (
+              <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
+                <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap' }}>
+                  <label style={{ flex: '2 1 140px', minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)', marginBottom: 4 }}>
+                      Montant total (€)
+                    </span>
+                    <input
+                      type="number" inputMode="numeric" min={1} step={10}
+                      value={montantBudget}
+                      onChange={e => { setEnvoi({ nom: 'repos' }); setMontantBudget(e.target.value) }}
+                      placeholder="Ex. : 500"
+                      style={champStyle}
+                    />
+                  </label>
+                  <label style={{ flex: '1 1 100px', minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 'var(--app-text-xs)', color: 'var(--app-text-muted)', marginBottom: 4 }}>
+                      Dépassement toléré (%)
+                    </span>
+                    <input
+                      type="number" inputMode="numeric" min={0} max={100} step={5}
+                      value={depassement}
+                      onChange={e => setDepassement(e.target.value)}
+                      style={champStyle}
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={budgetVisible}
+                  onClick={() => setBudgetVisible(v => !v)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 'var(--app-space-3)',
+                    textAlign: 'left', padding: 0, background: 'transparent', border: 'none',
+                    cursor: 'pointer', minWidth: 0,
+                  }}
+                >
+                  <Coche actif={budgetVisible} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text)' }}>
+                    Montant visible des participants
+                  </span>
+                </button>
+              </div>
+            )}
+          </Bloc>
+
           <Carte style={{ background: 'var(--app-surface-2)' }}>
             <span style={{
               fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6,
             }}>
               Une fois l&apos;événement créé, tu pourras inviter par lien, par
-              QR code ou par partage — et régler budget, échéance et relance
-              depuis sa page.
+              QR code ou par partage — et régler échéance et relance depuis sa
+              page.
             </span>
           </Carte>
         </div>

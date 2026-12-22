@@ -44,9 +44,9 @@ export async function POST(request: Request) {
       phase:          2,
       proposed_dates: proposedDates,
       quorum:         quorum || null,
-      budget_global:      budgetGlobal || null,
-      budget_overrun_pct: budgetOverrunPct ?? 0,
-      budget_visible:     budgetVisible ?? true,
+      budget_global:      typeof budgetGlobal === 'number' && Number.isFinite(budgetGlobal) && budgetGlobal > 0 ? budgetGlobal : null,
+      budget_overrun_pct: typeof budgetOverrunPct === 'number' ? Math.min(1, Math.max(0, budgetOverrunPct)) : 0,
+      budget_visible:     budgetVisible !== false,
       invited_member_ids: invitedMemberIds ?? null,
       created_by:     user.id,
     })

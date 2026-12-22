@@ -101,6 +101,12 @@ export async function creerEvenement(params: {
   lieu?: string
   modeLieu?: 'zone' | 'hub'
   emailsSupplementaires?: string[]
+  /**
+   * L'organisateur paie pour tout le groupe : montant total en euros,
+   * dépassement toléré (fraction, 0,1 pour 10 %), montant visible ou non des
+   * participants. Absent : chacun paie sa part. Choix figé après la création.
+   */
+  budgetGlobal?: { montant: number; depassement: number; visible: boolean } | null
 }): Promise<string> {
   const reponse = await fetch('/api/events', {
     method: 'POST',
@@ -113,6 +119,9 @@ export async function creerEvenement(params: {
       locationMode: params.modeLieu ?? 'zone',
       extraEmails: params.emailsSupplementaires ?? [],
       openInvite:  false,
+      budgetGlobal:     params.budgetGlobal?.montant ?? null,
+      budgetOverrunPct: params.budgetGlobal?.depassement ?? 0,
+      budgetVisible:    params.budgetGlobal?.visible ?? true,
       proposedDates: params.creneaux.map(c => ({
         label:     c.label,
         date:      c.date,

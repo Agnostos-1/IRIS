@@ -17,6 +17,7 @@ import InvitationRetour from '../../_components/InvitationRetour'
 import InvitationInstallation from '../../_components/InvitationInstallation'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
+import { euros } from '../../_components/Journee'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
 import { PHASE_FILTRE } from '../../_lib/filtre'
 import { PHASE_VOTE } from '../../_lib/vote'
@@ -41,8 +42,12 @@ type Evenement = {
   openInvite: boolean
   autoReminder: boolean
   revealAfterSubmit: boolean
+  /** L'organisateur paie pour tout le groupe (mode choisi à la création). */
+  budgetGlobalActif: boolean
+  /** Montant : null s'il est masqué aux participants (l'organisateur le voit toujours). */
   budgetGlobal: number | null
-  budgetOverrunPct: number
+  budgetVisible: boolean
+  budgetOverrunPct: number | null
   /** Après la clôture des disponibilités : est-ce que je participe encore ? */
   myParticipation?: Participation
 }
@@ -205,6 +210,17 @@ function Contenu({
             margin: 'var(--app-space-2) 0 0', overflowWrap: 'anywhere',
           }}>
             {evenement.groupNames.join(' · ')}
+          </p>
+        )}
+
+        {evenement.budgetGlobalActif && (
+          <p style={{
+            fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
+            margin: 'var(--app-space-1) 0 0', overflowWrap: 'anywhere',
+          }}>
+            {evenement.budgetGlobal != null
+              ? `Pris en charge par ${jeSuisOrganisateur ? 'toi' : 'l\u2019organisateur'} : ${euros(evenement.budgetGlobal)} au total${evenement.budgetOverrunPct ? `, ${Math.round(evenement.budgetOverrunPct * 100)} % de dépassement toléré` : ''}${jeSuisOrganisateur && !evenement.budgetVisible ? ' (montant masqué aux participants)' : ''}`
+              : 'Pris en charge par l\u2019organisateur'}
           </p>
         )}
 
@@ -409,6 +425,7 @@ function Contenu({
           <ReglagesOrganisateur
             evenementId={evenement.id}
             phase={evenement.phase}
+            budgetGlobalActif={evenement.budgetGlobalActif}
             initiaux={{
               description:       evenement.description,
               deadline:          evenement.deadline,
@@ -416,7 +433,7 @@ function Contenu({
               revealAfterSubmit: evenement.revealAfterSubmit,
               openInvite:        evenement.openInvite,
               budgetGlobal:      evenement.budgetGlobal,
-              budgetOverrunPct:  evenement.budgetOverrunPct,
+              budgetOverrunPct:  evenement.budgetOverrunPct ?? 0,
             }}
             onEnregistre={reglages => onEvenementChange({ ...evenement, ...reglages })}
             onAnnule={() => onEvenementChange({ ...evenement, cancelledAt: new Date().toISOString() })}

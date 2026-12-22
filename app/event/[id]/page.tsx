@@ -49,9 +49,11 @@ interface EventData {
   locationMode:   string
   inviteCode:     string
   openInvite:     boolean
+  /** L'organisateur paie tout ; le montant peut être masqué (budgetGlobal null). */
+  budgetGlobalActif: boolean
   budgetGlobal:   number | null
   budgetVisible:  boolean
-  budgetOverrunPct: number
+  budgetOverrunPct: number | null
   quorum:         number | null
   deadline:       string | null
   autoReminder:   boolean
@@ -765,9 +767,9 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                     {n}
                   </span>
                 ))}
-                {event.budgetGlobal && (
+                {event.budgetGlobalActif && (
                   <span style={{ fontSize: 12, color: '#166534' }}>
-                    💰 {(event.budgetVisible || isOrganizer)
+                    💰 {event.budgetGlobal != null
                       ? `Budget global : ${event.budgetGlobal.toLocaleString('fr-FR')} €${event.budgetOverrunPct ? ` (+${Math.round(event.budgetOverrunPct * 100)}% toléré)` : ''}${isOrganizer && !event.budgetVisible ? ' 🔒 masqué aux autres' : ''}`
                       : 'Pris en charge par l\'organisateur'}
                   </span>
@@ -1209,7 +1211,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
               })}
 
               {/* Budget personnel (si pas de budget global) */}
-              {!event.budgetGlobal && (
+              {!event.budgetGlobalActif && (
                 <div style={{ marginBottom: 14 }}>
                   <label style={{
                     display: 'flex', alignItems: 'center',

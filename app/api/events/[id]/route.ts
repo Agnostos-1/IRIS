@@ -180,6 +180,10 @@ export async function GET(
     lignes: (availRows ?? []).filter(r => r.user_id === user.id),
   })
 
+  // Budget global masqué par l'organisateur : le montant n'est envoyé qu'à lui.
+  // Les autres apprennent seulement que l'organisateur paie (budgetGlobalActif).
+  const budgetMontre = ev.budget_global != null && (ev.budget_visible !== false || ev.created_by === user.id)
+
   return NextResponse.json({
     event: {
       id:               ev.id,
@@ -193,9 +197,10 @@ export async function GET(
       locationMode:     ev.location_mode ?? 'zone',
       inviteCode:       ev.invite_code,
       openInvite:       ev.open_invite ?? false,
-      budgetGlobal:     ev.budget_global,
+      budgetGlobalActif: ev.budget_global != null,
+      budgetGlobal:     budgetMontre ? ev.budget_global : null,
       budgetVisible:    ev.budget_visible ?? true,
-      budgetOverrunPct: ev.budget_overrun_pct ?? 0,
+      budgetOverrunPct: budgetMontre ? (ev.budget_overrun_pct ?? 0) : null,
       quorum:           ev.quorum,
       deadline:         ev.deadline,
       autoReminder:     ev.auto_reminder ?? true,
@@ -249,6 +254,30 @@ export async function PATCH(
   }
 
   const { deadline, autoReminder, revealAfterSubmit, description, budgetGlobal, budgetOverrunPct, openInvite } = body
+
+  if (budgetGlobal !== undefined || budgetOverrunPct !== undefined) {
+    const { data: actuel } = await adminSupabase
+      .from('events')
+      .select('created_by, budget_global')
+      .eq('id', id)
+      .single()
+    if (!actuel) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
+    if (actuel.created_by !== user.id) return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
+    // Le mode (chacun paie sa part, ou l'organisateur paie tout) se choisit à la
+    // création : le changer en route fausserait les réponses déjà données,
+    // budgets personnels compris.
+    if (budgetGlobal !== undefined && (budgetGlobal === null) !== (actuel.budget_global === null)) {
+      return NextResponse.json({
+        error: 'Le mode de budget se choisit à la création de l’événement : il ne peut plus changer.',
+      }, { status: 400 })
+    }
+    if (budgetGlobal != null && !(typeof budgetGlobal === 'number' && Number.isFinite(budgetGlobal) && budgetGlobal > 0)) {
+      return NextResponse.json({ error: 'Le budget global doit être un montant positif.' }, { status: 400 })
+    }
+    if (budgetOverrunPct != null && !(typeof budgetOverrunPct === 'number' && budgetOverrunPct >= 0 && budgetOverrunPct <= 1)) {
+      return NextResponse.json({ error: 'Le dépassement toléré doit être compris entre 0 et 100 %.' }, { status: 400 })
+    }
+  }
 
   const updatePayload: Record<string, unknown> = {
     deadline:            deadline || null,

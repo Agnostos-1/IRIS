@@ -60,7 +60,7 @@ interface UserProfile {
 interface GroupTopType { type: string; avg: number; count: number }
 
 interface PageData {
-  event:              { id: string; name: string; phase: number; proposed_dates: string[]; created_by: string; budget_global: number | null }
+  event:              { id: string; name: string; phase: number; proposed_dates: string[]; created_by: string }
   activities:         Activity[]
   userProfile:        UserProfile | null
   groupTopTypes:      GroupTopType[]
