@@ -119,9 +119,13 @@ contrôlée par `verifier.ts`. Décisions clés : deux formats (carte seule « �
 tente ? » et paire « Tu préfères ? »), mise à jour calculée avec les facteurs du
 moteur et non par une matrice de coefficients, faits demandés directement,
 réponses brutes conservées, rien d'appliqué sans accord, effet du feedback sur le
-Rᵢ à décider à l'étape 7. Étape 1 (banque) faite ; suivante : moteur de mise à
-jour et simulation par profils virtuels. Le fichier `QUESTION_ENGINE.md` à la
-racine (non suivi) est l'ébauche d'origine, rédigée sans accès au moteur.
+Rᵢ à décider à l'étape 7. Étapes 1 (banque) et 2 (calcul : `modele.ts`,
+`parcours.ts`, `estimation.ts`, `simulation.ts`) faites ; suivante : stockage des
+réponses (table, SQL à exécuter) et route protégée. La simulation a ajouté un 4e
+niveau de carte (*Bof*) et montré que les poids s'apprennent peu : résultats et
+limites dans la doc. Illustrations en cours de génération par Agnostos (dossier
+`public/question-engine/`). Le fichier `QUESTION_ENGINE.md` à la racine (non
+suivi) est l'ébauche d'origine, rédigée sans accès au moteur.
 
 ## Règle de décision : scores, retour arrière, poursuite (actée le 22/12/2026)
 

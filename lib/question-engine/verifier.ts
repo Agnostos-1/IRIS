@@ -6,7 +6,7 @@
 // (at your option) any later version.
 
 import { TYPES_ACTIVITE_PAR_DEFAUT } from '@/app/app/_lib/profil'
-import { QUESTIONS, TYPES, VALEURS_CARTE, VALEURS_NEUTRES, VARIANTES_AMBIANCE } from './banque'
+import { BANDES_CARTE, QUESTIONS, TYPES, VALEURS_CARTE, VALEURS_NEUTRES, VARIANTES_AMBIANCE } from './banque'
 import type { Critere, Question, QuestionPaire, Situation } from './types'
 
 /**
@@ -27,8 +27,15 @@ export function verifierBanque(questions: Question[] = QUESTIONS): string[] {
   for (const f of fichiers.filter((f, i) => fichiers.indexOf(f) !== i)) signaler('illustrations', `fichier en double ${f}`)
   for (const v of VARIANTES_AMBIANCE) if (!clesBanque.includes(v.type)) signaler('illustrations', `variante d'un type inconnu ${v.type}`)
 
-  if (!(0 <= VALEURS_CARTE.non && VALEURS_CARTE.non < VALEURS_CARTE.oui && VALEURS_CARTE.oui < VALEURS_CARTE.adore && VALEURS_CARTE.adore <= 100)) {
+  if (!(0 <= VALEURS_CARTE.non && VALEURS_CARTE.non < VALEURS_CARTE.bof && VALEURS_CARTE.bof < VALEURS_CARTE.oui && VALEURS_CARTE.oui < VALEURS_CARTE.adore && VALEURS_CARTE.adore <= 100)) {
     signaler('VALEURS_CARTE', 'doivent croître de « non » à « adore », entre 0 et 100')
+  }
+  const b = BANDES_CARTE
+  if (!(b.non[0] === 0 && b.non[1] === b.bof[0] && b.bof[1] === b.oui[0] && b.oui[1] === b.adore[0] && b.adore[1] === 100)) {
+    signaler('BANDES_CARTE', 'doivent être contiguës et couvrir 0 à 100')
+  }
+  for (const r of ['non', 'bof', 'oui', 'adore'] as const) {
+    if (!(b[r][0] <= VALEURS_CARTE[r] && VALEURS_CARTE[r] <= b[r][1])) signaler('VALEURS_CARTE', `« ${r} » hors de sa plage`)
   }
 
   // Identifiants uniques, conditions et contrôles qui pointent vers une question précédente.

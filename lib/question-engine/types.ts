@@ -108,7 +108,7 @@ export interface QuestionDepartage extends Omit<QuestionCommune, 'mesure'> {
 
 export type Question = QuestionCarte | QuestionPaire | QuestionDepartage
 
-export type ReponseCarte = 'non' | 'oui' | 'adore' | 'passe'
+export type ReponseCarte = 'non' | 'bof' | 'oui' | 'adore' | 'passe'
 export type ReponsePaire = 'gauche' | 'droite' | 'les_deux' | 'aucun' | 'passe'
 
 /** Ce qu'on enregistre d'une réponse : de quoi refaire le calcul à l'identique plus tard. */

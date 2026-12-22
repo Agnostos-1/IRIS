@@ -15,10 +15,12 @@ dans la durée.
 - **Le profil reste la seule source de vérité.** Le jeu ne crée aucune variable :
   il propose des valeurs pour `activity_prefs`, `weights` et `social_level`.
 - **Deux formats de cartes**, chacun avec des boutons équivalents aux gestes :
-  - *carte seule* « Ça te tente ? » : gauche *Pas pour moi*, droite *Ça me tente*,
-    haut *J'adore*, bouton *Passer*. Elle situe chaque type sur l'échelle de 0 à
-    100 (une paire seule ne donne qu'un ordre, alors que le moteur lit les notes
-    en valeur absolue) ;
+  - *carte seule* « Ça te tente ? » : quatre réponses, *Pas pour moi* (gauche),
+    *Bof* (bas), *Ça me tente* (droite), *J'adore* (haut), bouton *Passer*. Le
+    *Bof* a été ajouté à l'étape 2 ; sur cet écran, le « tirer pour rafraîchir »
+    du téléphone est bloqué, puisqu'il utilise le même geste. Elle situe chaque type sur l'échelle de 0 à 100 (une paire
+    seule ne donne qu'un ordre, alors que le moteur lit les notes en valeur
+    absolue) ;
   - *paire* « Tu préfères ? » : on glisse vers l'option préférée ; boutons
     *Les deux me vont*, *Aucun des deux*, *Passer*.
 - **Le calcul découle du moteur**, pas d'une matrice de coefficients fixés à la
@@ -26,8 +28,8 @@ dans la durée.
   celle de B pour cette personne. La mise à jour utilise donc les facteurs de
   `lib/iris/pareto-engine.ts` (activité, ambiance, budget, distance, horaires).
   Déterministe, sans IA, et chaque ajustement s'explique (« tu as préféré
-  l'activité lointaine : la distance compte moins pour toi »). Détail à
-  l'étape 2.
+  l'activité lointaine : la distance compte moins pour toi »). Détail : section
+  *Calcul*.
 - **Les faits ne se devinent pas** : adresse, moyen de transport, budget,
   distance maximale et contraintes sont demandés directement, avant le jeu.
 - **Les réponses brutes sont conservées** (question, réponse, types réellement
@@ -48,7 +50,7 @@ dans la durée.
 
 | Champ du profil | Rôle dans le moteur | Renseigné par |
 |---|---|---|
-| `activity_prefs[type]` (0–100, 50 si absent) | facteur Activité, en valeur absolue | cartes G1–G16, départage D1, puis ajusté par les arbitrages |
+| `activity_prefs[type]` (0–100, 50 si absent) | facteur Activité, en valeur absolue | cartes G1–G16 (une plage chacune), puis affinées dans leur plage par le départage D1 et les paires |
 | `weights.activity` | part du type d'activité dans l'utilité | AR1, AR3, AR4, AR5, AR6, AR8, AM4, AM5 |
 | `weights.distance` | part du trajet | AR1, AR2, AR5, AR7, AR9 |
 | `weights.budget` | part du prix | AR2, AR3, AR6, AR7 |
@@ -68,31 +70,126 @@ champs).
 
 ## Parcours v1
 
-Au plus 36 réponses, interruptibles à tout moment (ce qui est répondu compte) :
+De 30 à 36 réponses (33 en moyenne en simulation), interruptibles à tout moment
+(ce qui est répondu compte) :
 
-1. **Goûts** — 16 cartes seules, une par type racine. Note de départ :
-   20 (*Pas pour moi*), 70 (*Ça me tente*), 90 (*J'adore*) ; un type passé
-   garde sa note actuelle (50 s'il n'en a pas).
-2. **Départage** — jusqu'à 5 paires entre types de même niveau.
+1. **Goûts** — 16 cartes seules, une par type racine. Chaque réponse place la
+   note dans une plage : *Pas pour moi* 0–30, *Bof* 30–55, *Ça me tente* 55–80,
+   *J'adore* 80–100. Une note déjà dans la plage est gardée (elle a pu être
+   réglée à la main) ; sinon elle prend 15, 42, 68 ou 90. Une note de 50 compte
+   comme jamais renseignée (c'est la valeur par défaut : un tiers des notes en
+   base). Un type passé garde sa note.
+2. **Départage** — jusqu'à 5 paires entre types du même niveau, le plus haut
+   partagé par au moins deux types (*J'adore*, sinon *Ça me tente*).
 3. **Arbitrages** — 9 paires, chaque poids mesuré dans au moins deux contextes.
 4. **Ambiance** — AM1, puis AM2 ou AM3 selon la réponse, puis AM4 et AM5.
 5. **Contrôles** — 2 questions déjà posées, côtés inversés : elles mesurent la
    constance, première brique de l'indice de confiance.
 
-### Règles de résolution (provisoires, fixées à l'étape 2)
+### Règles de résolution (fixées à l'étape 2, `parcours.ts`)
 
+Tout se recalcule depuis le profil de départ et la liste des réponses : un
+parcours interrompu reprend où il en était, et les mêmes réponses donnent
+toujours les mêmes questions.
+
+- *Départage* : tournoi « roi de la colline » dans l'ordre des cartes ; le
+  gagnant affronte le suivant et change de côté à chaque paire. Chaque victoire
+  donne +3 au gagnant et −3 au perdant, sans sortir de leur plage.
 - *Activité préférée* : le type à la note la plus haute à ce stade ; à égalité,
   le premier dans l'ordre des cartes. *Deuxième* : le suivant.
-- *Activité moyenne* : le type dont la note est la plus proche de la médiane des
-  notes données, hors préférée et deuxième ; à égalité, ordre des cartes.
-- *Ambiance idéale* : `social_level` estimé, arrondi. *Opposée* : l'extrémité la
-  plus éloignée (5 si l'idéale est 3 ou moins, sinon 1).
+- *Activité moyenne* : hors préférée et deuxième, le type dont la note est la
+  plus proche de la médiane des 16 notes ; à égalité, ordre des cartes.
+- *Ambiance* : AM1 à AM3 resserrent un intervalle (choisir le calme d'une paire
+  1 contre 5 le borne à [1, 3], *Les deux* le ramène à [2,5, 3,5]…). L'ambiance
+  estimée est le milieu de l'intervalle, ou `social_level` actuel avant AM1.
+  *Idéale* : le niveau entier le plus proche (à mi-chemin, vers l'extrémité la
+  plus proche). *Opposée* : 5 si l'estimation vaut 3 ou moins, sinon 1.
 - *Prix* : affiché en euros, part du budget × budget déclaré (30 € par défaut,
   comme le moteur). Un prix toujours sous le budget ne dirait rien du poids du
   budget, puisque le facteur budget vaut alors 1 des deux côtés.
 - *Trajet* : affiché en minutes, converti en kilomètres avec la vitesse du moyen
   de transport, comme le moteur (aller-retour).
-- Les types et ambiances réellement présentés sont enregistrés avec la réponse.
+- Les types et ambiances réellement présentés sont enregistrés avec la réponse :
+  le calcul les relit tels quels, même si les règles de résolution changent.
+- Une réponse inconnue (valeur corrompue, type disparu) est ignorée comme
+  *Passer*.
+
+## Calcul (étape 2)
+
+Fichiers : `modele.ts` (utilité d'une option), `parcours.ts` (question
+suivante et ce qu'elle affiche), `estimation.ts` (profil proposé),
+`simulation.ts` (profils virtuels).
+
+**Utilité d'une option.** `modele.ts` reproduit `computeUserUtility` pour une
+sortie d'une seule activité : facteurs activité, ambiance, budget, distance et
+horaires du moteur, mêmes poids, même combinaison. Vérifié sur 2 000 options
+tirées au hasard, comparées au moteur lui-même : écart maximal 2·10⁻¹⁴. Si le
+moteur change, ce contrôle dira si le jeu doit suivre.
+
+**Estimation.** Devant deux options, on suppose que la personne choisit plus
+souvent celle d'utilité la plus haute, d'autant plus nettement que l'écart est
+grand (modèle logistique, netteté λ = 15). Une zone d'indifférence (±0,02
+d'utilité) donne un sens à *Les deux me vont*. *Aucun des deux* et *Passer* ne
+comptent pas. On retient le profil qui rend l'ensemble des réponses le plus
+probable, en restant ancré au profil de départ (écarts-types a priori : 12
+points de poids, 15 points de note, 1,2 niveau d'ambiance) : une réponse
+isolée ou contradictoire ne déplace pas tout. Chaque note reste dans la plage
+de sa carte ; les poids restent à 100. Calcul déterministe, environ 0,1 s sur
+ordinateur.
+
+**Ce qui est proposé** (rien n'est écrit à ce stade) : les poids arrondis
+(somme 100), la note entière des types touchés par le jeu (carte répondue ou
+type présenté dans une paire), le niveau d'ambiance de 1 à 5, et la constance
+aux questions miroirs.
+
+## Simulation (étape 2)
+
+Des personnes virtuelles, dont on connaît les vraies préférences, répondent
+au jeu selon le modèle du moteur, avec du bruit : une carte sur sept répondue
+dans la plage voisine, 2 % de questions passées, et des choix plus ou moins
+nets (λ = 25 « nette », λ = 10 « hésitante »). Poids tirés autour des poids
+par défaut, notes uniformes de 5 à 95, ambiance de 1 à 5, budget, transport et
+distance variés. Mesure principale : sur 300 paires d'options jamais posées
+dans le jeu, le profil estimé désigne-t-il la même option que la vérité ?
+Relancer : `simuler(200, graine)` dans `simulation.ts`.
+
+| 200 profils | Profil par défaut | Cartes seules | Parcours complet |
+|---|---|---|---|
+| Choix prédits, personne nette | 73 % | 86 % | 89 % |
+| Choix prédits, personne hésitante | 73 % | 86 % | 87 % |
+| Écart moyen des notes (sur 100) | 22 | 9 | 9 |
+| Écart moyen des poids (points), nette | 7,7 | — | 6,3 |
+| Écart moyen des poids (points), hésitante | 7,8 | — | 7,6 |
+| Écart d'ambiance (niveaux), nette | 0,9 | — | 0,7 |
+
+Apport de chaque étape (personne nette) : cartes 85 % en 16 questions,
+départage +0, arbitrages +2 (28 questions), ambiance +1 (32), miroirs +0.
+Si l'on remplaçait par la vérité une partie du profil estimé : notes vraies
+93 %, poids vrais 93 %, ambiance vraie 89 %. L'erreur restante se partage
+donc entre notes et poids.
+
+Ce que la simulation a fait changer :
+- **quatre niveaux de carte au lieu de trois** : avec *Pas pour moi* /
+  *Ça me tente* / *J'adore*, l'écart des notes restait à 13 points et la
+  prédiction à 84 % ; le *Bof* les amène à 9 points et 89 % ;
+- **netteté supposée λ = 15** plutôt que 25 : aussi bon pour les personnes
+  nettes, meilleur pour les hésitantes ;
+- essayé puis abandonné : des arbitrages en échelle (question suivante plus
+  forte ou plus douce selon la réponse) ; aucun gain sur 400 profils, un peu
+  moins bien pour les personnes hésitantes.
+
+Limites, à garder en tête :
+- les personnes virtuelles répondent selon le modèle du moteur : la simulation
+  vérifie que la méthode retrouve un profil cohérent avec le moteur, pas que
+  les vraies personnes répondent ainsi. Seules les réponses réelles le diront ;
+- les poids s'apprennent peu : −1,4 point d'écart pour une personne nette,
+  presque rien pour une hésitante, et près d'un tiers des hésitants voient leurs poids
+  s'écarter de plus d'un point. À prendre en compte dans le récapitulatif
+  (étape 5) ;
+- deux questions miroirs ne suffisent pas à juger une personne : même avec
+  deux réponses concordantes, un quart des hésitants ont des poids dégradés.
+  Elles servent sur l'ensemble des joueurs ; un indice de confiance individuel
+  demandera plus de redondance, dans le temps (retours après événement).
 
 ## Illustrations à générer
 
@@ -216,13 +313,21 @@ Générés depuis `banque.ts`. Tous provisoires.
 
 ## Questions ouvertes
 
-- Valeurs des cartes seules (20 / 70 / 90) et pas des ajustements : à calibrer par la
-  simulation de l'étape 2 (des profils virtuels répondent selon le moteur ; on
-  vérifie qu'on retrouve leur profil, et en combien de réponses).
-- Sens exact de *Les deux me vont* (indifférence) et *Aucun des deux* (les deux
-  options sous un seuil acceptable) dans le calcul.
-- Ambiance : si AM1 reçoit *Aucun des deux* ou *Les deux*, pas d'affinage par AM2
-  ou AM3 dans la v1.
+- Netteté λ et zone d'indifférence : à recaler sur les premières réponses
+  réelles, par la même méthode appliquée à l'ensemble des joueurs (les miroirs
+  seuls distinguent mal une personne nette d'une hésitante : 55 % contre 52 %
+  de concordance en simulation, 94 % sans aucun bruit).
+- *Aucun des deux* ne compte pas dans la v1. Il pourrait signaler deux options
+  sous un seuil acceptable, donc abaisser les deux notes : à voir sur données
+  réelles.
+- Départage : aucun gain mesurable sur la prédiction ; il sert seulement à bien
+  choisir l'activité préférée des arbitrages. À garder, raccourcir ou retirer
+  selon les données réelles.
+- Poids : comment les présenter au récapitulatif, vu leur faible précision
+  (ne proposer qu'un changement net, ou les laisser à la page Profil).
+- Ambiance : si AM1 reçoit *Les deux*, l'intervalle est [2,5, 3,5] sans
+  affinage par AM2 ou AM3 ; s'il reçoit *Aucun des deux* ou *Passer*, AM4 et
+  AM5 partent de `social_level` actuel.
 - Sous-types et types personnalisés : hors v1, le moteur reprend déjà la note du
   type parent. Les données sont à nettoyer avant de les intégrer (doublons,
   emoji dans une clé, sous-type « Sport » rangé sous Sport).
@@ -231,8 +336,8 @@ Générés depuis `banque.ts`. Tous provisoires.
 
 ## Étapes de travail
 
-1. Banque de questions et correspondance avec le profil — *ce document*.
-2. Moteur de mise à jour et simulation par profils virtuels.
+1. Banque de questions et correspondance avec le profil — *fait*.
+2. Moteur de mise à jour et simulation par profils virtuels — *fait*.
 3. Stockage des réponses (table dédiée, SQL à exécuter) et route protégée.
 4. Écran de glisser dans l'appli, textes provisoires, boutons équivalents.
 5. Récapitulatif « avant → après » et écriture du profil.

@@ -29,10 +29,17 @@ import type { Niveau, Question, QuestionPaire } from './types'
 export const VERSION_BANQUE = 1
 
 /**
- * Note donnée à un type par une carte seule, avant affinage par les paires.
- * À ajuster d'après la simulation de l'étape 2 ; le neutre du profil est 50.
+ * Réponse à une carte seule : une plage de notes, et une note de départ.
+ *
+ * La réponse dit dans quelle plage se trouve la note, pas sa valeur exacte.
+ * Une note déjà dans la plage est donc gardée (elle a pu être réglée finement
+ * à la main) ; sinon, elle prend la valeur de départ. Les paires l'affinent
+ * ensuite, sans la sortir de sa plage. Une note de 50 compte comme jamais
+ * renseignée : c'est la valeur par défaut (un tiers des notes en base).
+ * Plages contiguës de 0 à 100, contrôlées par verifierBanque.
  */
-export const VALEURS_CARTE = { non: 20, oui: 70, adore: 90 } as const
+export const BANDES_CARTE = { non: [0, 30], bof: [30, 55], oui: [55, 80], adore: [80, 100] } as const
+export const VALEURS_CARTE = { non: 15, bof: 42, oui: 68, adore: 90 } as const
 
 /**
  * Valeurs prises par un attribut absent d'une situation. Identiques des deux
@@ -216,6 +223,10 @@ const AMBIANCE: QuestionPaire[] = [
     note: 'Comme AM4 avec la deuxième activité préférée : encadre le poids de l\u2019ambiance.' },
 ]
 
+function arbitrage(id: string): QuestionPaire {
+  return ARBITRAGES.find(q => q.id === id)!
+}
+
 // ─── Parcours complet ─────────────────────────────────────────────────────────
 
 export const QUESTIONS: Question[] = [
@@ -230,6 +241,6 @@ export const QUESTIONS: Question[] = [
   ...ARBITRAGES,
   ...AMBIANCE,
   // Étape 5 : deux questions déjà posées, côtés inversés.
-  miroir(ARBITRAGES[0], 'C1'),
-  miroir(ARBITRAGES[1], 'C2'),
+  miroir(arbitrage('AR1'), 'C1'),
+  miroir(arbitrage('AR2'), 'C2'),
 ]
