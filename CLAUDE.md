@@ -272,7 +272,12 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   savent seulement que l'organisateur paie (`budgetGlobalActif`), et le dépassement
   est signalé scénario par scénario (`exceedsBudget`). Le mode (chacun sa part, ou
   l'organisateur paie tout) se choisit à la création : le PATCH de l'événement refuse
-  d'en changer. Écarts dans l'autre sens, ou d'affichage :
+  d'en changer. **Compte** dans l'onglet Plus depuis le 22/12/2026 (déconnexion de ce
+  téléphone seulement, mot de passe, effacement du profil). « Supprimer mon compte »
+  (site) et « Effacer mon profil » (appli) n'effacent que le profil : compte, email,
+  groupes, réponses et historique d'équité restent, pour qu'un aller-retour ne remette
+  pas le Rᵢ à zéro. Une vraie suppression (droit à l'effacement) reste à décider.
+  Écarts dans l'autre sens, ou d'affichage :
   - budget et adresse de départ modifiables en phase Activités dans l'appli seulement
     (le site grise tout le formulaire dès la clôture des disponibilités) ;
   - section « Indisponible » et message « vous ne participez pas » dans l'appli

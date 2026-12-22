@@ -40,6 +40,17 @@ complète d'alignement site / appli ».
   (plafond, remplacé par un indicateur `exceedsBudget` par scénario) et celle
   des activités (ligne brute de l'événement) le laissaient lire dans les
   réponses JSON.
+- **Compte, dans l'onglet Plus** (22/12/2026) : adresse du compte,
+  déconnexion de ce téléphone seulement (le site, lui, ferme toutes les
+  sessions du compte), changement ou définition du mot de passe, effacement
+  du profil avec choix des repreneurs. L'appli l'appelle « Effacer mon
+  profil », pas « Supprimer mon compte » comme le site : le compte, les
+  groupes, les réponses et l'historique d'équité restent. Corrigé au passage
+  dans `/api/profile/delete` : la route refusait l'effacement dès qu'on
+  possédait un groupe ou un événement sans repreneur possible (6 comptes sur
+  33 le 22/12/2026), alors que le site laissait confirmer, sans message
+  d'erreur ; elle acceptait aussi n'importe quel compte comme repreneur ; et
+  elle laissait poids, niveau social et distance maximale tels quels.
 
 ## Manquant dans l'appli
 
@@ -104,10 +115,6 @@ complète d'alignement site / appli ».
 
 ### Compte et onglet Plus
 
-- **Se déconnecter** : aucun bouton dans l'appli.
-- Supprimer son compte, avec l'impact affiché (groupes et événements qui
-  resteraient sans propriétaire) : `/api/profile/deletion-impact` et
-  `/api/profile/delete`.
 - Mot de passe oublié : passe par les pages du site.
 - Liens vers Méthode, Science, FAQ, Confidentialité et le formulaire de
   retour (Tally) du site.

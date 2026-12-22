@@ -9,6 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { supprimerParcours } from '@/lib/question-engine/stockage'
+import { impactEffacement, verifierTransferts } from '@/lib/effacement-profil'
+import { DEFAULT_WEIGHTS } from '@/lib/iris/pareto-engine'
 
 // ─── DELETE /api/profile/delete ────────────────────────────────────────────────
 // Ne supprime jamais le compte ni son historique — réinitialise le profil
@@ -26,28 +28,23 @@ export async function DELETE(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  const { groupTransfers, eventTransfers } = await request.json().catch(() => ({ groupTransfers: [], eventTransfers: [] }))
+  const corps = await request.json().catch(() => ({}))
+  const groupTransfers = Array.isArray(corps?.groupTransfers) ? corps.groupTransfers : []
+  const eventTransfers = Array.isArray(corps?.eventTransfers) ? corps.eventTransfers : []
 
-  // Vérifie que tout ce qui nécessite un transfert en a bien un avant de continuer —
-  // pas question de laisser un groupe ou un événement orphelin.
-  const { data: ownedGroups } = await adminSupabase.from('groups').select('id').eq('owner_id', user.id)
-  const { data: ownedEvents } = await adminSupabase
-    .from('events').select('id').eq('created_by', user.id).is('cancelled_at', null).lt('phase', 7)
-
-  const transferredGroupIds = new Set((groupTransfers ?? []).map((t: { groupId: string }) => t.groupId))
-  const transferredEventIds = new Set((eventTransfers ?? []).map((t: { eventId: string }) => t.eventId))
-
-  const missingGroup = (ownedGroups ?? []).find(g => !transferredGroupIds.has(g.id))
-  const missingEvent = (ownedEvents ?? []).find(e => !transferredEventIds.has(e.id))
-  if (missingGroup || missingEvent) {
-    return NextResponse.json({ error: 'Certains groupes ou événements que tu possèdes n\'ont pas de transfert prévu.' }, { status: 400 })
-  }
+  // Chaque groupe ou événement qui a un repreneur possible doit en recevoir un,
+  // choisi parmi eux. Ceux qui n'en ont aucun (seul membre actif, invités hors
+  // groupe) restent à la personne : son compte n'est pas supprimé. Avant, la
+  // route refusait ce cas, que le site laissait pourtant confirmer : l'effacement
+  // échouait alors sans message.
+  const verifies = verifierTransferts(await impactEffacement(adminSupabase, user.id), groupTransfers, eventTransfers)
+  if ('erreur' in verifies) return NextResponse.json({ error: verifies.erreur }, { status: 400 })
 
   // Applique les transferts
-  for (const t of (groupTransfers ?? [])) {
+  for (const t of verifies.groupes) {
     await adminSupabase.from('groups').update({ owner_id: t.newOwnerId }).eq('id', t.groupId).eq('owner_id', user.id)
   }
-  for (const t of (eventTransfers ?? [])) {
+  for (const t of verifies.evenements) {
     await adminSupabase.from('events').update({ created_by: t.newOrganizerId }).eq('id', t.eventId).eq('created_by', user.id)
   }
 
@@ -73,6 +70,12 @@ export async function DELETE(request: Request) {
       zone:              null,
       transport:         null,
       budget:            null,
+      // Poids, niveau social et distance restaient ceux d'avant : ce sont aussi
+      // des préférences. Valeurs par défaut du moteur plutôt que null, le
+      // schéma de la table n'étant pas dans le dépôt.
+      weights:           DEFAULT_WEIGHTS,
+      social_level:      3,
+      distance_max:      15,
       onboarding_done:   false,
     })
     .eq('id', user.id)

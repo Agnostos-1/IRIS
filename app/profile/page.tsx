@@ -216,6 +216,7 @@ export default function ProfilePage() {
 
   const [deletingAccount, setDeletingAccount] = useState(false)
   const [deleteConfirm,   setDeleteConfirm]   = useState('')
+  const [deleteError,     setDeleteError]     = useState<string | null>(null)
   const [deleteStep, setDeleteStep] = useState<'loading' | 'transfer' | 'confirm'>('confirm')
   const [deletionImpact, setDeletionImpact] = useState<{
     groups: { id: string; name: string; candidates: { id: string; displayName: string }[] }[]
@@ -261,6 +262,10 @@ export default function ProfilePage() {
       const supabase = createClient()
       await supabase.auth.signOut()
       router.push('/')
+    } else {
+      // Avant, un refus du serveur ne montrait rien : le bouton semblait inerte.
+      const data = await res.json().catch(() => ({}))
+      setDeleteError(data.error ?? `La suppression a échoué (${res.status}).`)
     }
   }
 
@@ -981,7 +986,7 @@ export default function ProfilePage() {
                       {g.candidates.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                     </select>
                   ) : (
-                    <p style={{ fontSize: 12, color: '#991B1B', margin: 0 }}>Aucun autre membre actif — ce groupe restera sans propriétaire.</p>
+                    <p style={{ fontSize: 12, color: '#64748B', margin: 0 }}>Aucun autre membre actif : tu en restes propriétaire.</p>
                   )}
                 </div>
               ))}
@@ -997,7 +1002,7 @@ export default function ProfilePage() {
                       {ev.candidates.map(c => <option key={c.id} value={c.id}>{c.displayName}</option>)}
                     </select>
                   ) : (
-                    <p style={{ fontSize: 12, color: '#991B1B', margin: 0 }}>Aucun autre participant — cet événement restera sans organisateur.</p>
+                    <p style={{ fontSize: 12, color: '#64748B', margin: 0 }}>Personne ne peut le reprendre : tu en restes l&apos;organisateur.</p>
                   )}
                 </div>
               ))}
@@ -1076,6 +1081,9 @@ export default function ProfilePage() {
                   Confirmer la suppression
                 </button>
               </div>
+              {deleteError && (
+                <p style={{ fontSize: 12, color: '#991B1B', margin: '10px 0 0' }}>{deleteError}</p>
+              )}
             </div>
           )}
         </section>
