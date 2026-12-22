@@ -26,6 +26,8 @@ export type TypePrefereGroupe = {
 
 export type DonneesActivites = {
   evenement: { id: string; name: string; phase: number; createdBy: string }
+  /** Après la clôture des disponibilités, seuls les participants proposent. */
+  jeParticipe: boolean
   activites: Activite[]
   typesPreferes: TypePrefereGroupe[]
   nbParticipants: number
@@ -76,6 +78,8 @@ export async function chargerActivites(evenementId: string): Promise<DonneesActi
       phase: d.event.phase,
       createdBy: d.event.created_by,
     },
+    // Absent d'une ancienne réponse du serveur : on suppose « participant ».
+    jeParticipe: (d.myParticipation ?? 'participant') === 'participant',
     activites: d.activities ?? [],
     typesPreferes: d.groupTopTypes ?? [],
     nbParticipants: d.participantCount ?? 0,

@@ -8,6 +8,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
+import { figerFiltre, lireFinalistes, oublierFinalistes } from '@/lib/iris/vote-finalists'
 import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
 
 // ─── GET /api/events/[id]/scenarios ──────────────────────────────────────────
@@ -151,7 +153,7 @@ export async function PATCH(
 
   const body = await req.json()
 
-  const { data: event } = await adminSupabase.from('events').select('created_by, phase').eq('id', eventId).single()
+  const { data: event } = await adminSupabase.from('events').select(`${COLONNES_FILTRE}, created_by, phase`).eq('id', eventId).single()
   if (!event)                       return NextResponse.json({ error: 'Introuvable' },  { status: 404 })
   if (event.created_by !== user.id) return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
 
@@ -162,27 +164,68 @@ export async function PATCH(
     if (event.phase !== PHASE_SCENARIOS) {
       return NextResponse.json({ error: refusValidation(event.phase) }, { status: 409 })
     }
+    // La liste est arrêtée : le filtre est calculé maintenant et figé, avant
+    // que quiconque voie un score. Plus rien ne le recalcule ensuite.
+    let calcul
+    try {
+      calcul = await calculerFiltre(adminSupabase, event)
+    } catch (e) {
+      return NextResponse.json({ error: e instanceof Error ? e.message : 'Impossible de calculer le filtre.' }, { status: 500 })
+    }
     const { data: modifie, error } = await adminSupabase.from('events')
       .update({ phase: 5, updated_at: new Date().toISOString() })
       .eq('id', eventId).eq('phase', PHASE_SCENARIOS)
       .select('id')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     if (!modifie?.length) return NextResponse.json({ error: AVANCE_ENTRE_TEMPS }, { status: 409 })
+    // Écrit seulement par la requête qui a fait passer l'événement en phase 5 :
+    // une validation concurrente perdue ne touche à rien (elle aurait sinon pu
+    // écraser une version déjà affichée, voire déjà soumise au vote). Entre la
+    // phase et l'écriture, un seul aller-retour : tout calcul paresseux lancé
+    // entre-temps arrive après, et n'écrase pas.
+    try {
+      await figerFiltre(adminSupabase, eventId, calcul.result, calcul.totalScenarios)
+    } catch (e) {
+      // L'événement est en phase 5 sans version figée à jour : on efface toute
+      // version d'un tour précédent, pour que le premier affichage la calcule.
+      console.error('[scenarios] filtre non figé à la validation', e)
+      await oublierFinalistes(adminSupabase, eventId).catch(console.error)
+    }
     return NextResponse.json({ ok: true, phase: 5 })
   }
 
   if (body.action === 'revert_to_activities') {
-    // Depuis le filtre aussi : quand aucun finaliste ne reste, c'est la
-    // seule issue. Plus après : le vote a commencé.
+    // Depuis le filtre, seulement s'il ne reste aucun finaliste : une fois les
+    // scores visibles, on ne revient plus en arrière parce qu'ils déplaisent.
+    // Plus du tout après : le vote a commencé.
     if (!PHASES_RETOUR_POSSIBLE.includes(event.phase)) {
       return NextResponse.json({ error: refusRetour(event.phase) }, { status: 409 })
     }
+    if (event.phase === PHASE_FILTRE) {
+      let finalistes: number
+      try {
+        const fige = await lireFinalistes(adminSupabase, eventId)
+        // Validé avant cette règle : pas de version figée, on recalcule.
+        finalistes = fige ? fige.finalists.length : (await calculerFiltre(adminSupabase, event)).result.finalists.length
+      } catch (e) {
+        return NextResponse.json({ error: e instanceof Error ? e.message : 'Filtre introuvable.' }, { status: 500 })
+      }
+      if (finalistes > 0) {
+        return NextResponse.json({
+          error: 'Des finalistes ont été retenus : on ne revient plus aux activités. Le vote peut s’ouvrir, ou le scénario être retenu.',
+        }, { status: 409 })
+      }
+    }
     const { data: modifie, error } = await adminSupabase.from('events')
       .update({ phase: 3, updated_at: new Date().toISOString() })
-      .eq('id', eventId).in('phase', PHASES_RETOUR_POSSIBLE)
+      .eq('id', eventId).eq('phase', event.phase)
       .select('id')
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     if (!modifie?.length) return NextResponse.json({ error: AVANCE_ENTRE_TEMPS }, { status: 409 })
+    // Le prochain tour figera son propre filtre. Une version restée en place
+    // serait sans effet (remplacée à la prochaine validation, jamais servie
+    // avant la phase 5) : un échec ici n'empêche pas le retour.
+    await oublierFinalistes(adminSupabase, eventId).catch(e => console.error('Filtre figé non effacé :', e))
     return NextResponse.json({ ok: true, phase: 3 })
   }
 
@@ -190,6 +233,7 @@ export async function PATCH(
 }
 
 const PHASE_SCENARIOS = 4
+const PHASE_FILTRE = 5
 const PHASES_RETOUR_POSSIBLE = [4, 5]
 const AVANCE_ENTRE_TEMPS = 'L\u2019événement a avancé entre-temps. Rechargez la page.'
 

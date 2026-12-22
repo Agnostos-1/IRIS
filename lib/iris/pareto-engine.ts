@@ -451,7 +451,9 @@ export interface FinalisteFige {
     'id' | 'date' | 'dayLabel' | 'activities' | 'timeline'
     | 'windowStart' | 'windowEnd' | 'totalCost' | 'totalTimeMinutes' | 'totalWaitMinutes'>
   groupScore: number
-  perUser: Pick<UserScenarioUtility, 'userId' | 'uPrime' | 'ri' | 'fB' | 'fS' | 'fD'>[]
+  // Le détail complet (activités, poids, distance…) sert à l'écran du filtre ;
+  // les versions figées avant lui ne portent que les six premiers champs.
+  perUser: (Pick<UserScenarioUtility, 'userId' | 'uPrime' | 'ri' | 'fB' | 'fS' | 'fD'> & Partial<UserScenarioUtility>)[]
 }
 
 /**

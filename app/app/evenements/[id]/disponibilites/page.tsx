@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../../_components/Ecran'
+import { PHASE_DISPONIBILITES_CLOSES } from '../../../_lib/participation'
 import {
   PROBA_DEFAUT, PROBA_MAX, PROBA_MIN, PROBA_PAS, STATUTS,
   enregistrerDisponibilites, scoreDate,
@@ -34,7 +35,12 @@ type LigneParticipant = {
 type Etat =
   | { nom: 'chargement' }
   | { nom: 'erreur'; message: string }
-  | { nom: 'pret'; nomEvenement: string; dates: { date: string; label: string }[]; participants: LigneParticipant[] }
+  | {
+      nom: 'pret'; nomEvenement: string; dates: { date: string; label: string }[]; participants: LigneParticipant[]
+      /** Disponibilités closes : la date est fixée, plus aucune réponse n'est acceptée. */
+      closes: boolean
+      dateRetenue: string | null
+    }
 
 type Envoi = { nom: 'repos' } | { nom: 'encours' } | { nom: 'fait' } | { nom: 'echec'; message: string }
 
@@ -80,7 +86,11 @@ export default function DisponibilitesApp() {
         startAddress: moi?.startAddress ?? null,
         submitted: moi?.submitted ?? false,
       })
-      setEtat({ nom: 'pret', nomEvenement: d.event.name, dates, participants })
+      setEtat({
+        nom: 'pret', nomEvenement: d.event.name, dates, participants,
+        closes: (d.event.phase ?? 0) >= PHASE_DISPONIBILITES_CLOSES,
+        dateRetenue: d.event.selectedDate ?? null,
+      })
     } catch (e) {
       setEtat({
         nom: 'erreur',
@@ -175,7 +185,11 @@ export default function DisponibilitesApp() {
         </Carte>
       )}
 
-      {etat.nom === 'pret' && dispos && (
+      {etat.nom === 'pret' && dispos && etat.closes && (
+        <Recapitulatif dates={etat.dates} dispos={dispos} dateRetenue={etat.dateRetenue} />
+      )}
+
+      {etat.nom === 'pret' && dispos && !etat.closes && (
         <>
           <p style={{
             fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
@@ -297,6 +311,58 @@ export default function DisponibilitesApp() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** Après la clôture : mes réponses, en lecture seule. */
+function Recapitulatif({
+  dates, dispos, dateRetenue,
+}: {
+  dates: { date: string; label: string }[]
+  dispos: MesDisponibilites
+  dateRetenue: string | null
+}) {
+  return (
+    <div style={{ display: 'grid', gap: 'var(--app-space-3)', paddingBottom: 'var(--app-space-8)' }}>
+      <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+        <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
+          Les disponibilités sont closes : la date a été fixée. Vos réponses ne
+          peuvent plus être modifiées.
+        </span>
+      </Carte>
+      {dates.map(d => {
+        const statut = dispos.statuses[d.date]
+        const option = STATUTS.find(s => s.valeur === statut)
+        const retenue = d.date === dateRetenue
+        return (
+          <Carte key={d.date} style={{
+            padding: 'var(--app-space-4)',
+            borderColor: retenue ? 'var(--app-primary)' : 'var(--app-border)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--app-space-3)' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 'var(--app-text-sm)', fontWeight: 700, color: 'var(--app-text)', overflowWrap: 'anywhere' }}>
+                  {d.label}
+                </div>
+                {retenue && (
+                  <div style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-primary)', fontWeight: 700, marginTop: 2 }}>
+                    Date retenue
+                  </div>
+                )}
+              </div>
+              <span style={{
+                flexShrink: 0, fontSize: 'var(--app-text-xs)', fontWeight: 700,
+                color: option?.couleur ?? 'var(--app-text-dim)',
+                background: option?.fond ?? 'var(--app-surface-2)',
+                padding: '4px 10px', borderRadius: 'var(--app-radius-full)',
+              }}>
+                {option ? option.libelle : 'Pas de réponse'}
+              </span>
+            </div>
+          </Carte>
+        )
+      })}
     </div>
   )
 }

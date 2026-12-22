@@ -9,6 +9,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { dateRetenueDe, participation, PHASE_DISPONIBILITES_CLOSES, type LigneDisponibilite } from '@/lib/iris/participation'
 
 // Liste les événements auxquels j'ai pris part d'une façon ou d'une autre — organisé,
 // membre d'un groupe lié, invité nommément, ou extra par email — pour le sélecteur
@@ -59,6 +60,17 @@ export async function GET(req: Request) {
     return false
   }).slice(0, 30)
 
+  // Mes réponses, pour les événements dont les disponibilités sont closes :
+  // ceux auxquels je ne participe plus sont rangés à part dans l'application.
+  const closIds = events.filter(e => (e.phase ?? 0) >= PHASE_DISPONIBILITES_CLOSES).map(e => e.id)
+  const { data: mesLignes } = closIds.length > 0
+    ? await adminSupabase.from('availabilities').select('event_id, date, status').eq('user_id', user.id).in('event_id', closIds)
+    : { data: [] }
+  const lignesParEvenement = new Map<string, LigneDisponibilite[]>()
+  for (const l of (mesLignes ?? []) as (LigneDisponibilite & { event_id: string })[]) {
+    lignesParEvenement.set(l.event_id, [...(lignesParEvenement.get(l.event_id) ?? []), l])
+  }
+
   const results = events.map(e => {
     const selectedDate = e.selected_date as { date?: string; label?: string } | null
     const firstProposed = Array.isArray(e.proposed_dates) && e.proposed_dates.length > 0
@@ -72,6 +84,12 @@ export async function GET(req: Request) {
       // Ajouté pour la liste de l'application : la phase est le repère central
       // d'IRIS. Le sélecteur de duplication, seul autre consommateur, l'ignore.
       phase:     (e.phase as number) ?? 0,
+      participation: participation({
+        phase: (e.phase as number) ?? 0,
+        organisateur: e.created_by === user.id,
+        dateRetenue: dateRetenueDe(e.selected_date),
+        lignes: lignesParEvenement.get(e.id) ?? [],
+      }),
     }
   })
 

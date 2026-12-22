@@ -8,9 +8,10 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
-import { computeParetoResult, computeFairnessCoefficients, persistWinningScenario, FinalisteFige, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
-import { figerFinalistes, lireFinalistes, oublierFinalistes, FinalistesFiges } from '@/lib/iris/vote-finalists'
+import type { DateObj } from '@/lib/iris/scenario-engine'
+import { persistWinningScenario, FinalisteFige, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
+import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
+import { figerFiltre, lireFinalistes, oublierFinalistes, FinalistesFiges } from '@/lib/iris/vote-finalists'
 import { computeCondorcetWinner } from '@/lib/iris/condorcet'
 
 const NONE_OPTION = 'NONE'
@@ -56,89 +57,6 @@ function computeDeadlineProgress(voteStartedAt: string | null, eventDate: string
   return { progressPct: pct, isExpired: pct >= 100, deadlineISO: new Date(deadline).toISOString() }
 }
 
-// ─── Récupère toutes les données nécessaires (event, activités, profils, dispos, scénarios) ──
-
-async function loadEventAndScenarios(adminSupabase: ReturnType<typeof createAdminClient>, eventId: string) {
-  const { data: event } = await adminSupabase
-    .from('events')
-    .select('id, name, phase, proposed_dates, group_id, group_ids, budget_global, budget_overrun_pct, budget_visible, invited_member_ids, created_by, selected_date, vote_started_at, winning_scenario_snapshot')
-    .eq('id', eventId)
-    .single()
-  if (!event) return null
-
-  const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
-  const groupIds: string[] = event.group_ids ?? []
-  const { data: groupMembers } = groupIds.length > 0
-    ? await adminSupabase.from('group_members').select('user_id').in('group_id', groupIds)
-    : { data: [] }
-  const baseMemberIds = event.invited_member_ids?.length
-    ? event.invited_member_ids
-    : [...new Set((groupMembers ?? []).map((m: { user_id: string }) => m.user_id))]
-
-  // Ajoute les "extras" invités uniquement par lien, sans groupe, ayant soumis une disponibilité.
-  const { data: extraAvailRows } = await adminSupabase
-    .from('availabilities')
-    .select('user_id')
-    .eq('event_id', eventId)
-    .neq('date', '1970-01-01')
-  const extraIds = [...new Set((extraAvailRows ?? []).map(r => r.user_id))].filter(uid => !baseMemberIds.includes(uid))
-  const memberIds = [...baseMemberIds, ...extraIds]
-
-  const { data: profiles } = memberIds.length > 0
-    ? await adminSupabase
-        .from('users')
-        .select('id, display_name, home_lat, home_lng, transport, distance_max, budget, social_level, weights, hard_constraints, activity_prefs')
-        .in('id', memberIds)
-    : { data: [] }
-
-  const { data: availabilities } = memberIds.length > 0
-    ? await adminSupabase
-        .from('availabilities')
-        .select('user_id, date, status, probability, slot_start, slot_end, budget_personal, start_lat, start_lng, constraint_overrides')
-        .eq('event_id', eventId)
-        .in('user_id', memberIds)
-    : { data: [] }
-
-  const avails = (availabilities ?? []).filter(a => a.date !== '1970-01-01') as DBAvailability[]
-
-  // Adresse de départ alternative pour CET événement, si renseignée — remplace celle
-  // du profil pour le calcul de distance, sans jamais modifier le profil permanent.
-  const startOverrideByUser = new Map<string, { lat: number; lng: number }>()
-  for (const row of (availabilities ?? [])) {
-    if (row.start_lat != null && row.start_lng != null) {
-      startOverrideByUser.set(row.user_id, { lat: row.start_lat, lng: row.start_lng })
-    }
-  }
-  const users = (profiles ?? []).map(p => {
-    const override = startOverrideByUser.get(p.id)
-    return override ? { ...p, home_lat: override.lat, home_lng: override.lng } : p
-  }) as DBUser[]
-
-  const selectedDate = event.selected_date as DateObj | null
-  const rawDates: DateObj[] = selectedDate
-    ? [selectedDate]
-    : Array.isArray(event.proposed_dates)
-      ? event.proposed_dates.map((d: string | DateObj) => typeof d === 'string' ? { date: d } : d)
-      : []
-
-  const { scenarios } = generateEventScenarios({
-    rawDates,
-    activities:   (activities ?? []) as DBActivity[],
-    users,
-    avails,
-    budgetGlobal: event.budget_global,
-  })
-
-  const effectiveGroupIdsForRi = groupIds.length ? groupIds : (event.group_id ? [event.group_id] : [])
-  const riMap = await computeFairnessCoefficients(adminSupabase, effectiveGroupIdsForRi, memberIds)
-  const budgetGlobalParam = event.budget_global != null
-    ? { amount: event.budget_global, overrunPct: event.budget_overrun_pct ?? 0 }
-    : null
-  const result = computeParetoResult(scenarios, riMap, budgetGlobalParam)
-
-  return { event, result, selectedDate }
-}
-
 const PHASE_VOTE = 6
 
 async function chargerEvenement(adminSupabase: ReturnType<typeof createAdminClient>, eventId: string) {
@@ -150,18 +68,20 @@ async function chargerEvenement(adminSupabase: ReturnType<typeof createAdminClie
   return event
 }
 
-// Les finalistes du vote en cours : ceux figés à son ouverture. Un vote ouvert
-// avant que les finalistes soient figés n'en a pas : ils le sont au premier
-// passage, d'après le calcul du moment — et ne bougent plus ensuite.
+// Les finalistes du vote en cours : ceux figés à la validation des scénarios.
+// Un vote ouvert avant cette règle peut ne pas en avoir : ils le sont au
+// premier passage, d'après le calcul du moment — et ne bougent plus ensuite.
 async function finalistesDuVote(adminSupabase: ReturnType<typeof createAdminClient>, eventId: string): Promise<FinalistesFiges> {
+  const vide: FinalistesFiges = { voterIds: [], finalists: [], frozenAt: '', evaluation: null }
   const figes = await lireFinalistes(adminSupabase, eventId)
   if (figes) return figes
-  const calcul = await loadEventAndScenarios(adminSupabase, eventId)
-  const finalists = calcul?.result.finalists ?? []
-  if (finalists.length === 0) return { voterIds: [], finalists: [], frozenAt: '' }
-  await figerFinalistes(adminSupabase, eventId, finalists, { seulementSiAbsent: true })
+  const { data: event } = await adminSupabase.from('events').select(COLONNES_FILTRE).eq('id', eventId).single()
+  if (!event) return vide
+  const { result, totalScenarios } = await calculerFiltre(adminSupabase, event)
+  if (result.finalists.length === 0) return vide
+  await figerFiltre(adminSupabase, eventId, result, totalScenarios, { seulementSiAbsent: true })
   // Relu : si deux passages simultanés ont figé, c'est la version stockée qui fait foi.
-  return (await lireFinalistes(adminSupabase, eventId)) ?? { voterIds: [], finalists: [], frozenAt: '' }
+  return (await lireFinalistes(adminSupabase, eventId)) ?? vide
 }
 
 // ─── Tally : calcule le vainqueur et persiste le résultat ─────────────────────
@@ -179,13 +99,16 @@ async function tally(
   )
   candidateLabels[NONE_OPTION] = 'Aucun de ces scénarios'
 
-  const { data: existingVotes } = await adminSupabase
+  const { data: tousLesVotes } = await adminSupabase
     .from('votes')
     .select('user_id, ranking')
     .eq('event_id', eventId)
+  // Seuls les votants figés comptent : un bulletin d'une autre personne (déposé
+  // avant que le vote ne le refuse) ne pèse pas sur le résultat.
+  const existingVotes = (tousLesVotes ?? []).filter(v => activeUserIds.includes(v.user_id))
 
-  const votedIds = new Set((existingVotes ?? []).map(v => v.user_id))
-  const rankings: string[][] = (existingVotes ?? []).map(v => v.ranking as string[])
+  const votedIds = new Set(existingVotes.map(v => v.user_id))
+  const rankings: string[][] = existingVotes.map(v => v.ranking as string[])
 
   // Complète avec un classement par défaut pour les non-votants (leur propre utilité, NONE en dernier)
   const defaultRows: { event_id: string; user_id: string; ranking: string[]; is_default: boolean }[] = []
@@ -286,8 +209,11 @@ export async function GET(
   const activeUserIds = figes.voterIds
   const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
 
-  const { data: existingVotes } = await adminSupabase.from('votes').select('user_id, ranking, is_default').eq('event_id', eventId)
-  const votedCount = new Set((existingVotes ?? []).map(v => v.user_id)).size
+  const { data: tousLesVotes } = await adminSupabase.from('votes').select('user_id, ranking, is_default').eq('event_id', eventId)
+  // Seuls les votants figés comptent, sinon un bulletin extérieur pouvait
+  // clore le vote avant que tous les participants aient voté.
+  const existingVotes = (tousLesVotes ?? []).filter(v => activeUserIds.includes(v.user_id))
+  const votedCount = new Set(existingVotes.map(v => v.user_id)).size
   const totalParticipants = activeUserIds.length
 
   const { progressPct, isExpired, deadlineISO } = computeDeadlineProgress(
@@ -306,13 +232,15 @@ export async function GET(
     }
   }
 
-  const myVote = (existingVotes ?? []).find(v => v.user_id === user.id)
+  const myVote = existingVotes.find(v => v.user_id === user.id)
 
   const candidatesForClient = finalists.map(f => {
     const mine = f.perUser.find(u => u.userId === user.id)
     return {
       id:               f.scenario.id,
+      date:             f.scenario.date,
       dayLabel:         f.scenario.dayLabel,
+      participantCount: f.perUser.length,
       activities:       f.scenario.activities,
       timeline:         f.scenario.timeline,
       windowStart:      f.scenario.windowStart,
@@ -330,6 +258,7 @@ export async function GET(
     event: { id: event.id, name: event.name, phase: event.phase, created_by: event.created_by },
     candidates: candidatesForClient,
     myRanking: myVote ? myVote.ranking : null,
+    canVote: activeUserIds.includes(user.id),
     progress: { votedCount, totalParticipants, progressPct, isExpired, deadlineISO },
     currentUserId: user.id,
   })
@@ -368,6 +297,10 @@ export async function POST(
   }
   const finalists = figes.finalists
 
+  if (!figes.voterIds.includes(user.id)) {
+    return NextResponse.json({ error: 'Vous ne faites pas partie des participants de ce vote.' }, { status: 403 })
+  }
+
   const validIds = new Set([...finalists.map(f => f.scenario.id), NONE_OPTION])
   if (ranking.length !== validIds.size || !ranking.every(id => validIds.has(id))) {
     return NextResponse.json({ error: 'Le classement ne correspond pas aux scénarios proposés.' }, { status: 400 })
@@ -384,7 +317,7 @@ export async function POST(
   const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
 
   const { data: existingVotes } = await adminSupabase.from('votes').select('user_id').eq('event_id', eventId)
-  const votedCount = new Set((existingVotes ?? []).map(v => v.user_id)).size
+  const votedCount = new Set((existingVotes ?? []).map(v => v.user_id).filter(uid => activeUserIds.includes(uid))).size
 
   if (activeUserIds.length > 0 && votedCount >= activeUserIds.length) {
     try {

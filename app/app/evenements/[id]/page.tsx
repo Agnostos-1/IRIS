@@ -16,7 +16,9 @@ import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
 import { PHASE_FILTRE } from '../../_lib/filtre'
+import { PHASE_VOTE } from '../../_lib/vote'
 import { PHASE_SCENARIOS } from '../../_lib/scenarios'
+import { PHASE_DISPONIBILITES_CLOSES, type Participation } from '../../_lib/participation'
 
 type DateProposee = string | { date?: string; label?: string; startTime?: string; endTime?: string }
 
@@ -37,6 +39,8 @@ type Evenement = {
   revealAfterSubmit: boolean
   budgetGlobal: number | null
   budgetOverrunPct: number
+  /** Après la clôture des disponibilités : est-ce que je participe encore ? */
+  myParticipation?: Participation
 }
 
 type Disponibilite = {
@@ -163,6 +167,11 @@ function Contenu({
   // Par défaut, seul l'organisateur invite. Il peut ouvrir ce droit à tous.
   const jePeuxInviter = jeSuisOrganisateur || evenement.openInvite
 
+  // Après la clôture, seuls ceux disponibles à la date retenue participent.
+  const jeParticipe = (evenement.myParticipation ?? 'participant') === 'participant'
+  const dispoOuvertes = evenement.phase < PHASE_DISPONIBILITES_CLOSES
+  const actif = !evenement.cancelledAt
+
   return (
     <>
       <header style={{ marginBottom: 'var(--app-space-5)' }}>
@@ -224,6 +233,16 @@ function Contenu({
         </Carte>
       )}
 
+      {actif && !jeParticipe && (
+        <Carte style={{ marginBottom: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+          <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
+            {evenement.myParticipation === 'sansReponse'
+              ? 'Vous ne participez pas à cet événement : vous n\u2019aviez pas répondu avant la clôture des disponibilités. Vous pouvez suivre son déroulement.'
+              : 'Vous ne participez pas à cet événement : vous n\u2019étiez pas disponible à la date retenue. Vous pouvez suivre son déroulement.'}
+          </span>
+        </Carte>
+      )}
+
       <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
 
         {evenement.description && (
@@ -256,7 +275,7 @@ function Contenu({
                   flexShrink: 0, fontSize: 'var(--app-text-xs)',
                   color: d.submitted ? 'var(--app-success)' : 'var(--app-text-dim)',
                 }}>
-                  {d.submitted ? 'Répondu' : 'En attente'}
+                  {d.submitted ? 'Répondu' : dispoOuvertes ? 'En attente' : 'Sans réponse'}
                 </span>
               </div>
             ))}
@@ -268,67 +287,37 @@ function Contenu({
           </div>
         </Bloc>
 
-        {evenement.proposedDates.length > 0 && !evenement.cancelledAt && (
-          <Link
-            href={`/app/evenements/${evenement.id}/disponibilites`}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              minHeight: 52, borderRadius: 'var(--app-radius)',
-              background: jAiRepondu ? 'transparent' : 'var(--app-grad)',
-              border: jAiRepondu ? '1.5px solid var(--app-border-strong)' : 'none',
-              color: jAiRepondu ? 'var(--app-text)' : 'var(--app-on-primary)',
-              fontSize: 'var(--app-text-sm)', fontWeight: 700,
-              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
-            }}
-          >
+        {/* Répondre n'a de sens qu'avant la clôture : le serveur refuse ensuite. */}
+        {evenement.proposedDates.length > 0 && actif && dispoOuvertes && (
+          <LienAction href={`/app/evenements/${evenement.id}/disponibilites`} principal={!jAiRepondu}>
             {jAiRepondu ? 'Modifier mes disponibilités' : 'Indiquer mes disponibilités'}
-          </Link>
+          </LienAction>
         )}
 
-        {!evenement.cancelledAt && (
-          <Link
-            href={`/app/evenements/${evenement.id}/activites`}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              minHeight: 48, borderRadius: 'var(--app-radius)',
-              border: '1.5px solid var(--app-border-strong)',
-              background: 'transparent', color: 'var(--app-text)',
-              fontSize: 'var(--app-text-sm)', fontWeight: 700,
-              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
-            }}
-          >
+        {actif && (
+          <LienAction href={`/app/evenements/${evenement.id}/activites`}>
             Voir les activités proposées
-          </Link>
+          </LienAction>
         )}
 
-        {evenement.phase === PHASE_SCENARIOS && !evenement.cancelledAt && (
-          <Link
-            href={`/app/evenements/${evenement.id}/scenarios`}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              minHeight: 52, borderRadius: 'var(--app-radius)',
-              background: 'var(--app-grad)', color: 'var(--app-on-primary)',
-              fontSize: 'var(--app-text-sm)', fontWeight: 700,
-              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
-            }}
-          >
+        {evenement.phase === PHASE_SCENARIOS && actif && (
+          <LienAction href={`/app/evenements/${evenement.id}/scenarios`} principal>
             Voir les scénarios possibles
-          </Link>
+          </LienAction>
         )}
 
-        {evenement.phase === PHASE_FILTRE && !evenement.cancelledAt && (
-          <Link
-            href={`/app/evenements/${evenement.id}/filtre`}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              minHeight: 52, borderRadius: 'var(--app-radius)',
-              background: 'var(--app-grad)', color: 'var(--app-on-primary)',
-              fontSize: 'var(--app-text-sm)', fontWeight: 700,
-              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
-            }}
-          >
-            Voir les finalistes
-          </Link>
+        {evenement.phase === PHASE_VOTE && actif && (
+          <LienAction href={`/app/evenements/${evenement.id}/vote`} principal={jeParticipe}>
+            {jeParticipe ? 'Voter' : 'Suivre le vote'}
+          </LienAction>
+        )}
+
+        {/* Le filtre reste consultable après l'ouverture du vote et la fin :
+            ses chiffres sont figés depuis la validation des scénarios. */}
+        {evenement.phase >= PHASE_FILTRE && actif && (
+          <LienAction href={`/app/evenements/${evenement.id}/filtre`} principal={evenement.phase === PHASE_FILTRE}>
+            {evenement.phase === PHASE_FILTRE ? 'Voir les finalistes' : 'Voir le filtre d\u2019équité'}
+          </LienAction>
         )}
 
         {evenement.proposedDates.length > 0 && (
@@ -416,6 +405,26 @@ function Contenu({
         )}
       </div>
     </>
+  )
+}
+
+/** Bouton de navigation pleine largeur : plein pour l'action attendue, contour sinon. */
+function LienAction({ href, principal = false, children }: { href: string; principal?: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+        minHeight: principal ? 52 : 48, borderRadius: 'var(--app-radius)',
+        background: principal ? 'var(--app-grad)' : 'transparent',
+        border: principal ? 'none' : '1.5px solid var(--app-border-strong)',
+        color: principal ? 'var(--app-on-primary)' : 'var(--app-text)',
+        fontSize: 'var(--app-text-sm)', fontWeight: 700,
+        textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      {children}
+    </Link>
   )
 }
 

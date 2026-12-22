@@ -109,7 +109,6 @@ export default function FiltreApp() {
 
 function Contenu({ donnees }: { donnees: DonneesFiltre }) {
   const { evenement, scenarios, finalistes, meta, budget, monRi } = donnees
-  const jeSuisOrganisateur = evenement.createdBy === donnees.utilisateurCourant
   const enCours = evenement.phase === PHASE_FILTRE
 
   return (
@@ -145,19 +144,11 @@ function Contenu({ donnees }: { donnees: DonneesFiltre }) {
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-3)', paddingBottom: 'var(--app-space-8)' }}>
-        {!enCours && (
-          <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
-            <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-              {/* Le serveur recalcule tout à chaque affichage : une fois l'étape
-                  passée, un Rᵢ ou un profil modifié depuis change les chiffres. */}
-              {evenement.phase < PHASE_FILTRE
-                ? 'Aperçu : les finalistes seront arrêtés à la validation des scénarios.'
-                : `${evenement.phase === PHASE_FILTRE + 1
-                  ? 'Cette étape est passée : le vote est ouvert. Il se fait sur le site pour l\u2019instant.'
-                  : 'Cette étape est passée : l\u2019événement est terminé.'} Les chiffres sont recalculés aujourd\u2019hui et peuvent différer de ceux du moment.`}
-            </span>
-          </Carte>
-        )}
+        <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+          <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
+            {avisEtape(evenement.phase, donnees.figeLe, donnees.recalcule)}
+          </span>
+        </Carte>
 
         <Carte style={{
           padding: 'var(--app-space-4)',
@@ -193,7 +184,7 @@ function Contenu({ donnees }: { donnees: DonneesFiltre }) {
 
         {scenarios.length > 1 && <Positionnement scenarios={scenarios} meta={meta} />}
 
-        {enCours && jeSuisOrganisateur && (
+        {enCours && (donnees.peutPoursuivre || donnees.peutRevenir) && (
           <Poursuite
             evenementId={evenement.id}
             finalistes={finalistes}
@@ -201,19 +192,38 @@ function Contenu({ donnees }: { donnees: DonneesFiltre }) {
           />
         )}
 
-        {enCours && !jeSuisOrganisateur && finalistes.length > 0 && (
+        {enCours && !donnees.peutPoursuivre && !donnees.peutRevenir && (
           <p style={{
             fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
             margin: 0, lineHeight: 1.6, textAlign: 'center',
           }}>
-            {meta.isDirectWinner
-              ? 'L\u2019organisateur va valider ce scénario.'
-              : 'L\u2019organisateur va ouvrir le vote entre ces finalistes.'}
+            {finalistes.length === 0
+              ? 'Aucun finaliste : l\u2019organisateur peut rouvrir les activités.'
+              : 'Seuls les participants de l\u2019événement peuvent ouvrir le vote ou retenir le scénario.'}
           </p>
         )}
       </div>
     </>
   )
+}
+
+/**
+ * Ce que valent les chiffres affichés. Depuis que le filtre est figé à la
+ * validation des scénarios, ils ne bougent plus ; seuls les événements validés
+ * avant sont recalculés.
+ */
+function avisEtape(phase: number, figeLe: string | null, recalcule: boolean): string {
+  const etape = phase === PHASE_FILTRE ? ''
+    : phase === PHASE_FILTRE + 1 ? 'Cette étape est passée : le vote est ouvert. '
+    : 'Cette étape est passée : l\u2019événement est terminé. '
+  if (recalcule) {
+    return `${etape}Chiffres recalculés aujourd\u2019hui : ils peuvent différer de ceux du moment.`
+  }
+  const quand = figeLe ? new Date(figeLe) : null
+  const date = quand && !Number.isNaN(quand.getTime())
+    ? ` le ${quand.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
+    : ''
+  return `${etape}Chiffres arrêtés à la validation des scénarios${date} : modifier ses préférences ne les change plus.`
 }
 
 // ── Coefficient d'équité ───────────────────────────────────────────────────
@@ -685,9 +695,12 @@ function Poursuite({
         router.push(`/app/evenements/${evenementId}/activites`)
       } else {
         await poursuivreApresFiltre(evenementId, gagnantDirect ? finalistes[0] : null)
-        // Le vote et les résultats n'existent pas encore dans l'application :
-        // retour à l'événement, qui indique où les suivre.
-        router.push(`/app/evenements/${evenementId}`)
+        // Vote ouvert : celui qui l'ouvre vote aussi. Gagnant direct : les
+        // résultats n'existent pas encore dans l'application, retour à
+        // l'événement, qui indique où les suivre.
+        router.push(gagnantDirect
+          ? `/app/evenements/${evenementId}`
+          : `/app/evenements/${evenementId}/vote`)
       }
     } catch (e) {
       setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
@@ -696,20 +709,20 @@ function Poursuite({
   }
 
   const explication = aucun
-    ? 'Aucun scénario ne peut être retenu. Rouvrez les activités pour en proposer d\u2019autres, ou relevez le budget depuis le site.'
+    ? 'Aucun scénario ne peut être retenu. Rouvrez les activités pour en proposer d\u2019autres ; un budget relevé depuis le site comptera à la prochaine validation des scénarios.'
     : gagnantDirect
-    ? 'Un seul finaliste : il peut être retenu sans vote.'
-    : `Ouvrez le vote : chaque participant classera les ${finalistes.length} finalistes.`
+    ? 'Un seul finaliste : il peut être retenu sans vote. N\u2019importe quel participant peut le faire.'
+    : `N\u2019importe quel participant peut ouvrir le vote : chacun classera les ${finalistes.length} finalistes.`
   const action = aucun ? 'Rouvrir les activités' : gagnantDirect ? 'Retenir ce scénario' : 'Ouvrir le vote'
   const consequence = aucun
     ? 'L\u2019événement reviendra à la phase Activités.'
     : gagnantDirect
     ? 'L\u2019événement sera terminé pour tout le monde, et la satisfaction de chacun entrera dans son historique d\u2019équité. Ce choix est définitif.'
-    : 'Le vote s\u2019ouvrira pour tout le monde. Les finalistes ne pourront plus changer.'
+    : 'Le vote s\u2019ouvrira pour tout le monde, sur ces finalistes.'
 
   return (
     <Carte style={{ padding: 'var(--app-space-4)', borderColor: 'var(--app-border-strong)' }}>
-      <h2 style={{ ...titreSection, margin: '0 0 var(--app-space-2)' }}>Organisateur</h2>
+      <h2 style={{ ...titreSection, margin: '0 0 var(--app-space-2)' }}>Étape suivante</h2>
 
       <p style={{
         fontSize: confirmation ? 'var(--app-text-sm)' : 'var(--app-text-xs)',

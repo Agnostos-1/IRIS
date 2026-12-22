@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import Ecran, { Carte } from '../_components/Ecran'
 import { DERNIERE_PHASE, phaseDe } from '../_lib/phases'
+import type { Participation } from '../_lib/participation'
 
 type Evenement = {
   id: string
@@ -18,6 +19,8 @@ type Evenement = {
   groupName: string | null
   dateLabel: string | null
   phase: number
+  /** Absent d'une ancienne réponse du serveur : on suppose « participant ». */
+  participation?: Participation
 }
 
 type Etat =
@@ -118,17 +121,80 @@ export default function EvenementsApp() {
       )}
 
       {etat.nom === 'pret' && etat.evenements.length > 0 && (
-        <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
-          {etat.evenements.map(evenement => (
-            <CarteEvenement key={evenement.id} evenement={evenement} />
-          ))}
-        </div>
+        <Liste evenements={etat.evenements} />
       )}
     </Ecran>
   )
 }
 
-function CarteEvenement({ evenement }: { evenement: Evenement }) {
+/**
+ * Les événements auxquels je participe d'abord ; ceux auxquels je ne participe
+ * plus (pas de réponse avant la clôture, ou indisponible à la date retenue)
+ * rangés à part, repliés.
+ */
+function Liste({ evenements }: { evenements: Evenement[] }) {
+  const [ouvert, setOuvert] = useState(false)
+  const miens = evenements.filter(e => (e.participation ?? 'participant') === 'participant')
+  const indisponibles = evenements.filter(e => (e.participation ?? 'participant') !== 'participant')
+
+  return (
+    <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
+      {miens.map(evenement => (
+        <CarteEvenement key={evenement.id} evenement={evenement} />
+      ))}
+      {miens.length === 0 && (
+        <Carte>
+          <p style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', margin: 0, lineHeight: 1.6 }}>
+            Aucun événement en cours auquel vous participez.
+          </p>
+        </Carte>
+      )}
+
+      {indisponibles.length > 0 && (
+        <section style={{ marginTop: 'var(--app-space-3)' }}>
+          <button
+            type="button"
+            onClick={() => setOuvert(o => !o)}
+            aria-expanded={ouvert}
+            style={{
+              width: '100%', minHeight: 44, display: 'flex', alignItems: 'center',
+              justifyContent: 'space-between', gap: 'var(--app-space-3)',
+              padding: '0 var(--app-space-1)', background: 'transparent', border: 'none',
+              cursor: 'pointer', color: 'var(--app-text-dim)', textAlign: 'left',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <span style={{
+              fontSize: 'var(--app-text-xs)', fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+            }}>
+              {`Indisponible (${indisponibles.length})`}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+              style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          {ouvert && (
+            <div style={{ display: 'grid', gap: 'var(--app-space-3)', marginTop: 'var(--app-space-2)' }}>
+              <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', margin: 0, lineHeight: 1.6 }}>
+                Les disponibilités sont closes et vous ne participez pas : pas de réponse
+                à temps, ou indisponible à la date retenue. Vous pouvez en suivre le
+                déroulement.
+              </p>
+              {indisponibles.map(evenement => (
+                <CarteEvenement key={evenement.id} evenement={evenement} attenue />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
+function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; attenue?: boolean }) {
   const phase = phaseDe(evenement.phase)
   const etape = Math.min(Math.max(evenement.phase, 0), DERNIERE_PHASE)
   const avancement = (etape / DERNIERE_PHASE) * 100
@@ -146,7 +212,7 @@ function CarteEvenement({ evenement }: { evenement: Evenement }) {
         WebkitTapHighlightColor: 'transparent',
       }}
     >
-    <Carte style={{ padding: 'var(--app-space-4)' }}>
+    <Carte style={{ padding: 'var(--app-space-4)', opacity: attenue ? 0.7 : 1 }}>
       <div style={{
         display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between',
         gap: 'var(--app-space-3)', flexWrap: 'wrap',

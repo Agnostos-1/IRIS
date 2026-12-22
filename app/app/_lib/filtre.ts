@@ -18,6 +18,12 @@ import type { ActiviteScenario, EtapeScenario } from './scenarios'
  *    élargie si besoin pour qu'un vote reste possible, jusqu'à 50 %).
  * S'il ne reste qu'un finaliste, il gagne directement ; sinon le groupe vote.
  *
+ * Le calcul est fait une seule fois, à la validation des scénarios, et figé :
+ * personne ne voit de score avant, et modifier ses préférences après ne change
+ * plus rien. N'importe quel participant peut ensuite ouvrir le vote (ou
+ * retenir le seul finaliste) : ce pas ne choisit rien, le résultat du filtre
+ * est entièrement déterminé.
+ *
  * La route ne renvoie que MA satisfaction détaillée : jamais celle des autres.
  */
 
@@ -101,6 +107,14 @@ export interface DonneesFiltre {
   budget: { amount: number | null; overrunPct: number | null; visible: boolean } | null
   monRi: { perGroup: { groupId: string; groupName: string; ri: number }[]; global: number }
   utilisateurCourant: string
+  /** Moment où les chiffres ont été figés (validation des scénarios). */
+  figeLe: string | null
+  /** Événement validé avant que le filtre ne soit figé : chiffres recalculés aujourd'hui. */
+  recalcule: boolean
+  /** Je peux ouvrir le vote, ou retenir le seul finaliste. */
+  peutPoursuivre: boolean
+  /** Aucun finaliste et je suis l'organisateur : je peux rouvrir les activités. */
+  peutRevenir: boolean
 }
 
 export async function chargerFiltre(evenementId: string): Promise<DonneesFiltre> {
@@ -126,6 +140,10 @@ export async function chargerFiltre(evenementId: string): Promise<DonneesFiltre>
     budget: d.organizerBudget ?? null,
     monRi: d.myRiBreakdown ?? { perGroup: [], global: 1 },
     utilisateurCourant: d.currentUserId,
+    figeLe: d.frozenAt ?? null,
+    recalcule: d.recomputed === true,
+    peutPoursuivre: d.canProceed === true,
+    peutRevenir: d.canRevert === true,
   }
 }
 

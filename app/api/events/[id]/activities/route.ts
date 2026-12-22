@@ -8,6 +8,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { dateRetenueDe, participation, PHASE_DISPONIBILITES_CLOSES } from '@/lib/iris/participation'
+
+const PHASE_ACTIVITES = 3
 
 // ─── GET /api/events/[id]/activities ─────────────────────────────────────────
 // Retourne :
@@ -224,6 +227,13 @@ export async function GET(
     participantCount:   (participantProfiles ?? []).length,
     currentUserId:      user.id,
     knownSubtypeNames,
+    // Même règle que pour proposer (POST) : l'écran n'offre pas un bouton refusé.
+    myParticipation:    participation({
+      phase: event.phase,
+      organisateur: event.created_by === user.id,
+      dateRetenue: dateRetenueDe(event.selected_date),
+      lignes: userAvailabilities ?? [],
+    }),
   })
 }
 
@@ -248,6 +258,30 @@ export async function POST(
   if (!body.type?.trim()) return NextResponse.json({ error: 'Type requis' }, { status: 400 })
 
   const typeParent: string | null = body.type_parent?.trim() || null
+
+  // Plus de proposition une fois la liste validée (les scores deviennent alors
+  // visibles), ni de la part de qui ne participe plus après la clôture des
+  // disponibilités. Rien ne l'empêchait : n'importe quel compte pouvait
+  // ajouter une activité à n'importe quel événement, à n'importe quelle phase.
+  const { data: evenement } = await adminSupabase
+    .from('events').select('phase, created_by, selected_date').eq('id', eventId).single()
+  if (!evenement) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
+  if (evenement.phase > PHASE_ACTIVITES) {
+    return NextResponse.json({ error: 'La liste des activités est close.' }, { status: 409 })
+  }
+  if (evenement.phase >= PHASE_DISPONIBILITES_CLOSES) {
+    const { data: mesLignes } = await adminSupabase
+      .from('availabilities').select('date, status').eq('event_id', eventId).eq('user_id', user.id)
+    const statut = participation({
+      phase: evenement.phase,
+      organisateur: evenement.created_by === user.id,
+      dateRetenue: dateRetenueDe(evenement.selected_date),
+      lignes: mesLignes ?? [],
+    })
+    if (statut !== 'participant') {
+      return NextResponse.json({ error: 'Vous ne participez pas à cet événement : vous ne pouvez plus y proposer d\u2019activité.' }, { status: 403 })
+    }
+  }
 
   const { data, error } = await adminSupabase
     .from('activities')

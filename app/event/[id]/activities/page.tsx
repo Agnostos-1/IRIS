@@ -69,6 +69,8 @@ interface PageData {
   participantCount:   number
   currentUserId:      string
   knownSubtypeNames:  string[]
+  // Après la clôture des disponibilités, seuls les participants proposent.
+  myParticipation?:   'participant' | 'sansReponse' | 'indisponible'
 }
 
 interface NominatimResult {
@@ -1647,7 +1649,8 @@ export default function ActivitiesPage() {
   const { event, activities, userProfile, groupTopTypes, groupConstraintsByActivity, userAvailabilities, participantCount, currentUserId } = data
   const isOrganizer = event.created_by === currentUserId
   const atLimit     = activities.length >= MAX_ACTIVITIES_DEMO
-  const canAdd      = !atLimit && event.phase < 4 && !showForm
+  const jeParticipe = (data.myParticipation ?? 'participant') === 'participant'
+  const canAdd      = !atLimit && event.phase < 4 && !showForm && jeParticipe
 
   return (
     <div style={{ minHeight: '100vh', background: '#F8FAFC', fontFamily: 'system-ui, -apple-system, sans-serif' }}>

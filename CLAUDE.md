@@ -110,6 +110,30 @@ Regroupés par zone pour traitement, statut au moment de la rédaction :
   l'historique) a été explicitement écartée après lecture du code — `persistWinningScenario`
   écrit bien `utility_history` avant que la route `results` ne recalcule le Rᵢ.
 
+## Règle de décision : scores, retour arrière, poursuite (actée le 22/12/2026)
+
+Objectif : l'organisateur ne doit pas pouvoir peser sur la décision parce que les
+scores lui déplaisent (mode classique ; le mode budget global pourra différer).
+
+- **Personne ne voit de score avant la validation des scénarios**, organisateur
+  compris (GET `/api/events/[id]/pareto` → 409 avant la phase 5).
+- **À la validation, le filtre est calculé une fois et figé** (`vote_finalists` :
+  évaluation, finalistes, votants, satisfaction de chacun). Il est écrit seulement
+  par la requête qui a gagné le passage 4 → 5. Ensuite, plus rien ne le recalcule :
+  modifier ses préférences ou le budget ne change plus les chiffres.
+- **Une fois les scores visibles, pas de retour aux activités**, sauf s'il ne reste
+  aucun finaliste (seule issue alors, réservée à l'organisateur ; la version figée
+  est effacée et recalculée à la validation suivante).
+- **N'importe quel participant** ouvre le vote ou retient le seul finaliste : ce pas
+  ne choisit rien, le résultat du filtre est entièrement déterminé.
+- **Participer** (`lib/iris/participation.ts`) : avant la clôture des disponibilités,
+  tous les invités ; après, ceux qui se sont dits disponibles (sûr ou peut-être) à la
+  date retenue, et l'organisateur. Les autres ne peuvent plus répondre, proposer
+  d'activité, ouvrir le vote ni voter ; dans l'application, leurs événements sont
+  rangés dans une section repliée « Indisponible ».
+- Événements antérieurs à la règle : figés au premier affichage s'ils sont en phase 5 ;
+  en phase 6 ou 7 sans version figée, recalculés à l'affichage, avec un avertissement.
+
 ## Repères techniques utiles
 
 - Moteur réel : `lib/iris/pareto-engine.ts` (scoring 5 facteurs + Rᵢ + filtre Pareto),

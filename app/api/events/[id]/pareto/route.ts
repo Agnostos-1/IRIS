@@ -8,9 +8,75 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
-import { computeParetoResult, computeFairnessCoefficients, computeFairnessBreakdown, persistWinningScenario, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
-import { figerFinalistes } from '@/lib/iris/vote-finalists'
+import { computeFairnessBreakdown, persistWinningScenario, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
+import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
+import { figerCalcul, figerFiltre, lireFinalistes, type FinalistesFiges } from '@/lib/iris/vote-finalists'
+
+/*
+ * Le filtre d'équité suit une règle simple : personne ne voit les scores tant
+ * que la liste des scénarios n'est pas arrêtée, et une fois qu'ils sont
+ * visibles, on ne revient plus en arrière (sauf s'il ne reste aucun finaliste).
+ *
+ *  — Avant la validation des scénarios (phase < 5) : aucun score n'est servi.
+ *    Sinon, l'organisateur pourrait regarder les scores, puis rouvrir les
+ *    activités parce qu'ils ne lui plaisent pas.
+ *  — À la validation, le calcul est figé (route scenarios) : cet écran, le vote
+ *    et l'historique d'équité partent de cette version. Modifier ses
+ *    préférences après avoir vu ses scores ne change plus rien.
+ *  — La suite (ouvrir le vote, ou retenir le seul finaliste) ne choisit rien :
+ *    le résultat du filtre est entièrement déterminé. N'importe quel
+ *    participant peut donc la déclencher ; la réserver à l'organisateur lui
+ *    donnait seulement le pouvoir de retarder ou de bloquer.
+ */
+
+const PHASE_FILTRE = 5
+
+type Evenement = {
+  id: string
+  name: string
+  phase: number
+  created_by: string
+  budget_visible: boolean | null
+  budget_global: number | null
+  budget_overrun_pct: number | null
+  group_id: string | null
+  group_ids: string[] | null
+  proposed_dates: unknown
+  invited_member_ids: string[] | null
+  selected_date: unknown
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function chargerEvenement(adminSupabase: any, eventId: string): Promise<Evenement | null> {
+  const { data } = await adminSupabase
+    .from('events')
+    .select(`${COLONNES_FILTRE}, name, phase, created_by, budget_visible`)
+    .eq('id', eventId)
+    .single()
+  return data ?? null
+}
+
+/**
+ * Le filtre figé de l'événement. En phase 5, un événement validé avant cette
+ * règle n'en a pas encore : il est figé au premier passage, sans écraser.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function filtreFige(adminSupabase: any, event: Evenement): Promise<FinalistesFiges | null> {
+  const fige = await lireFinalistes(adminSupabase, event.id)
+  if (fige?.evaluation || event.phase !== PHASE_FILTRE) return fige
+  const { result, totalScenarios } = await calculerFiltre(adminSupabase, event)
+  // Une version incomplète (figée par l'ancienne règle) est remplacée ; sinon
+  // le premier qui écrit fait foi.
+  await figerFiltre(adminSupabase, event.id, result, totalScenarios, { seulementSiAbsent: !fige })
+  return lireFinalistes(adminSupabase, event.id)
+}
+
+/** Ouvrir le vote ou retenir le scénario : l'organisateur ou un participant figé. */
+function peutPoursuivre(event: Evenement, fige: FinalistesFiges | null, userId: string): boolean {
+  return event.created_by === userId || (fige?.voterIds.includes(userId) ?? false)
+}
+
+// ─── GET /api/events/[id]/pareto ──────────────────────────────────────────────
 
 export async function GET(
   _req: Request,
@@ -23,124 +89,64 @@ export async function GET(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  const { data: event } = await adminSupabase
-    .from('events')
-    .select('id, name, phase, proposed_dates, group_id, group_ids, budget_global, budget_overrun_pct, budget_visible, invited_member_ids, created_by, selected_date')
-    .eq('id', eventId)
-    .single()
+  const event = await chargerEvenement(adminSupabase, eventId)
   if (!event) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
 
-  const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
-  if (!activities?.length) return NextResponse.json({ error: 'Aucune activité.' }, { status: 400 })
-
-  const groupIds: string[] = event.group_ids ?? []
-  const { data: groupMembers } = groupIds.length > 0
-    ? await adminSupabase.from('group_members').select('user_id').in('group_id', groupIds)
-    : { data: [] }
-  const baseMemberIds = event.invited_member_ids?.length
-    ? event.invited_member_ids
-    : [...new Set((groupMembers ?? []).map((m: { user_id: string }) => m.user_id))]
-
-  // Ajoute les "extras" invités uniquement par lien, sans groupe, ayant soumis une disponibilité.
-  const { data: extraAvailRows } = await adminSupabase
-    .from('availabilities')
-    .select('user_id')
-    .eq('event_id', eventId)
-    .neq('date', '1970-01-01')
-  const extraIds = [...new Set((extraAvailRows ?? []).map(r => r.user_id))].filter(uid => !baseMemberIds.includes(uid))
-  const memberIds = [...baseMemberIds, ...extraIds]
-
-  const { data: profiles } = memberIds.length > 0
-    ? await adminSupabase
-        .from('users')
-        .select('id, display_name, home_lat, home_lng, transport, distance_max, budget, social_level, weights, hard_constraints, activity_prefs')
-        .in('id', memberIds)
-    : { data: [] }
-
-  const { data: availabilities } = memberIds.length > 0
-    ? await adminSupabase
-        .from('availabilities')
-        .select('user_id, date, status, probability, slot_start, slot_end, budget_personal, start_lat, start_lng, constraint_overrides')
-        .eq('event_id', eventId)
-        .in('user_id', memberIds)
-    : { data: [] }
-
-  const avails = (availabilities ?? []).filter(a => a.date !== '1970-01-01') as DBAvailability[]
-
-  // Adresse de départ alternative pour CET événement, si renseignée — remplace celle
-  // du profil pour le calcul de distance, sans jamais modifier le profil permanent.
-  const startOverrideByUser = new Map<string, { lat: number; lng: number }>()
-  for (const row of (availabilities ?? [])) {
-    if (row.start_lat != null && row.start_lng != null) {
-      startOverrideByUser.set(row.user_id, { lat: row.start_lat, lng: row.start_lng })
-    }
-  }
-  const users = (profiles ?? []).map(p => {
-    const override = startOverrideByUser.get(p.id)
-    return override ? { ...p, home_lat: override.lat, home_lng: override.lng } : p
-  }) as DBUser[]
-
-  const selectedDate = event.selected_date as DateObj | null
-  const rawDates: DateObj[] = selectedDate
-    ? [selectedDate]
-    : Array.isArray(event.proposed_dates)
-      ? event.proposed_dates.map((d: string | DateObj) => typeof d === 'string' ? { date: d } : d)
-      : []
-
-  const { scenarios } = generateEventScenarios({
-    rawDates,
-    activities:   activities as DBActivity[],
-    users,
-    avails,
-    budgetGlobal: event.budget_global,
-  })
-
-  if (!scenarios.length) {
-    return NextResponse.json({ error: 'Aucun scénario disponible — retournez à la phase Scénarios.' }, { status: 400 })
+  if (event.phase < PHASE_FILTRE) {
+    return NextResponse.json({
+      error: 'Les scores seront visibles une fois la liste des scénarios validée. Personne ne les voit avant, organisateur compris.',
+    }, { status: 409 })
   }
 
-  const effectiveGroupIds = groupIds.length ? groupIds : (event.group_id ? [event.group_id] : [])
-  const riMap = await computeFairnessCoefficients(adminSupabase, effectiveGroupIds, memberIds)
-  const budgetGlobalParam = event.budget_global != null
-    ? { amount: event.budget_global, overrunPct: event.budget_overrun_pct ?? 0 }
-    : null
-  const result = computeParetoResult(scenarios, riMap, budgetGlobalParam)
+  let fige: FinalistesFiges | null
+  try {
+    fige = await filtreFige(adminSupabase, event)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Filtre introuvable.' }, { status: 500 })
+  }
 
+  // Vote ouvert ou événement terminé avant cette règle : pas de version figée
+  // complète, on recalcule — et l'écran le signale.
+  let donnees: Omit<FinalistesFiges, 'frozenAt'>
+  let recalcule = false
+  if (fige?.evaluation) {
+    donnees = fige
+  } else {
+    const { result, totalScenarios } = await calculerFiltre(adminSupabase, event)
+    donnees = figerCalcul(result, totalScenarios)
+    recalcule = true
+  }
+  const evaluation = donnees.evaluation!
   const myId = user.id
 
-  // Détail par groupe de MON propre Rᵢ combiné — pour ne pas laisser "coefficient
-  // combiné" dans le flou quand on appartient à plusieurs des groupes de l'événement.
+  // Détail par groupe de MON Rᵢ actuel — pour ne pas laisser « coefficient
+  // combiné » dans le flou quand on appartient à plusieurs groupes. Celui
+  // appliqué au calcul figé est dans le détail de chaque finaliste.
+  const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
   const { data: myGroupMembershipsForRi } = effectiveGroupIds.length > 0
     ? await adminSupabase.from('group_members').select('group_id, groups(id, name)').eq('user_id', myId).in('group_id', effectiveGroupIds)
     : { data: [] }
   const myGroupsForRi = ((myGroupMembershipsForRi ?? []) as unknown as
     { group_id: string; groups: { id: string; name: string } | null }[])
-    .map((m) => m.groups)
-    .filter((g: { id: string; name: string } | null): g is { id: string; name: string } => !!g)
-  const myRiPerGroup = await Promise.all(myGroupsForRi.map(async (g) => {
+    .map(m => m.groups)
+    .filter((g): g is { id: string; name: string } => !!g)
+  const myRiPerGroup = await Promise.all(myGroupsForRi.map(async g => {
     const b = await computeFairnessBreakdown(adminSupabase, myId, g.id)
     return { groupId: g.id, groupName: g.name, ri: parseFloat((b.riGroup ?? 1.0).toFixed(3)) }
   }))
   const myGlobalBreakdown = await computeFairnessBreakdown(adminSupabase, myId, null)
   const myRiBreakdown = { perGroup: myRiPerGroup, global: parseFloat(myGlobalBreakdown.riGlobal.toFixed(3)) }
 
-  const allScenariosLight = result.scored
-    .sort((a, b) => b.groupScore - a.groupScore)
-    .map(s => {
-      const mine = s.perUser.find(u => u.userId === myId)
-      const isFinalist = result.finalists.some(f => f.scenario.id === s.scenario.id)
-      const isDominated = !result.nonDominated.some(nd => nd.scenario.id === s.scenario.id)
-      const status: 'finalist' | 'dominated' | 'belowCutoff' = isFinalist ? 'finalist' : isDominated ? 'dominated' : 'belowCutoff'
-      return {
-        id:         s.scenario.id,
-        label:      s.scenario.activities.map(a => a.name).join(' + '),
-        groupScore: s.groupScore,
-        myScore:    mine ? mine.uPrime : null,
-        status,
-      }
-    })
+  // Jamais la satisfaction d'un autre : seulement la mienne et celle du groupe.
+  const allScenariosLight = evaluation.scenarios.map(s => ({
+    id:         s.id,
+    label:      s.label,
+    groupScore: s.groupScore,
+    myScore:    s.scores[myId] ?? null,
+    status:     s.status,
+  }))
 
-  const myFinalists = result.finalists.map(({ scenario, perUser, groupScore }) => {
+  const myFinalists = donnees.finalists.map(({ scenario, perUser, groupScore }) => {
     const mine = perUser.find(u => u.userId === myId)
     return {
       id:               scenario.id,
@@ -153,48 +159,47 @@ export async function GET(
       totalCost:        scenario.totalCost,
       totalTimeMinutes: scenario.totalTimeMinutes,
       totalWaitMinutes: scenario.totalWaitMinutes,
-      participantCount: scenario.activeUsers.length,
+      participantCount: perUser.length,
       groupScore,
       myUtility: mine ? {
         value:          mine.uPrime,
         fB:             mine.fB,
         fS:             mine.fS,
         fD:             mine.fD,
-        totalKm:        mine.totalKm,
+        totalKm:        mine.totalKm ?? null,
         ri:             mine.ri,
         weight:         mine.weight,
-        probability:    mine.probability,
+        probability:    mine.probability ?? null,
         availStatus:    mine.availStatus,
         uActivities:    mine.uActivities,
         scheduleDetail: mine.scheduleDetail,
         weights:        mine.weights,
-        perActivity:    mine.perActivity,
+        perActivity:    mine.perActivity ?? [],
       } : null,
     }
   })
+
+  const nbFinalistes = donnees.finalists.length
+  const enCours = event.phase === PHASE_FILTRE
+  const budgetGlobal = event.budget_global != null
 
   return NextResponse.json({
     event: { id: event.id, name: event.name, phase: event.phase, created_by: event.created_by },
     allScenarios: allScenariosLight,
     finalists:    myFinalists,
-    meta: {
-      totalScenarios:    scenarios.length,
-      nonDominatedCount: result.nonDominated.length,
-      dominatedCount:    result.dominatedCount,
-      best:              result.best,
-      cutoff:            result.cutoff,
-      marginUsed:        result.marginUsed,
-      marginWasExtended: result.marginWasExtended,
-      isDirectWinner:    result.isDirectWinner,
-      message:           result.message,
-      eliminatedForBudgetCount: result.eliminatedForBudget.length,
-    },
-    organizerBudget: budgetGlobalParam ? {
+    meta:         evaluation.meta,
+    organizerBudget: budgetGlobal ? {
       amount:     event.budget_visible !== false ? event.budget_global : null,
       overrunPct: event.budget_visible !== false ? (event.budget_overrun_pct ?? 0) : null,
       visible:    event.budget_visible !== false,
     } : null,
     myRiBreakdown,
+    // Chiffres arrêtés à la validation des scénarios, ou recalculés aujourd'hui.
+    frozenAt:  recalcule ? null : fige?.frozenAt ?? null,
+    recomputed: recalcule,
+    canProceed: enCours && nbFinalistes > 0 && peutPoursuivre(event, fige, myId),
+    // Sans finaliste, seule issue : rouvrir les activités (route scenarios).
+    canRevert:  enCours && nbFinalistes === 0 && event.created_by === myId,
     currentUserId: user.id,
   })
 }
@@ -215,106 +220,42 @@ export async function PATCH(
   const body = await req.json()
   if (body.action !== 'proceed') return NextResponse.json({ error: 'Action non reconnue' }, { status: 400 })
 
-  const { data: event } = await adminSupabase
-    .from('events')
-    .select('id, name, phase, proposed_dates, group_id, group_ids, budget_global, budget_overrun_pct, budget_visible, invited_member_ids, created_by, selected_date')
-    .eq('id', eventId)
-    .single()
+  const event = await chargerEvenement(adminSupabase, eventId)
   if (!event) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
 
-  // Ouvrir le vote ou retenir le gagnant engage tout le groupe : réservé à
-  // l'organisateur, et seulement depuis le filtre. Sans ce contrôle, une page
-  // restée ouverte relançait un vote déjà ouvert, ou concluait une seconde
-  // fois un événement terminé (historique d'équité écrit en double).
-  if (event.created_by !== user.id) {
-    return NextResponse.json({ error: 'Seul l\u2019organisateur peut ouvrir le vote ou retenir le scénario.' }, { status: 403 })
-  }
+  // Seulement depuis le filtre. Sans ce contrôle, une page restée ouverte
+  // relançait un vote déjà ouvert, ou concluait une seconde fois un événement
+  // terminé (historique d'équité écrit en double).
   if (event.phase !== PHASE_FILTRE) {
     return NextResponse.json({ error: refusHorsFiltre(event.phase) }, { status: 409 })
   }
 
-  // Le vote comme le gagnant direct partent du même calcul que l’écran du filtre.
-  const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
-  const groupIds: string[] = event.group_ids ?? []
-  const { data: groupMembers } = groupIds.length > 0
-    ? await adminSupabase.from('group_members').select('user_id').in('group_id', groupIds)
-    : { data: [] }
-  const baseMemberIds = event.invited_member_ids?.length
-    ? event.invited_member_ids
-    : [...new Set((groupMembers ?? []).map((m: { user_id: string }) => m.user_id))]
-
-  // Ajoute les "extras" invités uniquement par lien, sans groupe, ayant soumis une disponibilité.
-  const { data: extraAvailRows } = await adminSupabase
-    .from('availabilities')
-    .select('user_id')
-    .eq('event_id', eventId)
-    .neq('date', '1970-01-01')
-  const extraIds = [...new Set((extraAvailRows ?? []).map(r => r.user_id))].filter(uid => !baseMemberIds.includes(uid))
-  const memberIds = [...baseMemberIds, ...extraIds]
-
-  const { data: profiles } = memberIds.length > 0
-    ? await adminSupabase
-        .from('users')
-        .select('id, display_name, home_lat, home_lng, transport, distance_max, budget, social_level, weights, hard_constraints, activity_prefs')
-        .in('id', memberIds)
-    : { data: [] }
-
-  const { data: availabilities } = memberIds.length > 0
-    ? await adminSupabase
-        .from('availabilities')
-        .select('user_id, date, status, probability, slot_start, slot_end, budget_personal, start_lat, start_lng, constraint_overrides')
-        .eq('event_id', eventId)
-        .in('user_id', memberIds)
-    : { data: [] }
-
-  const avails = (availabilities ?? []).filter((a: { date: string }) => a.date !== '1970-01-01') as DBAvailability[]
-
-  // Adresse de départ alternative pour CET événement, si renseignée — remplace celle
-  // du profil pour le calcul de distance, sans jamais modifier le profil permanent.
-  const startOverrideByUser = new Map<string, { lat: number; lng: number }>()
-  for (const row of (availabilities ?? [])) {
-    if (row.start_lat != null && row.start_lng != null) {
-      startOverrideByUser.set(row.user_id, { lat: row.start_lat, lng: row.start_lng })
-    }
+  let fige: FinalistesFiges | null
+  try {
+    fige = await filtreFige(adminSupabase, event)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Filtre introuvable.' }, { status: 500 })
   }
-  const users = (profiles ?? []).map(p => {
-    const override = startOverrideByUser.get(p.id)
-    return override ? { ...p, home_lat: override.lat, home_lng: override.lng } : p
-  }) as DBUser[]
+  if (!fige) return NextResponse.json({ error: 'Filtre introuvable. Rechargez la page.' }, { status: 500 })
 
-  const selectedDate = event.selected_date as DateObj | null
-  const rawDates: DateObj[] = selectedDate
-    ? [selectedDate]
-    : Array.isArray(event.proposed_dates)
-      ? event.proposed_dates.map((d: string | DateObj) => typeof d === 'string' ? { date: d } : d)
-      : []
+  if (!peutPoursuivre(event, fige, user.id)) {
+    return NextResponse.json({ error: 'Seuls les participants de l\u2019événement peuvent ouvrir le vote ou retenir le scénario.' }, { status: 403 })
+  }
 
-  const { scenarios } = generateEventScenarios({
-    rawDates,
-    activities:   (activities ?? []) as DBActivity[],
-    users,
-    avails,
-    budgetGlobal: event.budget_global,
-  })
+  const finalistes = fige.finalists
+  if (finalistes.length === 0) {
+    return NextResponse.json({ error: 'Aucun finaliste : il n\u2019y a rien à voter. L\u2019organisateur peut rouvrir les activités.' }, { status: 409 })
+  }
 
-  const effectiveGroupIds = groupIds.length ? groupIds : (event.group_id ? [event.group_id] : [])
-  const riMap = await computeFairnessCoefficients(adminSupabase, effectiveGroupIds, memberIds)
-  const budgetGlobalParam = event.budget_global != null
-    ? { amount: event.budget_global, overrunPct: event.budget_overrun_pct ?? 0 }
-    : null
-  const result = computeParetoResult(scenarios, riMap, budgetGlobalParam)
-
+  // Le client dit « gagnant direct » ou « vote » d'après SA page : on suit la
+  // version figée, la même pour tout le monde.
   if (body.isDirectWinner) {
-    // Le client dit « gagnant direct » d'après SA page : si un recalcul donne
-    // désormais plusieurs finalistes, on ne court-circuite pas le vote.
-    if (!result.isDirectWinner) {
-      return NextResponse.json({ error: 'Il y a désormais plusieurs finalistes : rechargez la page pour ouvrir le vote.' }, { status: 409 })
+    if (finalistes.length !== 1) {
+      return NextResponse.json({ error: 'Il y a plusieurs finalistes : rechargez la page pour ouvrir le vote.' }, { status: 409 })
     }
-    const winning = result.finalists.find(f => f.scenario.id === (body.winningScenarioId ?? result.finalists[0]?.scenario.id))
-    if (!winning) return NextResponse.json({ error: 'Scénario gagnant introuvable — recalculez la page.' }, { status: 400 })
-
+    const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
     try {
-      await persistWinningScenario(adminSupabase, eventId, effectiveGroupIds, winning, { method: 'direct' }, { expectedPhase: PHASE_FILTRE })
+      await persistWinningScenario(adminSupabase, eventId, effectiveGroupIds, finalistes[0], { method: 'direct' }, { expectedPhase: PHASE_FILTRE })
     } catch (e) {
       if (e instanceof TransitionDejaFaite) return NextResponse.json({ error: e.message }, { status: 409 })
       const message = e instanceof Error ? e.message : 'Erreur lors de l\'enregistrement du résultat.'
@@ -323,20 +264,8 @@ export async function PATCH(
     return NextResponse.json({ ok: true, phase: 7 })
   }
 
-  // Ouverture du vote : même vérification dans l’autre sens, puis les
-  // finalistes sont figés AVANT de changer de phase. Le vote ne les recalcule
-  // plus : un Rᵢ, un profil ou une disponibilité modifiés pendant le vote ne
-  // changent ni les candidats, ni les votants, ni la satisfaction de chacun.
-  if (result.finalists.length === 0) {
-    return NextResponse.json({ error: 'Aucun finaliste : il n\u2019y a rien à voter.' }, { status: 409 })
-  }
-  if (result.isDirectWinner) {
+  if (finalistes.length === 1) {
     return NextResponse.json({ error: 'Il ne reste qu\u2019un finaliste : rechargez la page pour le retenir directement.' }, { status: 409 })
-  }
-  try {
-    await figerFinalistes(adminSupabase, eventId, result.finalists)
-  } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : 'Impossible de figer les finalistes.' }, { status: 500 })
   }
 
   // Conditionnée à la phase dans la même requête : deux clics simultanés
@@ -351,8 +280,6 @@ export async function PATCH(
   if (!ouvert?.length) return NextResponse.json({ error: 'L\u2019événement a avancé entre-temps. Rechargez la page.' }, { status: 409 })
   return NextResponse.json({ ok: true, phase: 6 })
 }
-
-const PHASE_FILTRE = 5
 
 function refusHorsFiltre(phase: number): string {
   if (phase < PHASE_FILTRE) return 'Les scénarios n\u2019ont pas encore été validés.'

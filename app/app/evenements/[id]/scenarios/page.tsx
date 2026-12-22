@@ -403,7 +403,7 @@ function Validation({ evenementId, nbScenarios }: { evenementId: string; nbScena
             margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
           }}>
             {confirmation === 'valider'
-              ? "L'événement passera au filtre d'équité. La liste ne pourra plus être modifiée."
+              ? "Le filtre d'équité sera calculé et figé maintenant : les scores deviendront visibles pour tous, et on ne pourra plus revenir aux activités, sauf s'il ne reste aucun finaliste."
               : "L'événement reviendra à la phase Activités. Les scénarios seront recalculés à la prochaine clôture."}
           </p>
           <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>

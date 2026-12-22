@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Carte } from './Ecran'
 import { PHASE_FILTRE } from '../_lib/filtre'
+import { PHASE_VOTE } from '../_lib/vote'
 import { PHASE_SCENARIOS } from '../_lib/scenarios'
 import type { Creneau } from '../_lib/evenement'
 import {
@@ -304,12 +305,23 @@ export default function ClotureDePhase({
     )
   }
 
-  // Au-delà, l'avancement dépend des écrans de vote et de résultats.
+  // Le vote se clôt seul : rien à piloter, mais l'organisateur doit le savoir.
+  if (phase === PHASE_VOTE) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+        <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
+          Le vote se clôt tout seul, dès que tout le monde a voté ou à
+          l&apos;échéance. Vous n&apos;avez rien à faire de plus.
+        </span>
+      </Carte>
+    )
+  }
+
+  // Au-delà, l'avancement dépend de l'écran des résultats.
   return (
     <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
       <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-        La suite — vote et résultats — se pilote depuis le site pour
-        l&apos;instant.
+        Les résultats se consultent sur le site pour l&apos;instant.
       </span>
     </Carte>
   )

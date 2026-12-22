@@ -418,7 +418,10 @@ export default function ScenariosPage() {
   // Mêmes règles que le serveur : valider en phase 4 seulement, revenir aux
   // activités en phase 4 ou 5 — plus une fois le vote ouvert.
   const canValidate = event.phase === 4
-  const canRevert   = event.phase === 4 || event.phase === 5
+  // Plus après la validation : les scores sont alors visibles, et on ne
+  // revient pas en arrière parce qu'ils déplaisent. Sans finaliste, le retour
+  // se fait depuis le filtre.
+  const canRevert   = event.phase === 4
 
   const dates    = [...new Set(scenarios.map(s => s.date))].sort()
   const filtered = filterDate === 'all' ? scenarios : scenarios.filter(s => s.date === filterDate)
@@ -564,9 +567,10 @@ export default function ScenariosPage() {
           <div style={{ marginTop: 32, padding: '20px 22px', borderRadius: 14, background: 'white', border: '2px solid #DDD6FE' }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, color: '#4C1D95', margin: '0 0 8px' }}>Panel organisateur</h2>
             <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 16px', lineHeight: 1.6 }}>
-              {canValidate
-                ? 'La liste des scénarios vous convient ? Validez pour passer au filtre Pareto (calcul des utilités et sélection des finalistes). Sinon, revenez aux activités pour ajuster la liste.'
-                : 'La liste a été validée. Tant que le vote n\u2019est pas ouvert, vous pouvez encore revenir aux activités pour l\u2019ajuster.'}
+              La liste des scénarios vous convient ? Validez pour passer au filtre
+              Pareto (calcul des utilités et sélection des finalistes). Sinon, revenez
+              aux activités pour ajuster la liste. Une fois validée, personne ne
+              pourra plus revenir en arrière, sauf s&apos;il ne reste aucun finaliste.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button onClick={handleRevert} disabled={reverting} style={{

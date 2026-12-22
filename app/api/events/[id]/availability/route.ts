@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { PHASE_DISPONIBILITES_CLOSES } from '@/lib/iris/participation'
 
 export async function POST(
   req: Request,
@@ -119,6 +120,15 @@ export async function POST(
   }
 
   // ── Cas normal : soumission des disponibilités ────────────────────────────
+  // Plus après la clôture : une réponse tardive « disponible » à la date
+  // retenue faisait de son auteur un participant des scénarios, puis un
+  // votant. Le site grisait seulement son bouton ; l'appli le laissait actif.
+  const { data: evenement } = await adminSupabase.from('events').select('phase').eq('id', id).single()
+  if (!evenement) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
+  if (evenement.phase >= PHASE_DISPONIBILITES_CLOSES) {
+    return NextResponse.json({ error: 'Les disponibilités sont closes : la date a été fixée.' }, { status: 409 })
+  }
+
   const { statuses, probas, slots, budget, startLat, startLng, startAddress, submitted } = body
 
   // Récupère les overrides déjà stockés pour les conserver sur chaque ligne

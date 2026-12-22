@@ -47,6 +47,7 @@ export default function ActivitesApp() {
 
   const donnees = etat.nom === 'pret' ? etat.donnees : null
   const phaseOuverte = donnees !== null && donnees.evenement.phase <= PHASE_ACTIVITES
+  const jePeuxProposer = phaseOuverte && donnees.jeParticipe
 
   return (
     <div style={{
@@ -107,7 +108,7 @@ export default function ActivitesApp() {
               <TypesPreferes types={donnees.typesPreferes} />
             )}
 
-            {phaseOuverte && !formulaireOuvert && (
+            {jePeuxProposer && !formulaireOuvert && (
               <button
                 type="button"
                 onClick={() => setFormulaireOuvert(true)}
@@ -127,7 +128,7 @@ export default function ActivitesApp() {
               </button>
             )}
 
-            {phaseOuverte && formulaireOuvert && (
+            {jePeuxProposer && formulaireOuvert && (
               <Formulaire
                 evenementId={params.id}
                 sousTypesConnus={donnees.sousTypesConnus}
@@ -136,11 +137,12 @@ export default function ActivitesApp() {
               />
             )}
 
-            {!phaseOuverte && (
+            {!jePeuxProposer && (
               <Carte style={{ background: 'var(--app-surface-2)' }}>
                 <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-                  La phase Activités est close : les propositions ne sont plus
-                  modifiables.
+                  {phaseOuverte
+                    ? 'Vous ne participez pas à cet événement : vous pouvez consulter les propositions, sans en ajouter.'
+                    : 'La phase Activités est close : les propositions ne sont plus modifiables.'}
                 </span>
               </Carte>
             )}

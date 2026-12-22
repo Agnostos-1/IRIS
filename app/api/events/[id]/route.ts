@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
+import { dateRetenueDe, participation } from '@/lib/iris/participation'
 
 export async function GET(
   _req: Request,
@@ -168,12 +169,22 @@ export async function GET(
         : submittedBudgets[Math.floor(submittedBudgets.length / 2)])
     : null
 
+  // Après la clôture des disponibilités, la personne participe-t-elle encore ?
+  const maParticipation = participation({
+    phase: ev.phase,
+    organisateur: ev.created_by === user.id,
+    dateRetenue: dateRetenueDe(ev.selected_date),
+    lignes: (availRows ?? []).filter(r => r.user_id === user.id),
+  })
+
   return NextResponse.json({
     event: {
       id:               ev.id,
       name:             ev.name,
       description:      ev.description,
       phase:            ev.phase,
+      selectedDate:     dateRetenueDe(ev.selected_date),
+      myParticipation:  maParticipation,
       proposedDates:    ev.proposed_dates ?? [],
       location:         ev.location,
       locationMode:     ev.location_mode ?? 'zone',
