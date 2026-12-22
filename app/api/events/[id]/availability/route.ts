@@ -8,7 +8,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { PHASE_DISPONIBILITES_CLOSES } from '@/lib/iris/participation'
+import { DATE_REGLAGES, PHASE_DISPONIBILITES_CLOSES, dateRetenueDe, participation } from '@/lib/iris/participation'
+
+/** Dernière phase où budget et adresse de départ restent modifiables. */
+const PHASE_ACTIVITES = 3
+
+const nombreOuNull = (v: unknown) => v === null || v === undefined ? null : typeof v === 'number' && Number.isFinite(v) ? v : NaN
 
 export async function POST(
   req: Request,
@@ -119,6 +124,59 @@ export async function POST(
     return NextResponse.json({ ok: true })
   }
 
+  // ── Cas spécial : budget et adresse de départ ────────────────────────────
+  // Restent modifiables jusqu'à la fin de la phase Activités, même une fois la
+  // date fixée : des modes d'organisation en parallèle peuvent le justifier
+  // (décision du 22/12/2026). Les réponses par date, elles, restent closes.
+  // Ne touche que ces quatre champs, sur les lignes de réponse (pas sur la
+  // ligne factice des réglages).
+  if (body.action === 'budget_depart') {
+    const { data: evenement } = await adminSupabase
+      .from('events').select('phase, created_by, selected_date').eq('id', id).single()
+    if (!evenement) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
+    if (evenement.phase > PHASE_ACTIVITES) {
+      return NextResponse.json({ error: 'Le budget et l\u2019adresse de départ ne sont modifiables que jusqu\u2019à la fin de la phase Activités.' }, { status: 409 })
+    }
+    const { data: lignes } = await adminSupabase
+      .from('availabilities').select('date, status').eq('event_id', id).eq('user_id', user.id)
+    const statut = participation({
+      phase: evenement.phase,
+      organisateur: evenement.created_by === user.id,
+      dateRetenue: dateRetenueDe(evenement.selected_date),
+      lignes: lignes ?? [],
+    })
+    if (statut !== 'participant') {
+      return NextResponse.json({ error: 'Vous ne participez pas à cet événement.' }, { status: 403 })
+    }
+    if (!(lignes ?? []).some(l => l.date !== DATE_REGLAGES)) {
+      return NextResponse.json({ error: 'Aucune réponse enregistrée pour cet événement : indiquez d\u2019abord vos disponibilités.' }, { status: 409 })
+    }
+
+    const budget = nombreOuNull(body.budget)
+    const lat = nombreOuNull(body.startLat), lng = nombreOuNull(body.startLng)
+    const adresse = typeof body.startAddress === 'string' ? body.startAddress.trim().slice(0, 300) || null : null
+    if (Number.isNaN(budget) || (budget !== null && budget < 0)) {
+      return NextResponse.json({ error: 'Budget invalide.' }, { status: 400 })
+    }
+    if (Number.isNaN(lat) || Number.isNaN(lng) || (lat === null) !== (lng === null)
+      || (lat !== null && (Math.abs(lat) > 90 || Math.abs(lng as number) > 180))) {
+      return NextResponse.json({ error: 'Adresse de départ invalide.' }, { status: 400 })
+    }
+
+    const { error } = await adminSupabase
+      .from('availabilities')
+      .update({
+        budget_personal: budget,
+        start_lat: lat,
+        start_lng: lng,
+        // Sans position, l'adresse seule ne servirait à rien : on revient à celle du profil.
+        start_address: lat === null ? null : adresse,
+      })
+      .eq('event_id', id).eq('user_id', user.id).neq('date', DATE_REGLAGES)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ ok: true })
+  }
+
   // ── Cas normal : soumission des disponibilités ────────────────────────────
   // Plus après la clôture : une réponse tardive « disponible » à la date
   // retenue faisait de son auteur un participant des scénarios, puis un
@@ -126,7 +184,11 @@ export async function POST(
   const { data: evenement } = await adminSupabase.from('events').select('phase').eq('id', id).single()
   if (!evenement) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
   if (evenement.phase >= PHASE_DISPONIBILITES_CLOSES) {
-    return NextResponse.json({ error: 'Les disponibilités sont closes : la date a été fixée.' }, { status: 409 })
+    return NextResponse.json({
+      error: evenement.phase <= PHASE_ACTIVITES
+        ? 'Les disponibilités sont closes : la date a été fixée. Le budget et l\u2019adresse de départ restent modifiables.'
+        : 'Les disponibilités sont closes : la date a été fixée.',
+    }, { status: 409 })
   }
 
   const { statuses, probas, slots, budget, startLat, startLng, startAddress, submitted } = body

@@ -19,7 +19,7 @@
 export const PHASE_DISPONIBILITES_CLOSES = 3
 
 /** Ligne factice qui porte les réglages propres à l'événement, pas une réponse. */
-const DATE_REGLAGES = '1970-01-01'
+export const DATE_REGLAGES = '1970-01-01'
 
 export type Participation =
   /** Avant la clôture, ou disponible à la date retenue, ou organisateur. */

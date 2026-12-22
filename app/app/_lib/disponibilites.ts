@@ -79,6 +79,30 @@ export async function enregistrerDisponibilites(
 }
 
 /**
+ * Après la clôture des disponibilités, et jusqu'à la fin de la phase
+ * Activités : seuls le budget et l'adresse de départ restent modifiables. Les
+ * réponses par date ne bougent plus.
+ */
+export async function enregistrerBudgetDepart(
+  evenementId: string,
+  reglages: Pick<MesDisponibilites, 'budget' | 'startLat' | 'startLng' | 'startAddress'>,
+): Promise<void> {
+  const reponse = await fetch(`/api/events/${evenementId}/availability`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'budget_depart', ...reglages }),
+  })
+  if (!reponse.ok) {
+    const donnees = await reponse.json().catch(() => ({}))
+    throw new Error(
+      reponse.status === 401
+        ? 'Votre session a expiré. Reconnectez-vous.'
+        : donnees.error ?? `Enregistrement impossible (${reponse.status}).`
+    )
+  }
+}
+
+/**
  * Score d'une date, reproduit à l'identique du calcul de la page web : un
  * point par personne disponible, la probabilité pour un conditionnel, rien
  * pour une indisponibilité. Sert uniquement à l'affichage — le moteur a sa

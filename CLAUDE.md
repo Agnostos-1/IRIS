@@ -131,6 +131,10 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   date retenue, et l'organisateur. Les autres ne peuvent plus répondre, proposer
   d'activité, ouvrir le vote ni voter ; dans l'application, leurs événements sont
   rangés dans une section repliée « Indisponible ».
+- **Exception : budget et adresse de départ** restent modifiables par les participants
+  jusqu'à la fin de la phase Activités (des modes d'organisation en parallèle peuvent
+  le justifier). Les réponses par date, elles, sont closes. Action `budget_depart` de
+  la route `availability` ; disponible dans l'appli, pas encore sur le site.
 - Événements antérieurs à la règle : figés au premier affichage s'ils sont en phase 5 ;
   en phase 6 ou 7 sans version figée, recalculés à l'affichage, avec un avertissement.
 
@@ -162,6 +166,17 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 - Question Engine (swipe UI) et délégation automatique — vision long terme.
 - Régénération propre des types Supabase à terme, pour ne plus dépendre des
   `as unknown as` manuels posés en urgence lors de la diffusion.
+- **Passe complète d'alignement site / appli** (demandée le 22/12/2026) : les deux
+  interfaces partagent les routes, mais leurs écrans ont divergé. Écarts déjà connus :
+  - budget et adresse de départ modifiables en phase Activités dans l'appli seulement
+    (le site grise tout le formulaire dès la clôture des disponibilités) ;
+  - section « Indisponible » et message « vous ne participez pas » dans l'appli
+    seulement ; le site liste tous les événements au même niveau ;
+  - pas d'écran de résultats dans l'appli : elle renvoie vers le site ;
+  - recherche d'adresse : composant d'autocomplétion sur le site, recherche à
+    bouton dans l'appli (même service Nominatim) ;
+  - emojis restants sur des boutons du site (page du filtre notamment), contraires
+    à la convention « aucun emoji ».
 
 ## Préférences de travail (Agnostos)
 

@@ -11,10 +11,12 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../../_components/Ecran'
+import ChampAdresse from '../../../_components/ChampAdresse'
 import { PHASE_DISPONIBILITES_CLOSES } from '../../../_lib/participation'
+import { PHASE_ACTIVITES } from '../../../_lib/activites'
 import {
   PROBA_DEFAUT, PROBA_MAX, PROBA_MIN, PROBA_PAS, STATUTS,
-  enregistrerDisponibilites, scoreDate,
+  enregistrerBudgetDepart, enregistrerDisponibilites, scoreDate,
   type Creneau, type MesDisponibilites, type Statut,
 } from '../../../_lib/disponibilites'
 
@@ -28,6 +30,8 @@ type LigneParticipant = {
   probas: Record<string, number>
   slots: Record<string, Creneau>
   budget?: number
+  startLat?: number
+  startLng?: number
   startAddress?: string
   submitted: boolean
 }
@@ -40,6 +44,8 @@ type Etat =
       /** Disponibilités closes : la date est fixée, plus aucune réponse n'est acceptée. */
       closes: boolean
       dateRetenue: string | null
+      /** Budget et adresse de départ encore modifiables (participant, phase Activités au plus tard). */
+      reglagesOuverts: boolean
     }
 
 type Envoi = { nom: 'repos' } | { nom: 'encours' } | { nom: 'fait' } | { nom: 'echec'; message: string }
@@ -81,8 +87,10 @@ export default function DisponibilitesApp() {
         probas: moi?.probas ?? {},
         slots: moi?.slots ?? {},
         budget: moi?.budget ?? null,
-        startLat: null,
-        startLng: null,
+        // Reprise telle quelle : l'appli renvoyait une position vide à chaque
+        // envoi, ce qui effaçait une adresse de départ saisie sur le site.
+        startLat: moi?.startLat ?? null,
+        startLng: moi?.startLng ?? null,
         startAddress: moi?.startAddress ?? null,
         submitted: moi?.submitted ?? false,
       })
@@ -90,6 +98,9 @@ export default function DisponibilitesApp() {
         nom: 'pret', nomEvenement: d.event.name, dates, participants,
         closes: (d.event.phase ?? 0) >= PHASE_DISPONIBILITES_CLOSES,
         dateRetenue: d.event.selectedDate ?? null,
+        reglagesOuverts: (d.event.phase ?? 0) <= PHASE_ACTIVITES
+          && (d.event.myParticipation ?? 'participant') === 'participant'
+          && moi?.statuses !== undefined && Object.keys(moi.statuses).length > 0,
       })
     } catch (e) {
       setEtat({
@@ -186,7 +197,14 @@ export default function DisponibilitesApp() {
       )}
 
       {etat.nom === 'pret' && dispos && etat.closes && (
-        <Recapitulatif dates={etat.dates} dispos={dispos} dateRetenue={etat.dateRetenue} />
+        <Recapitulatif
+          evenementId={params.id}
+          dates={etat.dates}
+          dispos={dispos}
+          dateRetenue={etat.dateRetenue}
+          reglagesOuverts={etat.reglagesOuverts}
+          onEnregistre={reglages => setDispos(x => x && { ...x, ...reglages })}
+        />
       )}
 
       {etat.nom === 'pret' && dispos && !etat.closes && (
@@ -227,30 +245,17 @@ export default function DisponibilitesApp() {
               />
             ))}
 
-            <Bloc titre="Budget pour cette sortie, facultatif">
-              <p style={{
-                fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
-                margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
-              }}>
-                Seul le budget le plus bas du groupe filtre les scénarios. Votre
-                montant n&apos;est jamais montré aux autres ; seule la médiane du
-                groupe l&apos;est.
-              </p>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={5}
-                value={dispos.budget ?? ''}
-                onChange={e => {
-                  setEnvoi({ nom: 'repos' })
-                  const v = e.target.value
-                  setDispos(x => x && ({ ...x, budget: v === '' ? null : Number(v) }))
-                }}
-                placeholder="Laisser vide pour utiliser celui de votre profil"
-                style={champStyle}
-              />
-            </Bloc>
+            <BlocBudget
+              valeur={dispos.budget}
+              onChange={b => { setEnvoi({ nom: 'repos' }); setDispos(x => x && ({ ...x, budget: b })) }}
+            />
+            <BlocAdresse
+              reglages={dispos}
+              onChange={(startAddress, startLat, startLng) => {
+                setEnvoi({ nom: 'repos' })
+                setDispos(x => x && ({ ...x, startAddress, startLat, startLng }))
+              }}
+            />
           </div>
 
           <div style={{
@@ -315,22 +320,35 @@ export default function DisponibilitesApp() {
   )
 }
 
-/** Après la clôture : mes réponses, en lecture seule. */
+type Reglages = Pick<MesDisponibilites, 'budget' | 'startLat' | 'startLng' | 'startAddress'>
+
+/**
+ * Après la clôture : mes réponses, en lecture seule. Budget et adresse de
+ * départ restent modifiables jusqu'à la fin de la phase Activités : des modes
+ * d'organisation en parallèle peuvent le justifier.
+ */
 function Recapitulatif({
-  dates, dispos, dateRetenue,
+  evenementId, dates, dispos, dateRetenue, reglagesOuverts, onEnregistre,
 }: {
+  evenementId: string
   dates: { date: string; label: string }[]
   dispos: MesDisponibilites
   dateRetenue: string | null
+  reglagesOuverts: boolean
+  onEnregistre: (reglages: Reglages) => void
 }) {
   return (
     <div style={{ display: 'grid', gap: 'var(--app-space-3)', paddingBottom: 'var(--app-space-8)' }}>
       <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
         <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)', lineHeight: 1.6 }}>
-          Les disponibilités sont closes : la date a été fixée. Vos réponses ne
-          peuvent plus être modifiées.
+          {reglagesOuverts
+            ? 'Les disponibilités sont closes : la date a été fixée. Vos réponses par date ne peuvent plus être modifiées ; votre budget et votre adresse de départ, si, jusqu\u2019à la fin de la phase Activités.'
+            : 'Les disponibilités sont closes : la date a été fixée. Vos réponses ne peuvent plus être modifiées.'}
         </span>
       </Carte>
+      {reglagesOuverts && (
+        <ReglagesModifiables evenementId={evenementId} initiaux={dispos} onEnregistre={onEnregistre} />
+      )}
       {dates.map(d => {
         const statut = dispos.statuses[d.date]
         const option = STATUTS.find(s => s.valeur === statut)
@@ -364,6 +382,139 @@ function Recapitulatif({
         )
       })}
     </div>
+  )
+}
+
+function BlocBudget({ valeur, onChange }: { valeur: number | null; onChange: (budget: number | null) => void }) {
+  return (
+    <Bloc titre="Budget pour cette sortie, facultatif">
+      <p style={{
+        fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+        margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+      }}>
+        Seul le budget le plus bas du groupe filtre les scénarios. Votre
+        montant n&apos;est jamais montré aux autres ; seule la médiane du
+        groupe l&apos;est.
+      </p>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        step={5}
+        value={valeur ?? ''}
+        onChange={e => {
+          const v = e.target.value
+          onChange(v === '' ? null : Number(v))
+        }}
+        placeholder="Laisser vide pour utiliser celui de votre profil"
+        style={champStyle}
+      />
+    </Bloc>
+  )
+}
+
+function BlocAdresse({
+  reglages, onChange,
+}: {
+  reglages: Reglages
+  onChange: (adresse: string | null, lat: number | null, lng: number | null) => void
+}) {
+  const propre = reglages.startLat != null && reglages.startLng != null
+  return (
+    <Bloc titre="Adresse de départ pour cette sortie, facultative">
+      <p style={{
+        fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+        margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+      }}>
+        Si vous partez d&apos;ailleurs que de chez vous ce jour-là. Sinon, les
+        distances partent de l&apos;adresse de votre profil.
+      </p>
+      <ChampAdresse
+        libelle={propre ? (reglages.startAddress ?? 'Position enregistrée') : null}
+        lat={propre ? reglages.startLat : null}
+        lng={propre ? reglages.startLng : null}
+        onChange={onChange}
+        vide="Adresse de votre profil"
+        localisee="Les distances de cette sortie partiront de ce point."
+        nonLocalisee={null}
+      />
+      {propre && (
+        <button
+          type="button"
+          onClick={() => onChange(null, null, null)}
+          style={{
+            marginTop: 'var(--app-space-3)', minHeight: 40, padding: '0 var(--app-space-3)',
+            borderRadius: 'var(--app-radius-sm)', border: '1.5px solid var(--app-border-strong)',
+            background: 'transparent', color: 'var(--app-text-muted)',
+            fontSize: 'var(--app-text-xs)', fontWeight: 600, cursor: 'pointer',
+          }}
+        >
+          Revenir à l&apos;adresse du profil
+        </button>
+      )}
+    </Bloc>
+  )
+}
+
+/** Budget et adresse de départ, enregistrés à part des réponses par date. */
+function ReglagesModifiables({
+  evenementId, initiaux, onEnregistre,
+}: {
+  evenementId: string
+  initiaux: Reglages
+  onEnregistre: (reglages: Reglages) => void
+}) {
+  const depart: Reglages = {
+    budget: initiaux.budget, startLat: initiaux.startLat,
+    startLng: initiaux.startLng, startAddress: initiaux.startAddress,
+  }
+  const [reglages, setReglages] = useState<Reglages>(depart)
+  const [enregistres, setEnregistres] = useState<Reglages>(depart)
+  const [envoi, setEnvoi] = useState<Envoi>({ nom: 'repos' })
+  const modifie = JSON.stringify(reglages) !== JSON.stringify(enregistres)
+
+  async function enregistrer() {
+    setEnvoi({ nom: 'encours' })
+    try {
+      await enregistrerBudgetDepart(evenementId, reglages)
+      setEnregistres(reglages)
+      onEnregistre(reglages)
+      setEnvoi({ nom: 'fait' })
+    } catch (e) {
+      setEnvoi({ nom: 'echec', message: e instanceof Error && e.message ? e.message : 'Enregistrement impossible.' })
+    }
+  }
+
+  return (
+    <>
+      <BlocBudget
+        valeur={reglages.budget}
+        onChange={budget => { setEnvoi({ nom: 'repos' }); setReglages(r => ({ ...r, budget })) }}
+      />
+      <BlocAdresse
+        reglages={reglages}
+        onChange={(startAddress, startLat, startLng) => {
+          setEnvoi({ nom: 'repos' })
+          setReglages(r => ({ ...r, startAddress, startLat, startLng }))
+        }}
+      />
+      {envoi.nom === 'echec' && (
+        <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)', margin: 0, overflowWrap: 'anywhere' }}>
+          {envoi.message}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={enregistrer}
+        disabled={!modifie || envoi.nom === 'encours'}
+        style={{ ...boutonPrincipal(modifie && envoi.nom !== 'encours'), minHeight: 52, flex: 'none', width: '100%' }}
+      >
+        {envoi.nom === 'encours' ? 'Envoi…'
+          : envoi.nom === 'fait' && !modifie ? 'Enregistré'
+          : modifie ? 'Enregistrer le budget et l\u2019adresse'
+          : 'Aucune modification'}
+      </button>
+    </>
   )
 }
 
