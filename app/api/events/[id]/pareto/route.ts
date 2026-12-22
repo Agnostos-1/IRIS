@@ -10,6 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
 import { computeParetoResult, computeFairnessCoefficients, computeFairnessBreakdown, persistWinningScenario, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
+import { figerFinalistes } from '@/lib/iris/vote-finalists'
 
 export async function GET(
   _req: Request,
@@ -232,79 +233,78 @@ export async function PATCH(
     return NextResponse.json({ error: refusHorsFiltre(event.phase) }, { status: 409 })
   }
 
-  if (body.isDirectWinner) {
-    // Vainqueur direct — pas de vote nécessaire. On recalcule pour retrouver le
-    // scénario finaliste exact et on fige son snapshot complet (comme après un vote).
-    const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
-    const groupIds: string[] = event.group_ids ?? []
-    const { data: groupMembers } = groupIds.length > 0
-      ? await adminSupabase.from('group_members').select('user_id').in('group_id', groupIds)
-      : { data: [] }
-    const baseMemberIds = event.invited_member_ids?.length
-      ? event.invited_member_ids
-      : [...new Set((groupMembers ?? []).map((m: { user_id: string }) => m.user_id))]
+  // Le vote comme le gagnant direct partent du même calcul que l’écran du filtre.
+  const { data: activities } = await adminSupabase.from('activities').select('*').eq('event_id', eventId)
+  const groupIds: string[] = event.group_ids ?? []
+  const { data: groupMembers } = groupIds.length > 0
+    ? await adminSupabase.from('group_members').select('user_id').in('group_id', groupIds)
+    : { data: [] }
+  const baseMemberIds = event.invited_member_ids?.length
+    ? event.invited_member_ids
+    : [...new Set((groupMembers ?? []).map((m: { user_id: string }) => m.user_id))]
 
-    // Ajoute les "extras" invités uniquement par lien, sans groupe, ayant soumis une disponibilité.
-    const { data: extraAvailRows } = await adminSupabase
-      .from('availabilities')
-      .select('user_id')
-      .eq('event_id', eventId)
-      .neq('date', '1970-01-01')
-    const extraIds = [...new Set((extraAvailRows ?? []).map(r => r.user_id))].filter(uid => !baseMemberIds.includes(uid))
-    const memberIds = [...baseMemberIds, ...extraIds]
+  // Ajoute les "extras" invités uniquement par lien, sans groupe, ayant soumis une disponibilité.
+  const { data: extraAvailRows } = await adminSupabase
+    .from('availabilities')
+    .select('user_id')
+    .eq('event_id', eventId)
+    .neq('date', '1970-01-01')
+  const extraIds = [...new Set((extraAvailRows ?? []).map(r => r.user_id))].filter(uid => !baseMemberIds.includes(uid))
+  const memberIds = [...baseMemberIds, ...extraIds]
 
-    const { data: profiles } = memberIds.length > 0
-      ? await adminSupabase
-          .from('users')
-          .select('id, display_name, home_lat, home_lng, transport, distance_max, budget, social_level, weights, hard_constraints, activity_prefs')
-          .in('id', memberIds)
-      : { data: [] }
+  const { data: profiles } = memberIds.length > 0
+    ? await adminSupabase
+        .from('users')
+        .select('id, display_name, home_lat, home_lng, transport, distance_max, budget, social_level, weights, hard_constraints, activity_prefs')
+        .in('id', memberIds)
+    : { data: [] }
 
-    const { data: availabilities } = memberIds.length > 0
-      ? await adminSupabase
-          .from('availabilities')
-          .select('user_id, date, status, probability, slot_start, slot_end, budget_personal, start_lat, start_lng, constraint_overrides')
-          .eq('event_id', eventId)
-          .in('user_id', memberIds)
-      : { data: [] }
+  const { data: availabilities } = memberIds.length > 0
+    ? await adminSupabase
+        .from('availabilities')
+        .select('user_id, date, status, probability, slot_start, slot_end, budget_personal, start_lat, start_lng, constraint_overrides')
+        .eq('event_id', eventId)
+        .in('user_id', memberIds)
+    : { data: [] }
 
-    const avails = (availabilities ?? []).filter((a: { date: string }) => a.date !== '1970-01-01') as DBAvailability[]
+  const avails = (availabilities ?? []).filter((a: { date: string }) => a.date !== '1970-01-01') as DBAvailability[]
 
-    // Adresse de départ alternative pour CET événement, si renseignée — remplace celle
-    // du profil pour le calcul de distance, sans jamais modifier le profil permanent.
-    const startOverrideByUser = new Map<string, { lat: number; lng: number }>()
-    for (const row of (availabilities ?? [])) {
-      if (row.start_lat != null && row.start_lng != null) {
-        startOverrideByUser.set(row.user_id, { lat: row.start_lat, lng: row.start_lng })
-      }
+  // Adresse de départ alternative pour CET événement, si renseignée — remplace celle
+  // du profil pour le calcul de distance, sans jamais modifier le profil permanent.
+  const startOverrideByUser = new Map<string, { lat: number; lng: number }>()
+  for (const row of (availabilities ?? [])) {
+    if (row.start_lat != null && row.start_lng != null) {
+      startOverrideByUser.set(row.user_id, { lat: row.start_lat, lng: row.start_lng })
     }
-    const users = (profiles ?? []).map(p => {
-      const override = startOverrideByUser.get(p.id)
-      return override ? { ...p, home_lat: override.lat, home_lng: override.lng } : p
-    }) as DBUser[]
+  }
+  const users = (profiles ?? []).map(p => {
+    const override = startOverrideByUser.get(p.id)
+    return override ? { ...p, home_lat: override.lat, home_lng: override.lng } : p
+  }) as DBUser[]
 
-    const selectedDate = event.selected_date as DateObj | null
-    const rawDates: DateObj[] = selectedDate
-      ? [selectedDate]
-      : Array.isArray(event.proposed_dates)
-        ? event.proposed_dates.map((d: string | DateObj) => typeof d === 'string' ? { date: d } : d)
-        : []
+  const selectedDate = event.selected_date as DateObj | null
+  const rawDates: DateObj[] = selectedDate
+    ? [selectedDate]
+    : Array.isArray(event.proposed_dates)
+      ? event.proposed_dates.map((d: string | DateObj) => typeof d === 'string' ? { date: d } : d)
+      : []
 
-    const { scenarios } = generateEventScenarios({
-      rawDates,
-      activities:   (activities ?? []) as DBActivity[],
-      users,
-      avails,
-      budgetGlobal: event.budget_global,
-    })
+  const { scenarios } = generateEventScenarios({
+    rawDates,
+    activities:   (activities ?? []) as DBActivity[],
+    users,
+    avails,
+    budgetGlobal: event.budget_global,
+  })
 
-    const effectiveGroupIds = groupIds.length ? groupIds : (event.group_id ? [event.group_id] : [])
-    const riMap = await computeFairnessCoefficients(adminSupabase, effectiveGroupIds, memberIds)
-    const budgetGlobalParam = event.budget_global != null
+  const effectiveGroupIds = groupIds.length ? groupIds : (event.group_id ? [event.group_id] : [])
+  const riMap = await computeFairnessCoefficients(adminSupabase, effectiveGroupIds, memberIds)
+  const budgetGlobalParam = event.budget_global != null
     ? { amount: event.budget_global, overrunPct: event.budget_overrun_pct ?? 0 }
     : null
   const result = computeParetoResult(scenarios, riMap, budgetGlobalParam)
 
+  if (body.isDirectWinner) {
     // Le client dit « gagnant direct » d'après SA page : si un recalcul donne
     // désormais plusieurs finalistes, on ne court-circuite pas le vote.
     if (!result.isDirectWinner) {
@@ -321,6 +321,22 @@ export async function PATCH(
       return NextResponse.json({ error: message }, { status: 500 })
     }
     return NextResponse.json({ ok: true, phase: 7 })
+  }
+
+  // Ouverture du vote : même vérification dans l’autre sens, puis les
+  // finalistes sont figés AVANT de changer de phase. Le vote ne les recalcule
+  // plus : un Rᵢ, un profil ou une disponibilité modifiés pendant le vote ne
+  // changent ni les candidats, ni les votants, ni la satisfaction de chacun.
+  if (result.finalists.length === 0) {
+    return NextResponse.json({ error: 'Aucun finaliste : il n\u2019y a rien à voter.' }, { status: 409 })
+  }
+  if (result.isDirectWinner) {
+    return NextResponse.json({ error: 'Il ne reste qu\u2019un finaliste : rechargez la page pour le retenir directement.' }, { status: 409 })
+  }
+  try {
+    await figerFinalistes(adminSupabase, eventId, result.finalists)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Impossible de figer les finalistes.' }, { status: 500 })
   }
 
   // Conditionnée à la phase dans la même requête : deux clics simultanés

@@ -441,6 +441,20 @@ export interface VoteResultInfo {
 }
 
 /**
+ * Ce qu'il faut d'un scénario évalué pour le soumettre au vote puis le
+ * conclure : le déroulé de la journée et la satisfaction de chacun. Sans les
+ * profils des participants, que le scénario calculé transporte aussi : c'est
+ * cette forme qui est figée à l'ouverture du vote (lib/iris/vote-finalists).
+ */
+export interface FinalisteFige {
+  scenario: Pick<ScenarioCandidate,
+    'id' | 'date' | 'dayLabel' | 'activities' | 'timeline'
+    | 'windowStart' | 'windowEnd' | 'totalCost' | 'totalTimeMinutes' | 'totalWaitMinutes'>
+  groupScore: number
+  perUser: Pick<UserScenarioUtility, 'userId' | 'uPrime' | 'ri' | 'fB' | 'fS' | 'fD'>[]
+}
+
+/**
  * L'événement n'était plus dans la phase attendue au moment d'enregistrer le
  * gagnant : quelqu'un l'a fait avancer entre-temps (double clic, page restée
  * ouverte). Rien n'a été écrit.
@@ -452,7 +466,8 @@ export async function persistWinningScenario(
   adminSupabase: any,
   eventId: string,
   groupIds: string[],
-  winning: ScoredScenario,
+  // Un ScoredScenario convient aussi : il contient tout ce que demande FinalisteFige.
+  winning: FinalisteFige,
   voteResultInfo: VoteResultInfo,
   // Avec expectedPhase, l'événement n'est conclu que s'il est encore dans
   // cette phase — vérifié dans la même requête, donc sans fenêtre entre la

@@ -9,7 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
-import { computeParetoResult, computeFairnessCoefficients, persistWinningScenario, ScoredScenario } from '@/lib/iris/pareto-engine'
+import { computeParetoResult, computeFairnessCoefficients, persistWinningScenario, FinalisteFige, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
+import { figerFinalistes, lireFinalistes, oublierFinalistes, FinalistesFiges } from '@/lib/iris/vote-finalists'
 import { computeCondorcetWinner } from '@/lib/iris/condorcet'
 
 const NONE_OPTION = 'NONE'
@@ -138,13 +139,38 @@ async function loadEventAndScenarios(adminSupabase: ReturnType<typeof createAdmi
   return { event, result, selectedDate }
 }
 
+const PHASE_VOTE = 6
+
+async function chargerEvenement(adminSupabase: ReturnType<typeof createAdminClient>, eventId: string) {
+  const { data: event } = await adminSupabase
+    .from('events')
+    .select('id, name, phase, group_id, group_ids, created_by, selected_date, vote_started_at')
+    .eq('id', eventId)
+    .single()
+  return event
+}
+
+// Les finalistes du vote en cours : ceux figés à son ouverture. Un vote ouvert
+// avant que les finalistes soient figés n'en a pas : ils le sont au premier
+// passage, d'après le calcul du moment — et ne bougent plus ensuite.
+async function finalistesDuVote(adminSupabase: ReturnType<typeof createAdminClient>, eventId: string): Promise<FinalistesFiges> {
+  const figes = await lireFinalistes(adminSupabase, eventId)
+  if (figes) return figes
+  const calcul = await loadEventAndScenarios(adminSupabase, eventId)
+  const finalists = calcul?.result.finalists ?? []
+  if (finalists.length === 0) return { voterIds: [], finalists: [], frozenAt: '' }
+  await figerFinalistes(adminSupabase, eventId, finalists, { seulementSiAbsent: true })
+  // Relu : si deux passages simultanés ont figé, c'est la version stockée qui fait foi.
+  return (await lireFinalistes(adminSupabase, eventId)) ?? { voterIds: [], finalists: [], frozenAt: '' }
+}
+
 // ─── Tally : calcule le vainqueur et persiste le résultat ─────────────────────
 
 async function tally(
   adminSupabase: ReturnType<typeof createAdminClient>,
   eventId: string,
   groupIds: string[],
-  finalists: ScoredScenario[],
+  finalists: FinalisteFige[],
   activeUserIds: string[]
 ) {
   const candidates = [...finalists.map(f => f.scenario.id), NONE_OPTION]
@@ -189,6 +215,8 @@ async function tally(
     // jamais vu la pop-up du 1er tour pourrait se voir reproposer une synchro obsolète
     // si une activité du même type revient dans ce nouveau tour d'Activités.
     await adminSupabase.from('availabilities').update({ pref_overrides: {} }).eq('event_id', eventId)
+    // Et les finalistes figés : le prochain tour de vote figera les siens.
+    await oublierFinalistes(adminSupabase, eventId)
 
     await adminSupabase
       .from('events')
@@ -207,9 +235,16 @@ async function tally(
 
   const winning = finalists.find(f => f.scenario.id === condorcet.winner)!
 
-  await persistWinningScenario(adminSupabase, eventId, groupIds, winning, {
-    method: condorcet.method, pairwise: condorcet.pairwise, bordaScores: condorcet.bordaScores, candidates, candidateLabels,
-  })
+  try {
+    // Conditionné à la phase du vote : deux derniers votes simultanés (ou un vote
+    // et l'échéance) ne concluent qu'une fois, historique d'équité compris.
+    await persistWinningScenario(adminSupabase, eventId, groupIds, winning, {
+      method: condorcet.method, pairwise: condorcet.pairwise, bordaScores: condorcet.bordaScores, candidates, candidateLabels,
+    }, { expectedPhase: PHASE_VOTE })
+  } catch (e) {
+    // Déjà conclu par l'autre requête : même issue pour celle-ci.
+    if (!(e instanceof TransitionDejaFaite)) throw e
+  }
 
   return { phase: 7, redirectTo: 'results' as const }
 }
@@ -227,9 +262,9 @@ export async function GET(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  const loaded = await loadEventAndScenarios(adminSupabase, eventId)
-  if (!loaded) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
-  const { event, result, selectedDate } = loaded
+  const event = await chargerEvenement(adminSupabase, eventId)
+  if (!event) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
+  const selectedDate = event.selected_date as DateObj | null
 
   if (event.phase >= 7) {
     return NextResponse.json({ concluded: true, redirectTo: 'results', currentUserId: user.id })
@@ -237,11 +272,18 @@ export async function GET(
   if (event.phase === 3) {
     return NextResponse.json({ concluded: true, redirectTo: 'activities', currentUserId: user.id })
   }
-  if (event.phase !== 6) {
+  if (event.phase !== PHASE_VOTE) {
     return NextResponse.json({ error: 'Le vote n\'est pas encore ouvert pour cet événement.' }, { status: 400 })
   }
 
-  const activeUserIds = result.finalists[0]?.scenario.activeUsers.map(u => u.userId) ?? []
+  let figes: FinalistesFiges
+  try {
+    figes = await finalistesDuVote(adminSupabase, eventId)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Finalistes introuvables.' }, { status: 500 })
+  }
+  const finalists = figes.finalists
+  const activeUserIds = figes.voterIds
   const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
 
   const { data: existingVotes } = await adminSupabase.from('votes').select('user_id, ranking, is_default').eq('event_id', eventId)
@@ -256,7 +298,7 @@ export async function GET(
 
   if (shouldConclude) {
     try {
-      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, result.finalists, activeUserIds)
+      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds)
       return NextResponse.json({ concluded: true, redirectTo: outcome.redirectTo, currentUserId: user.id })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur lors de la clôture du vote.'
@@ -266,7 +308,7 @@ export async function GET(
 
   const myVote = (existingVotes ?? []).find(v => v.user_id === user.id)
 
-  const candidatesForClient = result.finalists.map(f => {
+  const candidatesForClient = finalists.map(f => {
     const mine = f.perUser.find(u => u.userId === user.id)
     return {
       id:               f.scenario.id,
@@ -313,13 +355,20 @@ export async function POST(
     return NextResponse.json({ error: 'Classement invalide.' }, { status: 400 })
   }
 
-  const loaded = await loadEventAndScenarios(adminSupabase, eventId)
-  if (!loaded) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
-  const { event, result } = loaded
+  const event = await chargerEvenement(adminSupabase, eventId)
+  if (!event) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
 
-  if (event.phase !== 6) return NextResponse.json({ error: 'Le vote n\'est plus ouvert.' }, { status: 400 })
+  if (event.phase !== PHASE_VOTE) return NextResponse.json({ error: 'Le vote n\'est plus ouvert.' }, { status: 400 })
 
-  const validIds = new Set([...result.finalists.map(f => f.scenario.id), NONE_OPTION])
+  let figes: FinalistesFiges
+  try {
+    figes = await finalistesDuVote(adminSupabase, eventId)
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Finalistes introuvables.' }, { status: 500 })
+  }
+  const finalists = figes.finalists
+
+  const validIds = new Set([...finalists.map(f => f.scenario.id), NONE_OPTION])
   if (ranking.length !== validIds.size || !ranking.every(id => validIds.has(id))) {
     return NextResponse.json({ error: 'Le classement ne correspond pas aux scénarios proposés.' }, { status: 400 })
   }
@@ -331,7 +380,7 @@ export async function POST(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   // Vérifie si c'était le dernier vote nécessaire
-  const activeUserIds = result.finalists[0]?.scenario.activeUsers.map(u => u.userId) ?? []
+  const activeUserIds = figes.voterIds
   const effectiveGroupIds = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
 
   const { data: existingVotes } = await adminSupabase.from('votes').select('user_id').eq('event_id', eventId)
@@ -339,7 +388,7 @@ export async function POST(
 
   if (activeUserIds.length > 0 && votedCount >= activeUserIds.length) {
     try {
-      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, result.finalists, activeUserIds)
+      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds)
       return NextResponse.json({ ok: true, concluded: true, redirectTo: outcome.redirectTo })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur lors de la clôture du vote.'
