@@ -9,14 +9,15 @@ notifications.
 
 | Pose | Fichier | Usage actuel |
 |---|---|---|
-| `accueil` (bras ouverts) | `public/mascotte/accueil.webp` | bonjour du premier lancement, fin (« Ton profil est prêt »), carte « Ton profil reste à créer » |
-| `explique` (présente de la main) | `explique.webp` | question du prénom, présentation du jeu |
+| `accueil` (bras ouverts) | `public/mascotte/accueil.webp` | bonjour du premier lancement, fin (« Ton profil est prêt »), carte « Ton profil reste à créer », connexion dans l'appli |
+| `explique` (présente de la main) | `explique.webp` | question du prénom, présentation du jeu, email envoyé (connexion) |
 | `tablette` (lit une tablette) | `tablette.webp` | adresse, transport, contraintes ; en-tête du récapitulatif du premier lancement |
-| `reflexion` (main au menton) | `reflexion.webp` | budget, chargement, erreur |
+| `reflexion` (main au menton) | `reflexion.webp` | budget, chargement, erreur, compte pas encore confirmé (connexion) |
+| `telephone` (montre un téléphone où s'affiche IRIS) | `telephone.webp` | installation de l'appli : page `/app/installer`, page `/telecharger` du site, carte « Installe IRIS » |
 
 Les PNG livrés (environ 1 Mo chacun) restent dans `public/mascotte/`, ignorés
 par git. `node scripts/mascotte.mjs` les convertit : fond transparent découpé
-autour du personnage, 720 px de haut, WebP (41 à 46 Ko). Pour une nouvelle pose,
+autour du personnage, 720 px de haut, WebP (41 à 55 Ko). Pour une nouvelle pose,
 lancer le script, puis ajouter la pose et la largeur affichée dans `IMAGES`
 (`app/app/_components/Mascotte.tsx`).
 

@@ -8,7 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { avecNext, destinationInterne } from '@/lib/redirection'
+import { avecNext, destinationInterne, pageConnexion } from '@/lib/redirection'
 
 // Logs de debug actifs uniquement en local — jamais en production (dépôt public,
 // et exchangeCodeForSession renvoie les tokens de session dans `data`).
@@ -60,6 +60,7 @@ if (code) {
   }
 
   // Lien expiré, déjà utilisé ou ouvert dans un autre navigateur : la page de
-  // connexion garde la destination pour la tentative suivante.
-  return NextResponse.redirect(`${origin}${avecNext('/auth/login?error=auth_failed', next)}`)
+  // connexion garde la destination pour la tentative suivante. Celle de
+  // l'appli quand on y allait.
+  return NextResponse.redirect(`${origin}${avecNext(`${pageConnexion(next)}?error=auth_failed`, next)}`)
 }

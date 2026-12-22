@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { estCheminAppli } from '@/lib/redirection'
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -34,15 +35,18 @@ export async function proxy(request: NextRequest) {
   // /join : il doit d'abord renvoyer un ordinateur vers le site, et ne
   // demander la connexion qu'ensuite.
   const estLienInvitation = request.nextUrl.pathname.startsWith('/app/rejoindre/')
-  // La page d'installation s'adresse aussi à qui n'a pas encore de compte.
-  const estPagePublique = request.nextUrl.pathname === '/app/installer'
+  // La page d'installation s'adresse aussi à qui n'a pas encore de compte, et
+  // la page de connexion de l'appli est celle où l'on arrive sans session.
+  const estPagePublique = ['/app/installer', '/app/connexion'].includes(request.nextUrl.pathname)
   const isProtected = !estLienInvitation && !estPagePublique && protectedPaths.some(p =>
     request.nextUrl.pathname.startsWith(p)
   )
 
   if (isProtected && !user) {
     const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
+    // L'appli a sa propre page de connexion, dans la portée du manifeste :
+    // l'appli installée l'affiche chez elle, sans barre d'adresse.
+    url.pathname = estCheminAppli(request.nextUrl.pathname) ? '/app/connexion' : '/auth/login'
     // Le chemin garde ses paramètres (ex. /app/bienvenue?retour=…), qui
     // seraient sinon perdus au retour de la connexion.
     url.search = ''

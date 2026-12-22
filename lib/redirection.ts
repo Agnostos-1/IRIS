@@ -61,6 +61,19 @@ export function destinationInterne(
   return chemin
 }
 
+/** Chemin de l'appli (/app et ce qui est dessous), à distinguer des pages du site. */
+export function estCheminAppli(chemin: string): boolean {
+  return /^\/app(?:[/?#]|$)/.test(chemin)
+}
+
+/**
+ * Page de connexion qui correspond à une destination : celle de l'appli pour
+ * une page de l'appli, celle du site sinon.
+ */
+export function pageConnexion(next: string | null | undefined): string {
+  return estCheminAppli(destinationInterne(next)) ? '/app/connexion' : '/auth/login'
+}
+
 /**
  * Ajoute la destination `next` à un chemin d'authentification (« /auth/callback »,
  * « /auth/login?error=… ») pour qu'elle survive à un aller-retour : lien reçu

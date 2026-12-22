@@ -209,10 +209,11 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 
 ## Installation de l'appli (depuis le 22/12/2026)
 
-- Page `/app/installer` (sans connexion, exemptée dans `proxy.ts`), adresse courte
-  `/telecharger` sur le site, liens dans la barre de navigation (« Appli ») et le
-  pied de page. Elle est dans la portée du manifeste (`/app`) pour que Chrome puisse
-  proposer l'installation depuis la page même.
+- Page `/app/installer` sur téléphone (sans connexion, exemptée dans `proxy.ts`,
+  dans la portée du manifeste pour que Chrome puisse proposer l'installation depuis la
+  page même) ; page `/telecharger` dans le style du site sur ordinateur, avec un QR
+  code. Chacune renvoie vers l'autre selon l'appareil. Liens dans la barre de
+  navigation du site (« Appli ») et le pied de page.
 - `app/app/_lib/installation.ts` garde l'événement `beforeinstallprompt` dès le
   chargement de l'appli (importé par `RegisterSW`) : le bouton « Installer » ouvre la
   fenêtre d'installation de Chrome, Edge ou Samsung Internet sur Android. Effet : la
@@ -224,9 +225,24 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   c'est là qu'arrive un invité. « Plus tard » la range deux semaines. Lien aussi dans
   l'onglet Plus. Le lien d'invitation n'est pas détourné vers la page d'installation.
 - Plus tard : le bouton deviendra un lien vers la fiche Play Store (TWA).
-- Non vérifié sur téléphone. Limite connue : sans compte, l'appli installée ouvre la
-  page de connexion du site, hors de la portée de l'appli, et les liens reçus par
-  email (confirmation, lien magique) s'ouvrent dans le navigateur.
+- Non vérifié sur téléphone.
+
+## Connexion dans l'appli (depuis le 22/12/2026)
+
+- Page `/app/connexion` (sans connexion, exemptée dans `proxy.ts`) : `proxy.ts` y
+  envoie toute page de `/app` demandée sans session, le lien d'invitation
+  `/app/rejoindre/<code>` aussi ; le site garde `/auth/login`. Mot de passe d'abord,
+  création de compte au même endroit, lien par email en second choix.
+- Compte pas encore confirmé : la page le dit et propose de renvoyer l'email de
+  confirmation (`auth.resend`). La page du site affirme encore à tort qu'un email
+  vient de partir dans ce cas.
+- Un lien d'email qui échoue revient sur la connexion de l'appli quand la destination
+  est dans l'appli (`pageConnexion`, `lib/redirection.ts`), sinon sur celle du site.
+- Limites : les liens reçus par email (confirmation, lien magique) passent par
+  supabase.co puis `/auth/callback` ; ils s'ouvrent donc dans le navigateur, pas dans
+  l'appli. Pour qu'ils s'ouvrent dans l'appli, il faudrait que les modèles d'emails de
+  Supabase pointent directement vers une adresse sous `/app` (avec `token_hash`). Le
+  mot de passe oublié passe encore par les pages du site. Non vérifié sur téléphone.
 
 ## Autres chantiers connus, non urgents
 

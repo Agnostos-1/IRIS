@@ -52,7 +52,7 @@ export default async function RejoindrePage({
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect(`/auth/login?next=${encodeURIComponent(cheminInvitation(code))}`)
+    redirect(`/app/connexion?next=${encodeURIComponent(cheminInvitation(code))}`)
   }
 
   await rejoindreParLienEvenement(admin, evenement, user)
