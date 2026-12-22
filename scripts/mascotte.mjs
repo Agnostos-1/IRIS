@@ -26,6 +26,7 @@ const POSES = {
   'Mascotte IRIS Explique.png': 'explique',
   'Mascotte IRIS lecture donnees.png': 'tablette',
   'Mascotte IRIS réflexion.png': 'reflexion',
+  'Mascotte IRIS App.png': 'telephone',
 }
 
 const nomDePose = fichier => POSES[fichier] ?? fichier

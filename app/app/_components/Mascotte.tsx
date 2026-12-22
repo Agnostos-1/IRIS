@@ -19,13 +19,14 @@ import { useEffect, useState } from 'react'
  * (les PNG d'origine restent à côté, ignorés par git).
  */
 
-export type Pose = 'accueil' | 'explique' | 'tablette' | 'reflexion'
+export type Pose = 'accueil' | 'explique' | 'tablette' | 'reflexion' | 'telephone'
 
 const IMAGES: Record<Pose, { src: string; largeur: number }> = {
   accueil:   { src: '/mascotte/accueil.webp',   largeur: 495 },
   explique:  { src: '/mascotte/explique.webp',  largeur: 509 },
   tablette:  { src: '/mascotte/tablette.webp',  largeur: 364 },
   reflexion: { src: '/mascotte/reflexion.webp', largeur: 415 },
+  telephone: { src: '/mascotte/telephone.webp', largeur: 472 },
 }
 const HAUTEUR_IMAGE = 720
 

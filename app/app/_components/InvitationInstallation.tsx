@@ -53,7 +53,7 @@ export default function InvitationInstallation() {
           </p>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- image déjà dimensionnée et compressée */}
-        <img src="/mascotte/tablette.webp" alt="" width={364} height={720} style={{ flexShrink: 0, height: 84, width: 'auto' }} />
+        <img src="/mascotte/telephone.webp" alt="" width={472} height={720} style={{ flexShrink: 0, height: 84, width: 'auto' }} />
       </div>
       <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
         <button type="button" onClick={plusTard}
