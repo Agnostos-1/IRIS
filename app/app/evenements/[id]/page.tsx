@@ -15,6 +15,7 @@ import Invitation from '../../_components/Invitation'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
+import { PHASE_FILTRE } from '../../_lib/filtre'
 import { PHASE_SCENARIOS } from '../../_lib/scenarios'
 
 type DateProposee = string | { date?: string; label?: string; startTime?: string; endTime?: string }
@@ -312,6 +313,21 @@ function Contenu({
             }}
           >
             Voir les scénarios possibles
+          </Link>
+        )}
+
+        {evenement.phase === PHASE_FILTRE && !evenement.cancelledAt && (
+          <Link
+            href={`/app/evenements/${evenement.id}/filtre`}
+            style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              minHeight: 52, borderRadius: 'var(--app-radius)',
+              background: 'var(--app-grad)', color: 'var(--app-on-primary)',
+              fontSize: 'var(--app-text-sm)', fontWeight: 700,
+              textDecoration: 'none', WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            Voir les finalistes
           </Link>
         )}
 

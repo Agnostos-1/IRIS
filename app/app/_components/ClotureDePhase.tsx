@@ -10,6 +10,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Carte } from './Ecran'
+import { PHASE_FILTRE } from '../_lib/filtre'
 import { PHASE_SCENARIOS } from '../_lib/scenarios'
 import type { Creneau } from '../_lib/evenement'
 import {
@@ -274,11 +275,40 @@ export default function ClotureDePhase({
     )
   }
 
-  // Au-delà, l'avancement dépend des écrans de Pareto et de vote.
+  // ── Phase Filtre d'équité ──────────────────────────────────────────────────
+  // Même logique : on ouvre le vote, ou on retient le gagnant, finalistes sous
+  // les yeux.
+  if (phase === PHASE_FILTRE) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', borderColor: 'var(--app-border-strong)' }}>
+        <Titre>Passer au vote</Titre>
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+        }}>
+          Le filtre d&apos;équité a retenu les finalistes. Ouvrez le vote depuis
+          leur écran — ou retenez directement le scénario s&apos;il est seul.
+        </p>
+        <Link
+          href={`/app/evenements/${evenementId}/filtre`}
+          style={{
+            ...boutonPrincipal(true),
+            minHeight: 48,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            textDecoration: 'none',
+          }}
+        >
+          Ouvrir les finalistes
+        </Link>
+      </Carte>
+    )
+  }
+
+  // Au-delà, l'avancement dépend des écrans de vote et de résultats.
   return (
     <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
       <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6 }}>
-        La suite — filtre d&apos;équité et vote — se pilote depuis le site pour
+        La suite — vote et résultats — se pilote depuis le site pour
         l&apos;instant.
       </span>
     </Carte>
