@@ -61,9 +61,11 @@ complète d'alignement site / appli ».
   ordinateur ; l'adhésion demande une confirmation, comme sur le site). Les
   emails d'invitation et le lien copié sur le site pointent désormais vers ce
   chemin. Une personne invitée peut accepter depuis la page du groupe : le
-  site n'a aucun bouton pour cela (voir plus bas). Routes propres à l'appli :
+  site n'avait alors aucun bouton pour cela (voir plus bas). Routes propres à l'appli :
   `/api/groups/mine` et `/api/groups/[id]` (`lib/groupes.ts`), sans les
-  adresses email des membres, que `GET /api/groups` renvoie à tout membre ;
+  adresses email des membres, que `GET /api/groups` renvoyait à tout membre
+  (corrigé le 31/12/2026, comme `duplicate-source` ; la page du groupe du
+  site ne montre plus l'adresse des autres qu'au propriétaire) ;
   la liste des groupes du formulaire d'événement passe aussi par
   `/api/groups/mine`.
 
@@ -131,10 +133,13 @@ complète d'alignement site / appli ».
 - **Accepter une invitation de groupe** : une personne invitée par email
   (statut « invité ») ne passe « actif » qu'en ouvrant le lien du groupe, le
   lien d'un événement lié, ou en répondant aux disponibilités d'un événement
-  du groupe. Le tableau de bord et la page du groupe n'ont aucun bouton pour
+  du groupe. Le tableau de bord et la page du groupe n'avaient aucun bouton pour
   accepter. C'est la cause probable du bug « membre bloqué au statut invité »
   (Groupe B) : 11 invitations en attente le 22/12/2026, toutes envoyées par
-  email. L'appli a ce bouton sur la page du groupe.
+  email. L'appli a ce bouton sur la page du groupe. Fait sur le site le
+  31/12/2026 : bandeau « Rejoindre le groupe » sur la page du groupe
+  (`AccepterInvitationGroupe.tsx`, même route que l'appli), et étiquette
+  « Invitation à accepter » sur la carte du groupe au tableau de bord.
 
 ## Sans équivalent à prévoir
 

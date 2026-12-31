@@ -52,7 +52,7 @@ export function fenetreMinutes(debut: string, fin: string): number {
  * ceux où je suis actif (pas ceux où l'on m'a seulement invité).
  *
  * Passe par /api/groups/mine, la liste de l'onglet Groupes : GET /api/groups,
- * utilisée par le site, renvoie aussi l'adresse email de chaque membre, dont
+ * utilisée par le site, renvoie aussi le détail de chaque membre, dont
  * l'appli n'a pas besoin.
  */
 export async function listerGroupes(): Promise<Groupe[]> {

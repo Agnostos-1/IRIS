@@ -12,6 +12,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import InviteMemberForm from '@/components/InviteMemberForm'
 import CopyInviteLink from '@/components/CopyInviteLink'
+import AccepterInvitationGroupe from '@/components/AccepterInvitationGroupe'
 import { computeFairnessBreakdown } from '@/lib/iris/pareto-engine'
 
 const PHASE_LABELS: Record<number, { label: string; color: string; bg: string }> = {
@@ -55,6 +56,7 @@ export default async function GroupPage({
 
   // Vérifie que l'utilisateur est membre ou owner
   const isOwner = group.owner_id === user.id
+  let estInvite = false
   if (!isOwner) {
     const { data: membership } = await adminSupabase
       .from('group_members')
@@ -63,6 +65,7 @@ export default async function GroupPage({
       .eq('user_id', user.id)
       .single()
     if (!membership) notFound()
+    estInvite = membership.status === 'invited'
   }
 
   // Membres du groupe avec leur profil
@@ -196,6 +199,8 @@ export default async function GroupPage({
           </Link>
         </div>
 
+        {estInvite && <AccepterInvitationGroupe groupId={group.id} />}
+
         {fairness.hasHistory && fairness.riGroup !== null && (
           <div style={{
             display: 'flex', alignItems: 'center', gap: 14,
@@ -278,12 +283,15 @@ export default async function GroupPage({
                           </span>
                         )}
                       </div>
-                      <div style={{
-                        fontSize: 11, color: '#94A3B8',
-                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                      }}>
-                        {u?.email}
-                      </div>
+                      {/* L'adresse des autres n'est montrée qu'au propriétaire, qui invite. */}
+                      {(isOwner || isMe) && (
+                        <div style={{
+                          fontSize: 11, color: '#94A3B8',
+                          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        }}>
+                          {u?.email}
+                        </div>
+                      )}
                     </div>
                     <span style={{
                       fontSize: 10, fontWeight: 600, padding: '2px 8px',

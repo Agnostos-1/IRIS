@@ -507,10 +507,12 @@ export default async function DashboardPage() {
                         {group.name}
                       </span>
                       <span style={{
-                        fontSize: 10, background: '#F0FDF4', color: '#166534',
-                        padding: '2px 7px', borderRadius: 8, fontWeight: 500,
+                        fontSize: 10, padding: '2px 7px', borderRadius: 8, fontWeight: 500,
+                        ...(m.status === 'invited'
+                          ? { background: '#FEF9C3', color: '#713F12' }
+                          : { background: '#F0FDF4', color: '#166534' }),
                       }}>
-                        Membre
+                        {m.status === 'invited' ? 'Invitation à accepter' : 'Membre'}
                       </span>
                     </div>
                     {group.description && (

@@ -82,17 +82,17 @@ Regroupés par zone pour traitement, statut au moment de la rédaction :
 - Le pop-up "créer comme sous-type" force parfois le nom du type parent (Sport) au lieu
   de laisser saisir le nom du sous-type correctement.
 
-**Groupe B — Invitation / statut membre** — diagnostiqué le 22/12/2026, corrigé dans l'appli
+**Groupe B — Invitation / statut membre** — diagnostiqué le 22/12/2026, corrigé dans l'appli et sur le site
 - Un membre invité par lien reste bloqué au statut "invité" au lieu de passer "actif" —
   conditions de transition à vérifier.
 - Diagnostic : le statut « invité » ne vient que des invitations par email
   (`/api/groups/invite`, création de groupe avec emails). On ne passe « actif » qu'en
   ouvrant le lien du groupe, le lien d'un événement lié, ou en répondant aux
-  disponibilités d'un événement du groupe ; le site n'a aucun bouton pour accepter.
+  disponibilités d'un événement du groupe ; le site n'avait aucun bouton pour accepter.
   11 invitations en attente le 22/12/2026, toutes par email, dont 2 personnes ayant
   répondu en juin, sans doute avant la promotion automatique de la route
   `availability`. L'appli a un bouton « Rejoindre le groupe » sur la page du groupe ;
-  le site reste à faire (`docs/ecarts-appli-site.md`). Les lignes existantes n'ont
+  le site aussi depuis le 31/12/2026. Les lignes existantes n'ont
   pas été modifiées.
 
 **Groupe C — Page événement** — non traité

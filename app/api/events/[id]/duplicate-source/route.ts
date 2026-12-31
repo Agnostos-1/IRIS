@@ -8,6 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { aAcces } from '@/lib/iris/acces-evenement'
+import { nomAffiche } from '@/lib/groupes'
 import { NextResponse } from 'next/server'
 
 // ─── GET /api/events/[id]/duplicate-source ─────────────────────────────────────
@@ -77,11 +78,11 @@ export async function GET(
   type RawMember = { user_id: string; status: string; users: { id: string; display_name: string | null; email: string } | null }
   const groupDetails = (sourceGroupsRaw ?? []).map(g => {
     const seen = new Set<string>()
-    const members: { id: string; displayName: string; email: string }[] = []
+    const members: { id: string; displayName: string }[] = []
     for (const m of (g.group_members as unknown as RawMember[] ?? [])) {
       if (!m.users || !['active', 'invited'].includes(m.status) || seen.has(m.users.id)) continue
       seen.add(m.users.id)
-      members.push({ id: m.users.id, displayName: m.users.display_name ?? m.users.email.split('@')[0], email: m.users.email })
+      members.push({ id: m.users.id, displayName: nomAffiche(m.users) })
     }
     return { id: g.id, name: g.name, members }
   })

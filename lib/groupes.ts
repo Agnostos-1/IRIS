@@ -57,7 +57,7 @@ export interface DetailGroupe {
 }
 
 type Utilisateur = { id: string; display_name: string | null; email: string | null }
-const nomAffiche = (u: Utilisateur | null) =>
+export const nomAffiche = (u: Utilisateur | null) =>
   u?.display_name?.trim() || u?.email?.split('@')[0] || 'Membre sans nom'
 
 function versListe(v: unknown): string[] {

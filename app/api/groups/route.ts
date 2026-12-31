@@ -10,6 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendGroupInviteEmail } from '@/lib/email/send'
 import { cheminInvitationGroupe } from '@/lib/invitation'
+import { nomAffiche } from '@/lib/groupes'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -62,6 +63,25 @@ export async function POST(request: Request) {
   return NextResponse.json({ id: group.id })
 }
 
+type MembreBrut = {
+  user_id: string
+  status: string
+  users: { id: string; display_name: string | null; email: string | null } | null
+}
+
+/** Remplace l'adresse de chaque membre par son seul nom affiché. */
+function sansAdresses<G extends { group_members: unknown }>(groupe: G) {
+  return {
+    ...groupe,
+    group_members: ((groupe.group_members ?? []) as MembreBrut[]).map(m => ({
+      user_id: m.user_id,
+      status: m.status,
+      users: m.users && { id: m.users.id, display_name: nomAffiche(m.users) },
+    })),
+  }
+}
+
+// Les adresses email des membres ne sont pas envoyées, seulement leur nom.
 export async function GET() {
   const supabase      = await createClient()
   const adminSupabase = createAdminClient()
@@ -83,5 +103,11 @@ export async function GET() {
     .eq('user_id', user.id)
     .eq('status', 'active')
 
-  return NextResponse.json({ owned: owned ?? [], memberships: memberships ?? [] })
+  return NextResponse.json({
+    owned: (owned ?? []).map(sansAdresses),
+    memberships: (memberships ?? []).map(m => {
+      const groupe = m.groups as unknown as { id: string; group_members: unknown } | null
+      return { ...m, groups: groupe && sansAdresses(groupe) }
+    }),
+  })
 }

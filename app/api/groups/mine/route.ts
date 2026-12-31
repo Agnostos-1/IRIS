@@ -13,7 +13,7 @@ import { mesGroupes } from '@/lib/groupes'
 // ─── GET /api/groups/mine ──────────────────────────────────────────────────────
 // Liste des groupes pour l'appli : les miens, ceux où je suis actif et ceux où
 // l'on m'a invité, avec le nombre de membres actifs. Sans les adresses des
-// membres, que renvoie GET /api/groups (utilisée par le site).
+// membres. Le site utilise GET /api/groups, qui ne les envoie plus non plus.
 
 export async function GET() {
   const supabase = await createClient()

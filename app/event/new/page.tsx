@@ -13,7 +13,7 @@ import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
 import Link from 'next/link'
 
-interface Group { id: string; name: string; memberCount?: number; members?: { id: string; displayName: string; email: string }[] }
+interface Group { id: string; name: string; memberCount?: number; members?: { id: string; displayName: string }[] }
 
 interface DateSlot {
   date: string
@@ -274,7 +274,7 @@ function NewEventPageContent() {
     if (src.groupDetails?.length) {
       setAllGroups(prev => {
         const byId = new Map(prev.map((g: Group) => [g.id, g]))
-        for (const g of src.groupDetails as unknown as { id: string; name: string; members: { id: string; displayName: string; email: string }[] }[]) {
+        for (const g of src.groupDetails as unknown as { id: string; name: string; members: { id: string; displayName: string }[] }[]) {
           byId.set(g.id, { id: g.id, name: g.name, memberCount: g.members.length, members: g.members })
         }
         return [...byId.values()]
@@ -306,16 +306,16 @@ function NewEventPageContent() {
       const res  = await fetch('/api/groups')
       const data = await res.json()
 
-      type RawGroupMember = { user_id: string; status: string; users: { id: string; display_name: string | null; email: string } | null }
+      type RawGroupMember = { user_id: string; status: string; users: { id: string; display_name: string } | null }
       type RawGroup = Group & { group_members?: RawGroupMember[] }
 
-      function extractMembers(gm?: RawGroupMember[]): { id: string; displayName: string; email: string }[] {
+      function extractMembers(gm?: RawGroupMember[]): { id: string; displayName: string }[] {
         const seen = new Set<string>()
-        const result: { id: string; displayName: string; email: string }[] = []
+        const result: { id: string; displayName: string }[] = []
         for (const m of (gm ?? [])) {
           if (!m.users || !['active', 'invited'].includes(m.status) || seen.has(m.users.id)) continue
           seen.add(m.users.id)
-          result.push({ id: m.users.id, displayName: m.users.display_name ?? m.users.email.split('@')[0], email: m.users.email })
+          result.push({ id: m.users.id, displayName: m.users.display_name })
         }
         return result
       }
