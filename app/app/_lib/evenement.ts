@@ -5,11 +5,15 @@
 // the Free Software Foundation, either version 3 of the License, or
 // (at your option) any later version.
 
+export type Personne = { id: string; displayName: string }
+
 export type Groupe = {
   id: string
   name: string
   description: string | null
   owner: boolean
+  /** Les autres membres, actifs ou invités. */
+  membres: Personne[]
 }
 
 /** Créneau proposé, dans la forme attendue par POST /api/events. */
@@ -55,8 +59,8 @@ export function fenetreMinutes(debut: string, fin: string): number {
  * utilisée par le site, renvoie aussi le détail de chaque membre, dont
  * l'appli n'a pas besoin.
  */
-export async function listerGroupes(): Promise<Groupe[]> {
-  const reponse = await fetch('/api/groups/mine')
+export async function listerGroupes(): Promise<{ groupes: Groupe[]; moi: string }> {
+  const reponse = await fetch('/api/groups/mine?membres=1')
   if (!reponse.ok) {
     throw new Error(
       reponse.status === 401
@@ -66,19 +70,72 @@ export async function listerGroupes(): Promise<Groupe[]> {
   }
   const donnees: {
     groups?: { id: string; name: string; description: string | null; isOwner: boolean; myStatus: string }[]
+    membres?: Record<string, Personne[]>
+    moi: string
   } = await reponse.json()
 
-  return (donnees.groups ?? [])
-    .filter(g => g.myStatus === 'active')
-    .map(g => ({ id: g.id, name: g.name, description: g.description, owner: g.isOwner }))
+  return {
+    moi: donnees.moi,
+    groupes: (donnees.groups ?? [])
+      .filter(g => g.myStatus === 'active')
+      .map(g => ({
+        id: g.id, name: g.name, description: g.description, owner: g.isOwner,
+        membres: donnees.membres?.[g.id] ?? [],
+      })),
+  }
+}
+
+/** Personnes des groupes choisis, chacune une seule fois même si elle est dans plusieurs. */
+export function personnesDe(groupes: Groupe[], groupeIds: string[]): Personne[] {
+  const vues = new Map<string, Personne>()
+  for (const g of groupes) if (groupeIds.includes(g.id)) for (const p of g.membres) vues.set(p.id, p)
+  return [...vues.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))
+}
+
+// ── Reprendre un événement passé ─────────────────────────────────────────────
+
+export type EvenementAReprendre = {
+  id: string
+  name: string
+  groupName: string | null
+  dateLabel: string | null
+}
+
+/** Événements auxquels j'ai eu accès, les plus récents d'abord (30 au plus). */
+export async function chercherEvenements(texte: string): Promise<EvenementAReprendre[]> {
+  const reponse = await fetch(`/api/events/mine?q=${encodeURIComponent(texte.trim())}`)
+  if (!reponse.ok) throw new Error(`Impossible de charger tes événements (${reponse.status}).`)
+  return (await reponse.json()).events ?? []
+}
+
+/** Ce que l'appli reprend d'un événement : tout sauf les dates et les invités hors groupe. */
+export type ModeleEvenement = {
+  name: string
+  description: string | null
+  groupIds: string[]
+  location: string | null
+  locationMode: ModeLieu | null
+  openInvite: boolean | null
+  /** Null si chacun payait sa part, ou si le montant m'est masqué. */
+  budgetGlobal: number | null
+  budgetOverrunPct: number | null
+  budgetVisible: boolean | null
+  activityCount: number
+}
+
+export async function chargerModele(id: string): Promise<ModeleEvenement> {
+  const reponse = await fetch(`/api/events/${encodeURIComponent(id)}/duplicate-source`)
+  const donnees = await reponse.json().catch(() => ({}))
+  if (!reponse.ok) throw new Error(donnees.error ?? `Reprise impossible (${reponse.status}).`)
+  return donnees
 }
 
 /**
  * Crée un événement et renvoie son identifiant.
  *
  * La route n'exige que trois choses : un nom, au moins un groupe et au moins
- * une date. Tout le reste est facultatif et sera réglable depuis la page de
- * l'événement — on ne reproduit pas ici l'assistant complet du web.
+ * une date. Tout le reste est facultatif. Le quorum du site n'est pas repris :
+ * il est enregistré, mais rien ne s'en sert.
  */
 export async function creerEvenement(params: {
   nom: string
@@ -87,7 +144,15 @@ export async function creerEvenement(params: {
   description?: string
   lieu?: string
   modeLieu?: 'zone' | 'hub'
-  emailsSupplementaires?: string[]
+  /** Les participants peuvent eux aussi partager le lien d'invitation. */
+  invitationOuverte?: boolean
+  /**
+   * Personnes conviées, organisateur compris, quand on en écarte certaines.
+   * Null : tous les membres des groupes, y compris ceux qui les rejoindront.
+   */
+  personnesConviees?: string[] | null
+  /** Événement repris : ses activités sont copiées dans le nouveau. */
+  sourceId?: string | null
   /**
    * L'organisateur paie pour tout le groupe : montant total en euros,
    * dépassement toléré (fraction, 0,1 pour 10 %), montant visible ou non des
@@ -104,8 +169,12 @@ export async function creerEvenement(params: {
       groupIds:    params.groupeIds,
       location:    params.lieu?.trim() || null,
       locationMode: params.modeLieu ?? 'zone',
-      extraEmails: params.emailsSupplementaires ?? [],
-      openInvite:  false,
+      // Pas d'invitation par adresse dans l'appli : le lien et le QR code,
+      // proposés dès la création, s'en chargent.
+      extraEmails: [],
+      openInvite:       params.invitationOuverte ?? false,
+      invitedMemberIds: params.personnesConviees ?? null,
+      sourceEventId:    params.sourceId ?? null,
       budgetGlobal:     params.budgetGlobal?.montant ?? null,
       budgetOverrunPct: params.budgetGlobal?.depassement ?? 0,
       budgetVisible:    params.budgetGlobal?.visible ?? true,
@@ -146,16 +215,6 @@ export const MODES_LIEU = [
 ]
 
 export type ModeLieu = 'zone' | 'hub'
-
-/**
- * Validation d'adresse électronique volontairement identique à celle du web :
- * la seule présence d'un arobase. Un filtre plus strict rejetterait des
- * adresses valides, et la vérification réelle se fait de toute façon à
- * l'envoi du courriel.
- */
-export function emailPlausible(valeur: string): boolean {
-  return valeur.includes('@') && valeur.trim().length > 2
-}
 
 /** Crée un groupe et renvoie son identifiant. */
 export async function creerGroupe(params: {

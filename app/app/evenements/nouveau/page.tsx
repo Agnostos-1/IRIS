@@ -14,14 +14,14 @@ import { Carte } from '../../_components/Ecran'
 import {
   HEURE_DEBUT_DEFAUT, HEURE_FIN_DEFAUT, MAX_CRENEAUX, MODES_LIEU,
   aujourdhui, creerEvenement, creerGroupe,
-  fenetreMinutes, formaterLibelleDate, listerGroupes,
-  type Creneau, type Groupe, type ModeLieu,
+  chargerModele, chercherEvenements, fenetreMinutes, formaterLibelleDate, listerGroupes, personnesDe,
+  type Creneau, type EvenementAReprendre, type Groupe, type ModeLieu, type Personne,
 } from '../../_lib/evenement'
 
 type Etat =
   | { nom: 'chargement' }
   | { nom: 'erreur'; message: string }
-  | { nom: 'pret'; groupes: Groupe[] }
+  | { nom: 'pret'; groupes: Groupe[]; moi: string }
 
 type Envoi =
   | { nom: 'repos' }
@@ -45,11 +45,15 @@ export default function NouvelEvenementApp() {
   const [montantBudget, setMontantBudget] = useState('')
   const [depassement, setDepassement] = useState('0')
   const [budgetVisible, setBudgetVisible] = useState(true)
+  const [invitationOuverte, setInvitationOuverte] = useState(false)
+  // Personnes écartées de cet événement ; vide, tous les membres sont conviés.
+  const [exclus, setExclus] = useState<string[]>([])
+  const [reprise, setReprise] = useState<Reprise | null>(null)
 
   const charger = useCallback(async () => {
     try {
-      const groupes = await listerGroupes()
-      setEtat({ nom: 'pret', groupes })
+      const { groupes, moi } = await listerGroupes()
+      setEtat({ nom: 'pret', groupes, moi })
       // Venu de la page d'un groupe (?groupe=…) : ce groupe est présélectionné.
       // Lu ici plutôt que par useSearchParams, qui imposerait une frontière
       // Suspense pour un paramètre lu une seule fois.
@@ -88,13 +92,44 @@ export default function NouvelEvenementApp() {
     creneaux.every(c => fenetreMinutes(c.startTime, c.endTime) > 0) &&
     (!jePaieTout || Number(montantBudget) > 0)
 
+  const personnes = etat.nom === 'pret' ? personnesDe(etat.groupes, groupeIds) : []
+
+  async function reprendre(source: EvenementAReprendre) {
+    const modele = await chargerModele(source.id)
+    if (etat.nom !== 'pret') return
+    // Seulement mes groupes : les autres personnes se réinvitent par le lien.
+    const miens = modele.groupIds.filter(id => etat.groupes.some(g => g.id === id))
+    setEnvoi({ nom: 'repos' })
+    setNom(modele.name ? `${modele.name} (copie)` : '')
+    setDescription(modele.description ?? '')
+    if (miens.length > 0) setGroupeIds(miens)
+    setExclus([])
+    setModeLieu(modele.locationMode ?? 'zone')
+    setLieu(modele.location ?? '')
+    setInvitationOuverte(modele.openInvite ?? false)
+    setJePaieTout(modele.budgetGlobal != null)
+    setMontantBudget(modele.budgetGlobal != null ? String(modele.budgetGlobal) : '')
+    setDepassement(String(Math.round((modele.budgetOverrunPct ?? 0) * 100)))
+    setBudgetVisible(modele.budgetVisible ?? true)
+    setReprise({
+      id: source.id, nom: source.name,
+      activites: modele.activityCount,
+      groupesManquants: modele.groupIds.length - miens.length,
+    })
+  }
+
   async function creer() {
-    if (!valide) return
+    if (!valide || etat.nom !== 'pret') return
+    const conviees = personnes.filter(p => !exclus.includes(p.id))
     setEnvoi({ nom: 'encours' })
     try {
       const id = await creerEvenement({
         nom, groupeIds, creneaux, description,
-        lieu, modeLieu,
+        lieu, modeLieu, invitationOuverte,
+        personnesConviees: conviees.length < personnes.length
+          ? [etat.moi, ...conviees.map(p => p.id)]
+          : null,
+        sourceId: reprise?.id ?? null,
         budgetGlobal: jePaieTout
           ? {
               montant: Number(montantBudget),
@@ -103,7 +138,8 @@ export default function NouvelEvenementApp() {
             }
           : null,
       })
-      router.push(`/app/evenements/${id}`)
+      // ?cree=1 : la page met le lien d'invitation en tête.
+      router.push(`/app/evenements/${id}?cree=1`)
     } catch (e) {
       setEnvoi({
         nom: 'echec',
@@ -169,7 +205,7 @@ export default function NouvelEvenementApp() {
           </p>
           <CreationGroupe
             onCree={groupe => {
-              setEtat({ nom: 'pret', groupes: [groupe] })
+              setEtat(e => e.nom === 'pret' ? { ...e, groupes: [groupe] } : e)
               setGroupeIds([groupe.id])
             }}
           />
@@ -178,6 +214,12 @@ export default function NouvelEvenementApp() {
 
       {etat.nom === 'pret' && etat.groupes.length > 0 && (
         <div style={{ display: 'grid', gap: 'var(--app-space-3)', paddingBottom: 96 }}>
+
+          <RepriseEvenement
+            reprise={reprise}
+            onChoisir={reprendre}
+            onRetirer={() => setReprise(null)}
+          />
 
           <Bloc titre="Nom">
             <input
@@ -239,13 +281,21 @@ export default function NouvelEvenementApp() {
                 )
               })}
             </div>
-            {groupeIds.length > 1 && (
+            {groupeIds.length > 1 && personnes.length === 0 && (
               <p style={{
                 fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
                 margin: 'var(--app-space-3) 0 0', lineHeight: 1.5,
               }}>
                 Les membres de tous les groupes choisis seront conviés.
               </p>
+            )}
+
+            {personnes.length > 0 && (
+              <ChoixPersonnes
+                personnes={personnes}
+                exclus={exclus}
+                onBasculer={id => setExclus(ids => ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id])}
+              />
             )}
 
             <CreationGroupe
@@ -424,11 +474,7 @@ export default function NouvelEvenementApp() {
                   type="button"
                   aria-pressed={budgetVisible}
                   onClick={() => setBudgetVisible(v => !v)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 'var(--app-space-3)',
-                    textAlign: 'left', padding: 0, background: 'transparent', border: 'none',
-                    cursor: 'pointer', minWidth: 0,
-                  }}
+                  style={ligneACocher}
                 >
                   <Coche actif={budgetVisible} />
                   <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text)' }}>
@@ -439,15 +485,33 @@ export default function NouvelEvenementApp() {
             )}
           </Bloc>
 
-          <Carte style={{ background: 'var(--app-surface-2)' }}>
-            <span style={{
-              fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', lineHeight: 1.6,
+          <Bloc titre="Invitations">
+            <p style={{
+              fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)',
+              margin: '0 0 var(--app-space-4)', lineHeight: 1.6,
             }}>
-              Une fois l&apos;événement créé, tu pourras inviter par lien, par
-              QR code ou par partage — et régler échéance et relance depuis sa
-              page.
-            </span>
-          </Carte>
+              Juste après la création, tu auras un lien à envoyer à qui tu veux,
+              même hors du groupe, et un QR code à faire scanner sur place.
+            </p>
+            <button
+              type="button"
+              aria-pressed={invitationOuverte}
+              onClick={() => setInvitationOuverte(v => !v)}
+              style={ligneACocher}
+            >
+              <Coche actif={invitationOuverte} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text)' }}>
+                Les participants peuvent inviter aussi
+              </span>
+            </button>
+            <p style={{
+              fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+              margin: 'var(--app-space-2) 0 0', lineHeight: 1.5,
+            }}>
+              Modifiable ensuite, comme l&apos;échéance et la relance, dans les
+              réglages de l&apos;événement.
+            </p>
+          </Bloc>
         </div>
       )}
 
@@ -570,7 +634,7 @@ function CreationGroupe({ onCree }: { onCree: (groupe: Groupe) => void }) {
     setEtat('encours')
     try {
       const id = await creerGroupe({ nom })
-      onCree({ id, name: nom.trim(), description: null, owner: true })
+      onCree({ id, name: nom.trim(), description: null, owner: true, membres: [] })
       setNom('')
       setOuvert(false)
       setEtat('repos')
@@ -661,6 +725,235 @@ function CreationGroupe({ onCree }: { onCree: (groupe: Groupe) => void }) {
       </div>
     </div>
   )
+}
+
+/** Événement repris comme modèle. */
+type Reprise = { id: string; nom: string; activites: number; groupesManquants: number }
+
+/**
+ * Repartir d'un événement passé : ses réglages remplissent l'écran, et ses
+ * activités seront copiées à la création. Restent les dates à choisir.
+ */
+function RepriseEvenement({
+  reprise, onChoisir, onRetirer,
+}: {
+  reprise: Reprise | null
+  onChoisir: (source: EvenementAReprendre) => Promise<void>
+  onRetirer: () => void
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  const [texte, setTexte] = useState('')
+  const [resultats, setResultats] = useState<EvenementAReprendre[] | null>(null)
+  const [enCours, setEnCours] = useState<string | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!ouvert) return
+    let vivant = true
+    const attente = setTimeout(async () => {
+      try {
+        const trouves = await chercherEvenements(texte)
+        if (vivant) { setResultats(trouves); setErreur(null) }
+      } catch (e) {
+        if (vivant) setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
+      }
+    }, texte ? 250 : 0)
+    return () => { vivant = false; clearTimeout(attente) }
+  }, [ouvert, texte])
+
+  async function choisir(source: EvenementAReprendre) {
+    setEnCours(source.id)
+    setErreur(null)
+    try {
+      await onChoisir(source)
+      setOuvert(false)
+      setTexte('')
+    } catch (e) {
+      setErreur(e instanceof Error && e.message ? e.message : 'Reprise impossible.')
+    } finally {
+      setEnCours(null)
+    }
+  }
+
+  if (reprise) {
+    return (
+      <Carte style={{ padding: 'var(--app-space-4)', background: 'var(--app-surface-2)' }}>
+        <p style={{
+          fontSize: 'var(--app-text-sm)', color: 'var(--app-text)',
+          margin: 0, lineHeight: 1.6, overflowWrap: 'anywhere',
+        }}>
+          Repris de « {reprise.nom} ». Choisis de nouvelles dates.
+          {reprise.activites > 0 && (reprise.activites === 1
+            ? ' Son activité sera copiée.'
+            : ` Ses ${reprise.activites} activités seront copiées.`)}
+        </p>
+        <p style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+          margin: 'var(--app-space-2) 0 var(--app-space-3)', lineHeight: 1.5,
+        }}>
+          {reprise.groupesManquants > 0 && 'Un groupe dont tu ne fais pas partie n\u2019est pas repris. '}
+          Les personnes venues hors de tes groupes sont à réinviter par le lien.
+        </p>
+        <button type="button" onClick={onRetirer} style={boutonDiscret}>
+          Ne pas copier les activités
+        </button>
+      </Carte>
+    )
+  }
+
+  if (!ouvert) {
+    return (
+      <button type="button" onClick={() => setOuvert(true)} style={boutonDiscret}>
+        Reprendre un événement passé
+      </button>
+    )
+  }
+
+  return (
+    <Bloc titre="Reprendre un événement passé">
+      <input
+        type="search"
+        value={texte}
+        onChange={e => setTexte(e.target.value)}
+        placeholder="Chercher par nom"
+        aria-label="Chercher un événement par nom"
+        style={champStyle}
+      />
+      <div style={{
+        display: 'grid', gap: 'var(--app-space-2)', margin: 'var(--app-space-3) 0',
+        maxHeight: 280, overflowY: 'auto',
+      }}>
+        {resultats === null && !erreur && <Note>Chargement…</Note>}
+        {resultats?.length === 0 && <Note>Aucun événement trouvé.</Note>}
+        {resultats?.map(ev => (
+          <button
+            key={ev.id}
+            type="button"
+            onClick={() => choisir(ev)}
+            disabled={enCours !== null}
+            style={{
+              textAlign: 'left', padding: 'var(--app-space-3)', minWidth: 0,
+              borderRadius: 'var(--app-radius-sm)', border: '1px solid var(--app-border)',
+              background: 'var(--app-surface-2)', cursor: 'pointer',
+              opacity: enCours !== null && enCours !== ev.id ? 0.5 : 1,
+            }}
+          >
+            <span style={{
+              display: 'block', fontSize: 'var(--app-text-sm)', fontWeight: 600,
+              color: 'var(--app-text)', overflowWrap: 'anywhere',
+            }}>
+              {ev.name}
+            </span>
+            <span style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', overflowWrap: 'anywhere' }}>
+              {enCours === ev.id ? 'Reprise…' : [ev.groupName, ev.dateLabel].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+        ))}
+      </div>
+      {erreur && (
+        <p role="alert" style={{
+          fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)', margin: '0 0 var(--app-space-3)',
+        }}>
+          {erreur}
+        </p>
+      )}
+      <button type="button" onClick={() => { setOuvert(false); setErreur(null) }} style={boutonDiscret}>
+        Annuler
+      </button>
+    </Bloc>
+  )
+}
+
+/** Qui convier parmi les membres des groupes choisis : tout le monde, sauf ceux qu'on décoche. */
+function ChoixPersonnes({
+  personnes, exclus, onBasculer,
+}: {
+  personnes: Personne[]
+  exclus: string[]
+  onBasculer: (id: string) => void
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  const conviees = personnes.filter(p => !exclus.includes(p.id)).length
+  const tous = conviees === personnes.length
+
+  return (
+    <div style={{ marginTop: 'var(--app-space-3)' }}>
+      <button
+        type="button"
+        aria-expanded={ouvert}
+        onClick={() => setOuvert(o => !o)}
+        style={{ ...ligneACocher, width: '100%', justifyContent: 'space-between' }}
+      >
+        <span style={{ minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text-muted)' }}>
+          {tous
+            ? (personnes.length === 1 ? 'Toi et 1 autre personne' : `Toi et les ${personnes.length} autres personnes`)
+            : `Toi et ${conviees} personne${conviees > 1 ? 's' : ''} sur ${personnes.length}`}
+        </span>
+        <span style={{ flexShrink: 0, fontSize: 'var(--app-text-sm)', fontWeight: 700, color: 'var(--app-text)' }}>
+          {ouvert ? 'Replier' : 'Choisir'}
+        </span>
+      </button>
+
+      {ouvert && (
+        <div style={{
+          display: 'grid', gap: 'var(--app-space-1)', marginTop: 'var(--app-space-2)',
+          maxHeight: 280, overflowY: 'auto',
+        }}>
+          {personnes.map(p => {
+            const conviee = !exclus.includes(p.id)
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={conviee}
+                onClick={() => onBasculer(p.id)}
+                style={ligneACocher}
+              >
+                <Coche actif={conviee} />
+                <span style={{
+                  flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: 'var(--app-text-sm)',
+                  color: conviee ? 'var(--app-text)' : 'var(--app-text-dim)',
+                }}>
+                  {p.displayName}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {!tous && (
+        <Note>
+          La liste est alors fixe : une personne qui rejoint le groupe plus tard
+          devra passer par le lien de l&apos;événement.
+        </Note>
+      )}
+    </div>
+  )
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p style={{
+      fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
+      margin: 'var(--app-space-2) 0 0', lineHeight: 1.5,
+    }}>
+      {children}
+    </p>
+  )
+}
+
+const ligneACocher: React.CSSProperties = {
+  display: 'flex', alignItems: 'center', gap: 'var(--app-space-3)',
+  textAlign: 'left', padding: 0, background: 'transparent', border: 'none',
+  cursor: 'pointer', minWidth: 0,
+}
+
+const boutonDiscret: React.CSSProperties = {
+  width: '100%', borderRadius: 'var(--app-radius-sm)',
+  border: '1.5px solid var(--app-border-strong)',
+  background: 'transparent', color: 'var(--app-text-muted)',
+  fontSize: 'var(--app-text-sm)', fontWeight: 600, cursor: 'pointer',
 }
 
 function Coche({ actif }: { actif: boolean }) {

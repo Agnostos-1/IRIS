@@ -69,6 +69,17 @@ complète d'alignement site / appli ».
   la liste des groupes du formulaire d'événement passe aussi par
   `/api/groups/mine`.
 
+- **Options à la création d'un événement** (31/12/2026) : choisir qui convier
+  parmi les membres des groupes (dès qu'on écarte quelqu'un, la liste est fixe
+  et comprend toujours l'organisateur) ; « Les participants peuvent inviter
+  aussi » ; « Reprendre un événement passé », qui remplit l'écran et copie les
+  activités. La reprise ne garde que mes groupes, et ni les groupes des autres
+  ni les invités par email, que le site reprend. Après la création, la page de
+  l'événement s'ouvre sur le lien d'invitation (`?cree=1`) ; il reste ensuite
+  au-dessus des dates tant que les disponibilités sont ouvertes. Corrigé au
+  passage : `POST /api/events` copiait les activités de n'importe quel
+  événement dont on connaissait l'identifiant.
+
 ## Manquant dans l'appli
 
 ### Groupes
@@ -80,21 +91,22 @@ complète d'alignement site / appli ».
 
 ### Options à la création d'un événement
 
-- **Quorum** : nombre minimum de participants.
-- **Personnes hors groupe, par email** : `creerEvenement` sait les envoyer
-  (`emailsSupplementaires`), mais aucun champ ne les saisit. Avec, sur le site,
-  la proposition de les réunir dans un groupe (obligatoire sans groupe,
-  suggérée sinon).
-- **Choisir les membres invités** d'un groupe (en exclure certains).
-- **Invitation ouverte dès la création** : l'appli envoie toujours `false`
-  (modifiable ensuite dans les réglages).
-- **Dupliquer un événement passé** : recherche, reprise des réglages et des
-  activités (`/api/events/[id]/duplicate-source`).
+Fait le 31/12/2026 : choix des membres conviés, invitation ouverte dès la
+création, reprise d'un événement passé (voir « Fait depuis l'inventaire »).
+Écarts voulus :
+
+- **Personnes hors groupe, par email** : pas de saisie d'adresses dans l'appli
+  (décidé le 31/12/2026). On mise sur le lien d'invitation, et le QR code en
+  complément.
+- **Quorum** : pas repris. Le site l'enregistre (`events.quorum`) et promet
+  « participants minimum pour valider une date », mais aucune page ni aucun
+  calcul ne le lit. À retirer du site, ou à faire vraiment appliquer à la
+  clôture des disponibilités.
 
 ### Invitation à un événement
 
-- Inviter par email après la création (`/api/events/[id]/invite`) : l'appli
-  ne propose que le lien et le code.
+- Inviter par email après la création (`/api/events/[id]/invite`) : écart
+  voulu, l'appli ne propose que le lien, le QR code et le code.
 - Saisir un code d'invitation : sur l'accueil du site seulement ; l'appli
   renvoie vers le site (« Code à saisir sur le site »).
 

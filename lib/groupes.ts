@@ -94,6 +94,37 @@ export async function mesGroupes(admin: SupabaseClient, userId: string): Promise
   }))
 }
 
+/** Personne d'un groupe, telle qu'on la choisit à la création d'un événement. */
+export interface PersonneDuGroupe {
+  id: string
+  displayName: string
+}
+
+/**
+ * Les autres membres (actifs ou invités) de mes groupes, par groupe et par
+ * ordre alphabétique, pour choisir qui convier à un événement. Sans leurs
+ * adresses, et sans moi : l'organisateur participe toujours.
+ */
+export async function autresMembres(
+  admin: SupabaseClient,
+  groupIds: string[],
+  userId: string,
+): Promise<Record<string, PersonneDuGroupe[]>> {
+  const parGroupe: Record<string, PersonneDuGroupe[]> = Object.fromEntries(groupIds.map(id => [id, []]))
+  if (groupIds.length === 0) return parGroupe
+  const { data, error } = await admin
+    .from('group_members').select('group_id, user_id, users(id, display_name, email)')
+    .in('group_id', groupIds).in('status', ['active', 'invited']).neq('user_id', userId)
+  if (error) throw new Error(error.message)
+  for (const m of data ?? []) {
+    const liste = parGroupe[m.group_id]
+    if (!m.users || !liste || liste.some(p => p.id === m.user_id)) continue
+    liste.push({ id: m.user_id, displayName: nomAffiche(m.users as unknown as Utilisateur) })
+  }
+  for (const liste of Object.values(parGroupe)) liste.sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'))
+  return parGroupe
+}
+
 /** Jour courant à Paris, au format AAAA-MM-JJ, pour comparer aux dates retenues. */
 function aujourdhuiParis(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })

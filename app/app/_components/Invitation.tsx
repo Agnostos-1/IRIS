@@ -82,8 +82,8 @@ export default function Invitation({
         fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-4)', lineHeight: 1.5,
       }}>
-        Aucun courriel n&apos;est envoyé : la personne reçoit le lien par le moyen
-        que tu choisis.
+        Pas d&apos;adresse à saisir : la personne reçoit le lien par le moyen que tu
+        choisis.
       </p>
 
       <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>

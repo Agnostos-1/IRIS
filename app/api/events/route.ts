@@ -10,6 +10,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendEventInviteEmail } from '@/lib/email/send'
 import { cheminInvitation } from '@/lib/invitation'
+import { refusAcces } from '@/lib/iris/acces-evenement'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -27,6 +28,12 @@ export async function POST(request: Request) {
   if (!name?.trim())       return NextResponse.json({ error: 'Nom requis' }, { status: 400 })
   if (!groupIds?.length)   return NextResponse.json({ error: 'Au moins un groupe requis' }, { status: 400 })
   if (!proposedDates?.length) return NextResponse.json({ error: 'Au moins une date requise' }, { status: 400 })
+
+  // Dupliquer copie les activités de la source : il faut pouvoir la lire.
+  if (sourceEventId) {
+    const refus = await refusAcces(adminSupabase, sourceEventId, user)
+    if (refus) return refus
+  }
 
   const primaryGroupId = groupIds[0]
 

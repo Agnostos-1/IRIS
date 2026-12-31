@@ -181,6 +181,14 @@ function Contenu({
   const dispoOuvertes = evenement.phase < PHASE_DISPONIBILITES_CLOSES
   const actif = !evenement.cancelledAt
 
+  // Le lien d'invitation se place selon le moment : en tête juste après la
+  // création, sous les actions tant qu'on peut encore répondre, en fin de page
+  // ensuite. Contenu n'est rendu que dans le navigateur, après le chargement.
+  const vientDEtreCree = jeSuisOrganisateur && new URLSearchParams(window.location.search).has('cree')
+  const invitation = evenement.inviteCode && actif && jePeuxInviter
+    ? <Invitation code={evenement.inviteCode} nom={evenement.name} />
+    : null
+
   return (
     <>
       <header style={{ marginBottom: 'var(--app-space-5)' }}>
@@ -264,6 +272,20 @@ function Contenu({
       )}
 
       <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
+
+        {vientDEtreCree && dispoOuvertes && invitation && (
+          <>
+            <p role="status" style={{
+              fontSize: 'var(--app-text-sm)', color: 'var(--app-text)',
+              margin: 0, lineHeight: 1.6,
+            }}>
+              <strong>Ton événement est créé.</strong>{' '}
+              Envoie ce lien à ceux que tu
+              veux réunir : il suffit de l&apos;ouvrir pour participer.
+            </p>
+            {invitation}
+          </>
+        )}
 
         {/* Le profil compte jusqu'à la validation des scénarios, où le filtre est figé. */}
         {actif && jeParticipe && evenement.phase <= PHASE_SCENARIOS && <InvitationProfil />}
@@ -352,6 +374,8 @@ function Contenu({
           </LienAction>
         )}
 
+        {!vientDEtreCree && dispoOuvertes && invitation}
+
         {/* Arrivé par un lien d'invitation, dans le navigateur du téléphone : proposer l'appli, après les actions. */}
         <InvitationInstallation />
 
@@ -391,11 +415,7 @@ function Contenu({
           </Bloc>
         )}
 
-        {/* Inviter et régler viennent en fin de page : un participant vient
-            d'abord voir où en est l'événement et répondre. */}
-        {evenement.inviteCode && !evenement.cancelledAt && jePeuxInviter && (
-          <Invitation code={evenement.inviteCode} nom={evenement.name} />
-        )}
+        {!dispoOuvertes && invitation}
 
         {jeSuisOrganisateur && !evenement.cancelledAt && (
           <ClotureDePhase
