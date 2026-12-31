@@ -40,16 +40,22 @@ export default async function DashboardPage() {
   // Groupes dont je suis owner — via admin client (bypass RLS)
   const { data: ownedGroups } = await adminSupabase
     .from('groups')
-    .select('id, name, description, created_at, group_members(count)')
+    .select('id, name, description, created_at, deleted_at, group_members(count)')
     .eq('owner_id', user.id)
     .order('created_at', { ascending: false })
 
   // Groupes dont je suis membre actif OU invité (pas owner)
   const { data: memberGroups } = await adminSupabase
     .from('group_members')
-    .select('group_id, status, groups(id, name, description, owner_id, group_members(count))')
+    .select('group_id, status, groups(id, name, description, owner_id, deleted_at, group_members(count))')
     .eq('user_id', user.id)
     .in('status', ['active', 'invited'])
+
+  // Groupes affichés : sans ceux supprimés (archivés). Leurs événements, eux,
+  // restent : la liste des identifiants ci-dessous garde tous les groupes.
+  const groupesAffiches = (ownedGroups ?? []).filter(g => !g.deleted_at)
+  const adhesionsAffichees = (memberGroups ?? []).filter(m =>
+    !(m.groups as unknown as { deleted_at: string | null } | null)?.deleted_at)
 
   // IDs de tous mes groupes pour récupérer les événements
   const allGroupIds = [
@@ -432,7 +438,7 @@ export default async function DashboardPage() {
             Mes groupes
           </h2>
 
-          {(!ownedGroups?.length && !memberGroups?.length) ? (
+          {(!groupesAffiches.length && !adhesionsAffichees.length) ? (
             <div style={{
               padding: '32px 24px', borderRadius: 14,
               background: 'white', border: '2px dashed #E2E8F0', textAlign: 'center',
@@ -455,7 +461,7 @@ export default async function DashboardPage() {
               gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
               gap: 12,
             }}>
-              {ownedGroups?.map(group => (
+              {groupesAffiches.map(group => (
                 <Link key={group.id} href={`/group/${group.id}`} style={{
                   padding: '18px 20px', borderRadius: 14,
                   background: 'white', border: '1px solid #E2E8F0',
@@ -489,7 +495,7 @@ export default async function DashboardPage() {
                 </Link>
               ))}
 
-              {(memberGroups as unknown as { group_id: string; status: string; groups: { id: string; name: string; description: string | null; owner_id: string; group_members: { count: number }[] } | null }[] | null)?.map((m) => {
+              {(adhesionsAffichees as unknown as { group_id: string; status: string; groups: { id: string; name: string; description: string | null; owner_id: string; group_members: { count: number }[] } | null }[] | null)?.map((m) => {
                 const group = m.groups
                 if (!group) return null
                 if (ownedGroups?.some(o => o.id === group.id)) return null 
@@ -614,7 +620,7 @@ export default async function DashboardPage() {
         )}
 
         {/* État vide total */}
-        {!events?.length && !ownedGroups?.length && !memberGroups?.length && (
+        {!events?.length && !groupesAffiches.length && !adhesionsAffichees.length && (
           <div style={{
             textAlign: 'center', padding: '48px 24px',
             borderRadius: 16, background: 'white',

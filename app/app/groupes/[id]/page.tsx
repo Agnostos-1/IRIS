@@ -8,14 +8,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../_components/Ecran'
 import Invitation from '../../_components/Invitation'
 import { phaseDe } from '../../_lib/phases'
 import {
-  accepterInvitation, chargerGroupe, formaterCoefficient,
-  type DetailGroupe, type EvenementDuGroupe,
+  accepterInvitation, chargerGroupe, chargerRepreneurs, formaterCoefficient, quitterGroupe, supprimerGroupe,
+  type DetailGroupe, type EvenementDuGroupe, type Repreneur,
 } from '../../_lib/groupes'
 
 type Etat =
@@ -164,14 +164,29 @@ function Contenu({ detail, onRecharger }: { detail: DetailGroupe; onRecharger: (
         {groupe.isOwner && groupe.inviteCode && (
           <Invitation code={groupe.inviteCode} nom={groupe.name} type="groupe" />
         )}
+
+        {!invite && <SortieGroupe groupId={groupe.id} nom={groupe.name} proprietaire={groupe.isOwner} />}
       </div>
     </>
   )
 }
 
 function AccepterInvitation({ groupId, onAccepte }: { groupId: string; onAccepte: () => Promise<void> }) {
+  const router = useRouter()
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+
+  async function refuser() {
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      await quitterGroupe(groupId)
+      router.replace('/app/groupes')
+    } catch (e) {
+      setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
+      setEnvoi(false)
+    }
+  }
 
   async function accepter() {
     setEnvoi(true)
@@ -196,12 +211,154 @@ function AccepterInvitation({ groupId, onAccepte }: { groupId: string; onAccepte
       }}>
         {envoi ? 'Un instant\u2026' : 'Rejoindre le groupe'}
       </button>
+      <button type="button" onClick={refuser} disabled={envoi} style={{
+        ...boutonContour, marginTop: 'var(--app-space-2)', opacity: envoi ? 0.6 : 1, cursor: envoi ? 'default' : 'pointer',
+      }}>
+        Refuser l&apos;invitation
+      </button>
       {erreur && (
         <p role="alert" style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)', margin: 'var(--app-space-3) 0 0' }}>
           {erreur}
         </p>
       )}
     </Carte>
+  )
+}
+
+/**
+ * Quitter le groupe, ou le supprimer (propriétaire). Le propriétaire qui
+ * quitte confie d'abord le groupe à un membre actif ; supprimer archive le
+ * groupe sans toucher à ses événements (lib/groupes-sortie.ts).
+ */
+function SortieGroupe({ groupId, nom, proprietaire }: { groupId: string; nom: string; proprietaire: boolean }) {
+  const router = useRouter()
+  const [etape, setEtape] = useState<
+    | { nom: 'repos' }
+    | { nom: 'chargement' }
+    | { nom: 'quitter'; repreneurs: Repreneur[] | null }
+    | { nom: 'supprimer' }
+  >({ nom: 'repos' })
+  const [repreneur, setRepreneur] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  async function ouvrirQuitter() {
+    setErreur(null)
+    if (!proprietaire) { setEtape({ nom: 'quitter', repreneurs: null }); return }
+    setEtape({ nom: 'chargement' })
+    try {
+      const repreneurs = await chargerRepreneurs(groupId)
+      setRepreneur(repreneurs[0]?.id ?? '')
+      setEtape({ nom: 'quitter', repreneurs })
+    } catch (e) {
+      setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
+      setEtape({ nom: 'repos' })
+    }
+  }
+
+  async function confirmer(action: () => Promise<void>) {
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      await action()
+      router.replace('/app/groupes')
+    } catch (e) {
+      setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
+      setEnvoi(false)
+    }
+  }
+
+  const annuler = () => { setEtape({ nom: 'repos' }); setErreur(null) }
+  const messageErreur = erreur && (
+    <p role="alert" style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)', margin: 'var(--app-space-3) 0 0', lineHeight: 1.5 }}>
+      {erreur}
+    </p>
+  )
+
+  if (etape.nom === 'quitter') {
+    const sansRepreneur = proprietaire && etape.repreneurs?.length === 0
+    const pret = !proprietaire || !!repreneur
+    return (
+      <Bloc titre="Quitter le groupe">
+        {sansRepreneur ? (
+          <p style={{ ...texteDiscret, fontSize: 'var(--app-text-sm)' }}>
+            Personne d&apos;autre n&apos;est membre actif : tu ne peux pas confier
+            le groupe. Tu peux seulement le supprimer.
+          </p>
+        ) : (
+          <>
+            {proprietaire && (
+              <label style={{ display: 'grid', gap: 'var(--app-space-2)', marginBottom: 'var(--app-space-3)' }}>
+                <span style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-text)' }}>
+                  À qui confier le groupe ?
+                </span>
+                <select id="groupe-repreneur" value={repreneur} onChange={e => setRepreneur(e.target.value)} style={champ}>
+                  {etape.repreneurs?.map(r => <option key={r.id} value={r.id}>{r.displayName}</option>)}
+                </select>
+              </label>
+            )}
+            <p style={{ ...texteDiscret, fontSize: 'var(--app-text-sm)', marginBottom: 'var(--app-space-3)' }}>
+              Tu ne verras plus les événements de {`« ${nom} »`}, sauf ceux où tu es
+              convié(e) nommément ou auxquels tu as déjà répondu. Ton historique
+              d&apos;équité est gardé. Pour revenir, il te faudra son lien
+              d&apos;invitation.
+            </p>
+          </>
+        )}
+        <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
+          <button type="button" onClick={annuler} disabled={envoi} style={{ ...boutonContour, flex: 1, minHeight: 48 }}>
+            Annuler
+          </button>
+          {!sansRepreneur && (
+            <button
+              type="button"
+              disabled={envoi || !pret}
+              onClick={() => confirmer(() => quitterGroupe(groupId, proprietaire ? repreneur : undefined))}
+              style={boutonDanger(true, !envoi && pret)}
+            >
+              {envoi ? 'Un instant\u2026' : 'Quitter le groupe'}
+            </button>
+          )}
+        </div>
+        {messageErreur}
+      </Bloc>
+    )
+  }
+
+  if (etape.nom === 'supprimer') {
+    return (
+      <Bloc titre="Supprimer le groupe">
+        <p style={{ ...texteDiscret, fontSize: 'var(--app-text-sm)', marginBottom: 'var(--app-space-3)' }}>
+          {`« ${nom} » `}disparaîtra pour tous ses membres, son lien d&apos;invitation
+          ne marchera plus et on ne pourra plus créer d&apos;événement avec lui.
+          Ses événements, même en cours, continuent normalement pour ceux qui y
+          participent, et l&apos;historique d&apos;équité est gardé.
+        </p>
+        <div style={{ display: 'flex', gap: 'var(--app-space-2)' }}>
+          <button type="button" onClick={annuler} disabled={envoi} style={{ ...boutonContour, flex: 1, minHeight: 48 }}>
+            Annuler
+          </button>
+          <button type="button" disabled={envoi} onClick={() => confirmer(() => supprimerGroupe(groupId))} style={boutonDanger(true, !envoi)}>
+            {envoi ? 'Un instant\u2026' : 'Supprimer'}
+          </button>
+        </div>
+        {messageErreur}
+      </Bloc>
+    )
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 'var(--app-space-2)' }}>
+      <button type="button" onClick={ouvrirQuitter} disabled={etape.nom === 'chargement'} style={boutonDanger(false)}>
+        {etape.nom === 'chargement' ? 'Un instant\u2026' : 'Quitter le groupe'}
+      </button>
+      {proprietaire && (
+        <button type="button" onClick={() => { setErreur(null); setEtape({ nom: 'supprimer' }) }} style={boutonDanger(false)}>
+          Supprimer le groupe
+        </button>
+      )}
+      {messageErreur}
+    </div>
   )
 }
 
@@ -333,6 +490,32 @@ const boutonPlein: React.CSSProperties = {
   width: '100%', minHeight: 44, borderRadius: 'var(--app-radius-sm)', border: 'none',
   background: 'var(--app-grad)', color: 'var(--app-on-primary)',
   fontSize: 'var(--app-text-sm)', fontWeight: 700, cursor: 'pointer',
+}
+
+const boutonContour: React.CSSProperties = {
+  width: '100%', minHeight: 44, borderRadius: 'var(--app-radius-sm)',
+  border: '1.5px solid var(--app-border-strong)', background: 'transparent',
+  color: 'var(--app-text)', fontSize: 'var(--app-text-sm)', fontWeight: 600,
+  cursor: 'pointer', fontFamily: 'inherit',
+}
+
+/** Même rendu que dans Compte.tsx : contour rouge, ou plein pour la confirmation. */
+function boutonDanger(plein: boolean, actif = true): React.CSSProperties {
+  return {
+    flex: 1, minWidth: 0, width: '100%', minHeight: 48, borderRadius: 'var(--app-radius-sm)',
+    border: `1.5px solid ${actif ? 'var(--app-danger)' : 'var(--app-border)'}`,
+    background: plein ? 'var(--app-danger)' : 'transparent',
+    // Texte sombre : le rouge du thème, clair, ne contraste pas assez avec du blanc.
+    color: plein ? '#2A0A0A' : actif ? 'var(--app-danger)' : 'var(--app-text-dim)',
+    fontSize: 'var(--app-text-sm)', fontWeight: 700, cursor: actif ? 'pointer' : 'default', fontFamily: 'inherit',
+  }
+}
+
+const champ: React.CSSProperties = {
+  width: '100%', boxSizing: 'border-box', minHeight: 48, padding: '12px 14px',
+  borderRadius: 'var(--app-radius-sm)', border: '1.5px solid var(--app-border-strong)',
+  background: 'var(--app-bg-elev)', color: 'var(--app-text)', outline: 'none',
+  fontSize: 16, fontFamily: 'inherit',
 }
 
 const boutonPrincipal: React.CSSProperties = {

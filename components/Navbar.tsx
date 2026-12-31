@@ -12,7 +12,7 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 
 interface NavbarProps {
-  user: any // Objet user récupéré côté serveur et passé au composant
+  user: { id: string } | null // Objet user récupéré côté serveur et passé au composant
 }
 
 export default function Navbar({ user }: NavbarProps) {
@@ -31,8 +31,9 @@ export default function Navbar({ user }: NavbarProps) {
           <span className="text-[10px] text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full font-bold">bêta</span>
         </Link>
         
-        {/* NAVIGATION CENTRALE (Désormais à gauche à côté du logo) */}
-        <div className="flex items-center gap-2 md:gap-4">
+        {/* NAVIGATION CENTRALE (Désormais à gauche à côté du logo). Masquée sur
+            petit écran : la barre débordait et le lien Appli sortait de l'écran. */}
+        <div className="hidden md:flex items-center gap-2 md:gap-4">
           
           {/* LIEN MÉTHODE */}
           <Link 
@@ -69,8 +70,17 @@ export default function Navbar({ user }: NavbarProps) {
         </div>
       </div>
 
+      {/* PETIT ÉCRAN : un seul bouton, vers l'appli. Le site n'est pas adapté
+          au téléphone ; Méthode et Science restent dans le pied de page. */}
+      <Link
+        href={user ? '/app' : '/telecharger'}
+        className="md:hidden inline-flex items-center text-sm font-bold bg-gradient-to-r from-purple-700 to-indigo-600 text-white px-4 py-2 rounded-xl shadow-sm no-underline whitespace-nowrap"
+      >
+        Ouvrir l&apos;appli
+      </Link>
+
       {/* CTA DROITE */}
-      <div>
+      <div className="hidden md:block">
         {user ? (
           <Link href="/dashboard" className="inline-flex items-center text-sm font-bold bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white px-5 py-2 rounded-xl shadow-sm hover:shadow-md transition duration-200 no-underline">
             Mon dashboard →

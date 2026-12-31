@@ -42,6 +42,7 @@ export default async function RejoindreGroupePage({
     .from('groups')
     .select('id, name, description')
     .eq('invite_code', code)
+    .is('deleted_at', null)
     .maybeSingle()
 
   if (!groupe) return <InvitationIntrouvable />

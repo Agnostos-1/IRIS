@@ -80,6 +80,8 @@ export async function mesGroupes(admin: SupabaseClient, userId: string): Promise
 
   const { data: groupes } = await admin
     .from('groups').select('id, name, description, owner_id, created_at').in('id', ids)
+    // Un groupe supprimé (archivé, lib/groupes-sortie.ts) n'est plus listé.
+    .is('deleted_at', null)
     .order('created_at', { ascending: false })
   const { data: actifs } = await admin
     .from('group_members').select('group_id').in('group_id', ids).eq('status', 'active')
@@ -105,7 +107,20 @@ export async function groupesOuJOrganise(admin: SupabaseClient, groupIds: string
   ])
   const erreur = possedes.error ?? adhesions.error
   if (erreur) throw new Error(erreur.message)
-  return new Set([...(possedes.data ?? []).map(g => g.id), ...(adhesions.data ?? []).map(a => a.group_id)])
+  const candidats = [...new Set([...(possedes.data ?? []).map(g => g.id), ...(adhesions.data ?? []).map(a => a.group_id)])]
+  return new Set(await sansGroupesArchives(admin, candidats))
+}
+
+/**
+ * Retire les groupes supprimés (archivés, lib/groupes-sortie.ts) : on ne peut
+ * plus créer d'événement avec eux, ni les reprendre en dupliquant.
+ */
+export async function sansGroupesArchives(admin: SupabaseClient, groupIds: string[]): Promise<string[]> {
+  if (groupIds.length === 0) return []
+  const { data, error } = await admin.from('groups').select('id').in('id', groupIds).is('deleted_at', null)
+  if (error) throw new Error(error.message)
+  const actifs = new Set((data ?? []).map(g => g.id))
+  return groupIds.filter(id => actifs.has(id))
 }
 
 /** Personne d'un groupe, telle qu'on la choisit à la création d'un événement. */
@@ -155,7 +170,7 @@ export async function detailGroupe(
   utilisateur: { id: string },
 ): Promise<DetailGroupe | null> {
   const { data: groupe } = await admin
-    .from('groups').select('id, name, description, owner_id, invite_code').eq('id', groupId).maybeSingle()
+    .from('groups').select('id, name, description, owner_id, invite_code').eq('id', groupId).is('deleted_at', null).maybeSingle()
   if (!groupe) return null
 
   const estProprietaire = groupe.owner_id === utilisateur.id

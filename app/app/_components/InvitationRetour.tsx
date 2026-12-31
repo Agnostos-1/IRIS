@@ -76,7 +76,7 @@ export default function InvitationRetour({ eventId }: { eventId: string }) {
   return null
 }
 
-type EvenementListe = { id: string; name: string; retour?: StatutRetour | null }
+type EvenementListe = { id: string; name: string; retour?: StatutRetour | null; masque?: boolean }
 
 /** Sur l'accueil : les sorties récentes sur lesquelles le retour reste à donner (deux au plus). */
 export function RetoursEnAttente() {
@@ -89,7 +89,8 @@ export function RetoursEnAttente() {
       .then(json => {
         if (!actif || !json) return
         const liste = (json.events ?? []) as EvenementListe[]
-        setAttente(liste.filter(e => e.retour === 'a_donner' || e.retour === 'en_cours').slice(0, 2))
+        // Un événement masqué ne relance pas sur l'accueil.
+        setAttente(liste.filter(e => !e.masque && (e.retour === 'a_donner' || e.retour === 'en_cours')).slice(0, 2))
       })
       .catch(() => { /* simple suggestion : rien à afficher */ })
     return () => { actif = false }

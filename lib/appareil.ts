@@ -11,9 +11,9 @@
  *
  * La détection par User-Agent n'est jamais exacte, et on ne s'en sert ici que
  * pour choisir vers quelle version rediriger quelqu'un qui arrive par un lien
- * d'invitation. Les deux destinations montrent le même événement : une erreur
- * de reconnaissance envoie vers l'autre interface, ce qui se rattrape en
- * naviguant, et ne casse rien.
+ * d'invitation, ou sur l'accueil du site depuis un téléphone (renvoyé vers
+ * l'appli). Une erreur de reconnaissance envoie vers l'autre interface, ce qui
+ * se rattrape en naviguant, et ne casse rien.
  *
  * Volontairement limité à ce cas. L'adaptation de l'affichage, elle, relève du
  * CSS et des requêtes de média, jamais d'un test sur l'User-Agent.

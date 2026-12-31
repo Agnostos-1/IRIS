@@ -45,6 +45,8 @@ export async function impactEffacement(admin: SupabaseClient, userId: string): P
     .from('groups')
     .select('id, name')
     .eq('owner_id', userId)
+    // Un groupe supprimé (archivé) n'a plus à être confié à quelqu'un.
+    .is('deleted_at', null)
 
   const groups = await Promise.all((groupesPossedes ?? []).map(async g => {
     const { data: membres } = await admin

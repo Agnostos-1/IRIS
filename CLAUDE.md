@@ -197,6 +197,30 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 - Réglable à la création et dans les réglages, appli et site. Avant cette date, le site
   enregistrait le quorum sans que rien ne le lise.
 
+## Groupes supprimés et événements masqués (depuis le 31/12/2026)
+
+- **SQL `supabase/sql/2026-12-31_masques_et_groupes_archives.sql` à exécuter avant de
+  déployer** : colonne `groups.deleted_at` et table `evenements_masques`. Sans lui, les
+  routes de groupes échouent (`.is('deleted_at', null)` sur une colonne absente).
+- **Supprimer un groupe l'archive** (`deleted_at`) au lieu d'effacer la ligne : ses
+  événements, les réponses et l'historique d'équité restent, et l'accès aux événements
+  liés ne change pas. Toute nouvelle lecture de `groups` qui propose un groupe, le
+  montre ou y fait entrer doit filtrer `.is('deleted_at', null)` ;
+  `sansGroupesArchives` (`lib/groupes.ts`) filtre une liste d'identifiants. Le
+  propriétaire qui quitte confie d'abord le groupe à un membre actif
+  (`lib/groupes-sortie.ts`, route `/api/groups/[id]/sortie`, appli seulement).
+- **Masquer un événement** : rangement propre à chacun (`evenements_masques`), sans effet
+  sur l'événement ; `/api/events/mine` ne retire rien et ajoute `masque`, `passe` et
+  `annule`. La liste de l'appli range en « Historique », « Indisponible » et « Masqués ».
+- **Site sur téléphone** : la barre du haut se réduit au logo et à « Ouvrir l'appli », et
+  la page d'accueil redirige un téléphone vers `/app` (ou `/app/installer` sans
+  session). Effet de bord : le robot mobile de Google indexe la page d'installation au
+  lieu de l'accueil.
+- **Piège SWC** : un texte JSX sur plusieurs lignes qui contient une entité (`&apos;`,
+  `&nbsp;`…) perd son espace de tête s'il suit une expression ou une balise
+  (`« {nom} » disparaîtra… d&apos;invitation` s'affiche « Nom» disparaîtra). Mettre
+  l'espace dans l'expression, ou tout le texte dans une chaîne entre accolades.
+
 ## Repères techniques utiles
 
 - **Accès à un événement** (depuis le 22/12/2026) : les routes lisent la base avec le

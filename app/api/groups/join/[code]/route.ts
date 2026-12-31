@@ -21,6 +21,7 @@ export async function GET(
     .from('groups')
     .select('id, name, description')
     .eq('invite_code', code)
+    .is('deleted_at', null)
     .single()
 
   if (!group) return NextResponse.json({ error: 'Lien invalide ou expiré.' }, { status: 404 })
@@ -50,6 +51,8 @@ export async function POST(
     .from('groups')
     .select('id, name')
     .eq('invite_code', code)
+    // Un groupe supprimé (archivé) : son ancien lien ne fait plus entrer.
+    .is('deleted_at', null)
     .single()
 
   if (!group) return NextResponse.json({ error: 'Lien invalide.' }, { status: 404 })

@@ -80,14 +80,34 @@ complète d'alignement site / appli ».
   passage : `POST /api/events` copiait les activités de n'importe quel
   événement dont on connaissait l'identifiant.
 
+- **Liste des événements rangée** (31/12/2026) : en tête, les événements en
+  cours et ceux dont le retour est attendu ; dessous, trois sections repliées,
+  « Historique » (sortie passée ou événement annulé), « Indisponible » et
+  « Masqués ». Chaque carte a un bouton « Masquer » (ou « Remettre ») :
+  rangement propre à chacun, gardé sur le serveur (table
+  `evenements_masques`, route `/api/events/[id]/masquer`), sans effet sur
+  l'événement ni sur les autres, avec « Annuler » pendant quelques secondes.
+  `/api/events/mine` renvoie toujours tous les événements, avec en plus
+  `passe`, `annule` et `masque` ; un événement masqué ne relance plus
+  pour le retour sur l'accueil.
+- **Quitter ou supprimer un groupe** (31/12/2026) : sur la page du groupe,
+  « Refuser l'invitation » pour un invité, « Quitter le groupe » pour un
+  membre, et pour le propriétaire « Quitter le groupe » (il le confie d'abord
+  à un membre actif) ou « Supprimer le groupe ». Supprimer archive le groupe
+  (`groups.deleted_at`) : il disparaît des listes, de sa page et des choix à
+  la création ou à la clôture, son lien ne fait plus entrer, mais ses
+  événements, les réponses et l'historique d'équité restent. Route
+  `/api/groups/[id]/sortie` (`lib/groupes-sortie.ts`).
+
 ## Manquant dans l'appli
 
 ### Groupes
 
 - Inviter dans un groupe par email (propriétaire, `/api/groups/invite`) :
   l'appli ne propose que le lien, comme pour les événements.
-- Ni l'appli ni le site ne permettent de renommer un groupe, d'en retirer un
-  membre, de le quitter ou de le supprimer.
+- Ni l'appli ni le site ne permettent de renommer un groupe ni d'en retirer
+  un membre. Quitter et supprimer : dans l'appli depuis le 31/12/2026, pas
+  sur le site (voir plus bas).
 
 ### Options à la création d'un événement
 
@@ -129,9 +149,9 @@ Quorum : fait des deux côtés le 31/12/2026 (voir CLAUDE.md, « Quorum »).
 
 ### Liste des événements
 
-- Le site sépare invitations en attente, en cours, à venir (date fixée) et
-  historique (replié) ; l'appli affiche une liste unique, plus la section
-  « Indisponible ».
+- Fait le 31/12/2026 (voir « Fait depuis l'inventaire »). Le site sépare en
+  plus les invitations en attente et les événements à venir (date fixée) ;
+  l'appli les garde dans la liste du haut, avec leur étape.
 
 ### Compte et onglet Plus
 
@@ -151,6 +171,15 @@ Quorum : fait des deux côtés le 31/12/2026 (voir CLAUDE.md, « Quorum »).
   31/12/2026 : bandeau « Rejoindre le groupe » sur la page du groupe
   (`AccepterInvitationGroupe.tsx`, même route que l'appli), et étiquette
   « Invitation à accepter » sur la carte du groupe au tableau de bord.
+- **Quitter ou supprimer un groupe**, et **refuser une invitation de
+  groupe** : dans l'appli seulement (route `/api/groups/[id]/sortie`, prête
+  pour le site). Le site masque déjà les groupes supprimés.
+- **Masquer un événement** : dans l'appli seulement. Le tableau de bord du
+  site affiche aussi les événements masqués.
+- **Le site sur téléphone** (31/12/2026) : il n'est toujours pas adapté aux
+  petits écrans, mais la barre du haut s'y réduit au logo et à « Ouvrir
+  l'appli », et la page d'accueil envoie un téléphone vers `/app` (vers
+  `/app/installer` sans session). Les autres pages restent accessibles.
 
 ## Sans équivalent à prévoir
 

@@ -54,3 +54,35 @@ export async function rejoindreParCode(code: string): Promise<string> {
 export function formaterCoefficient(v: number): string {
   return v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
+
+export type Repreneur = { id: string; displayName: string }
+
+/** Pour le propriétaire : les membres actifs à qui confier le groupe. */
+export async function chargerRepreneurs(id: string): Promise<Repreneur[]> {
+  const reponse = await fetch(`/api/groups/${encodeURIComponent(id)}/sortie`)
+  if (!reponse.ok) throw erreurReseau(reponse.status)
+  const donnees = await reponse.json()
+  return donnees.repreneurs ?? []
+}
+
+async function sortie(id: string, corps: Record<string, unknown>): Promise<void> {
+  const reponse = await fetch(`/api/groups/${encodeURIComponent(id)}/sortie`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corps),
+  })
+  if (!reponse.ok) {
+    const donnees = await reponse.json().catch(() => ({}))
+    throw new Error(donnees.error ?? erreurReseau(reponse.status).message)
+  }
+}
+
+/** Quitter un groupe (ou refuser l'invitation) ; le propriétaire nomme un repreneur. */
+export function quitterGroupe(id: string, repreneur?: string): Promise<void> {
+  return sortie(id, { action: 'quitter', repreneur: repreneur ?? null })
+}
+
+/** Supprimer un groupe (archivé : ses événements restent). */
+export function supprimerGroupe(id: string): Promise<void> {
+  return sortie(id, { action: 'supprimer' })
+}

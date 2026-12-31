@@ -77,6 +77,17 @@ export async function GET(req: Request) {
   }
 
   // Retour après l'événement (étape 7) : seulement pour les sorties conclues et passées.
+  // Événements que j'ai masqués de ma liste (table privée, SQL du 31/12/2026).
+  // Une erreur (table pas encore créée) ne doit pas priver de la liste : on
+  // considère alors que rien n'est masqué.
+  const masques = new Set<string>()
+  if (events.length > 0) {
+    const { data: lignesMasquees, error: erreurMasques } = await adminSupabase
+      .from('evenements_masques').select('event_id').eq('user_id', user.id).in('event_id', events.map(e => e.id))
+    if (erreurMasques) console.error('GET /api/events/mine — masqués illisibles:', erreurMasques.message)
+    for (const l of lignesMasquees ?? []) masques.add(l.event_id)
+  }
+
   const termines = events.filter(e => e.phase === PHASE_TERMINE && !e.cancelled_at)
   const mesRetours = termines.length > 0 ? await retoursDe(adminSupabase, user.id) : new Map<string, boolean>()
   const maintenant = maintenantParis()
@@ -100,6 +111,11 @@ export async function GET(req: Request) {
       else if (!sortiePassee(jour, typeof e.fin_sortie === 'number' ? e.fin_sortie : null, maintenant)) retour = 'pas_encore'
       else if (joursDepuis(jour, maintenant) <= JOURS_SIGNALEMENT) retour = 'a_donner'
     }
+    // Passé : la sortie retenue est finie (fenêtre horaire close), ou, sans
+    // scénario retenu, sa date est dépassée (événement resté en route).
+    const jourRetenu = jour ?? dateRetenueDe(e.selected_date)
+    const passe = jourRetenu != null
+      && sortiePassee(jourRetenu, jour && typeof e.fin_sortie === 'number' ? e.fin_sortie : null, maintenant)
     return {
       id:        e.id,
       name:      e.name,
@@ -111,6 +127,12 @@ export async function GET(req: Request) {
       participation: maParticipation,
       // Retour après la sortie : à donner, en cours, donné ; null si sans objet.
       retour,
+      // Pour les sections de la liste de l'appli (Historique, Masqués). Rien
+      // n'est retiré de la réponse : la reprise d'un événement, la duplication
+      // du site et les retours en attente reçoivent toujours tout.
+      passe,
+      annule: !!e.cancelled_at,
+      masque: masques.has(e.id),
     }
   })
 

@@ -23,6 +23,11 @@ type Evenement = {
   participation?: Participation
   /** Retour après la sortie (étape 7) : à donner, en cours, donné ; null si sans objet. */
   retour?: 'pas_encore' | 'a_donner' | 'en_cours' | 'donne' | null
+  /** La sortie est finie, ou sa date est dépassée. */
+  passe?: boolean
+  annule?: boolean
+  /** Rangé par moi dans « Masqués » (privé). */
+  masque?: boolean
 }
 
 type Etat =
@@ -123,26 +128,74 @@ export default function EvenementsApp() {
       )}
 
       {etat.nom === 'pret' && etat.evenements.length > 0 && (
-        <Liste evenements={etat.evenements} />
+        <Liste
+          evenements={etat.evenements}
+          onChange={evenements => setEtat({ nom: 'pret', evenements })}
+        />
       )}
     </Ecran>
   )
 }
 
+/** Un événement reste en tête tant que le retour sur la sortie est à donner. */
+function retourAttendu(e: Evenement) {
+  return e.retour === 'a_donner' || e.retour === 'en_cours'
+}
+
 /**
- * Les événements auxquels je participe d'abord ; ceux auxquels je ne participe
- * plus (pas de réponse avant la clôture, ou indisponible à la date retenue)
- * rangés à part, repliés.
+ * Ceux auxquels je participe et qui ne sont pas passés d'abord ; puis, repliés :
+ * l'historique (passés ou annulés), les événements auxquels je ne participe
+ * plus, et ceux que j'ai masqués.
  */
-function Liste({ evenements }: { evenements: Evenement[] }) {
-  const [ouvert, setOuvert] = useState(false)
-  const miens = evenements.filter(e => (e.participation ?? 'participant') === 'participant')
-  const indisponibles = evenements.filter(e => (e.participation ?? 'participant') !== 'participant')
+function Liste({ evenements, onChange }: { evenements: Evenement[]; onChange: (evenements: Evenement[]) => void }) {
+  const [annulation, setAnnulation] = useState<{ id: string; nom: string } | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+  // Stable : le bandeau relance sa minuterie quand cette fonction change.
+  const fermerAnnulation = useCallback(() => setAnnulation(null), [])
+
+  const visibles = evenements.filter(e => !e.masque)
+  const participe = (e: Evenement) => (e.participation ?? 'participant') === 'participant'
+  const fini = (e: Evenement) => !!(e.passe || e.annule)
+  const miens = visibles.filter(e => participe(e) && (!fini(e) || retourAttendu(e)))
+  const historique = visibles.filter(e => fini(e) && !(participe(e) && retourAttendu(e)))
+  const indisponibles = visibles.filter(e => !participe(e) && !fini(e))
+  const masques = evenements.filter(e => e.masque)
+
+  // Mise à jour immédiate, puis enregistrement ; en cas d'échec, on revient
+  // à l'état précédent et on le dit.
+  async function ranger(id: string, masque: boolean) {
+    const avant = evenements
+    onChange(evenements.map(e => e.id === id ? { ...e, masque } : e))
+    setErreur(null)
+    const nom = evenements.find(e => e.id === id)?.name ?? ''
+    setAnnulation(masque ? { id, nom } : null)
+    try {
+      const reponse = await fetch(`/api/events/${encodeURIComponent(id)}/masquer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ masque }),
+      })
+      if (!reponse.ok) {
+        const donnees = await reponse.json().catch(() => ({}))
+        throw new Error(donnees.error ?? `Le serveur a répondu ${reponse.status}.`)
+      }
+    } catch (e) {
+      onChange(avant)
+      setAnnulation(null)
+      setErreur(e instanceof Error && e.message ? e.message : 'Connexion impossible.')
+    }
+  }
 
   return (
     <div style={{ display: 'grid', gap: 'var(--app-space-3)' }}>
+      {erreur && (
+        <p role="alert" style={{ fontSize: 'var(--app-text-sm)', color: 'var(--app-danger)', margin: 0, lineHeight: 1.5 }}>
+          {erreur}
+        </p>
+      )}
+
       {miens.map(evenement => (
-        <CarteEvenement key={evenement.id} evenement={evenement} />
+        <CarteEvenement key={evenement.id} evenement={evenement} onRanger={ranger} />
       ))}
       {miens.length === 0 && (
         <Carte>
@@ -152,52 +205,122 @@ function Liste({ evenements }: { evenements: Evenement[] }) {
         </Carte>
       )}
 
-      {indisponibles.length > 0 && (
-        <section style={{ marginTop: 'var(--app-space-3)' }}>
-          <button
-            type="button"
-            onClick={() => setOuvert(o => !o)}
-            aria-expanded={ouvert}
-            style={{
-              width: '100%', minHeight: 44, display: 'flex', alignItems: 'center',
-              justifyContent: 'space-between', gap: 'var(--app-space-3)',
-              padding: '0 var(--app-space-1)', background: 'transparent', border: 'none',
-              cursor: 'pointer', color: 'var(--app-text-dim)', textAlign: 'left',
-              WebkitTapHighlightColor: 'transparent',
-            }}
-          >
-            <span style={{
-              fontSize: 'var(--app-text-xs)', fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-            }}>
-              {`Indisponible (${indisponibles.length})`}
-            </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-              style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </button>
-          {ouvert && (
-            <div style={{ display: 'grid', gap: 'var(--app-space-3)', marginTop: 'var(--app-space-2)' }}>
-              <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', margin: 0, lineHeight: 1.6 }}>
-                Les disponibilités sont closes et tu ne participes pas : pas de réponse
-                à temps, ou indisponible à la date retenue. Tu peux en suivre le
-                déroulement.
-              </p>
-              {indisponibles.map(evenement => (
-                <CarteEvenement key={evenement.id} evenement={evenement} attenue />
-              ))}
-            </div>
-          )}
-        </section>
+      <Section titre="Historique" evenements={historique} onRanger={ranger}
+        explication="Les sorties passées et les événements annulés." />
+      <Section titre="Indisponible" evenements={indisponibles} onRanger={ranger}
+        explication="Les disponibilités sont closes et tu ne participes pas : pas de réponse à temps, ou indisponible à la date retenue. Tu peux en suivre le déroulement." />
+      <Section titre="Masqués" evenements={masques} onRanger={ranger}
+        explication="Rangés ici par toi. Personne d'autre ne le sait, et l'événement n'en est pas modifié." />
+
+      {annulation && (
+        <Annulation
+          nom={annulation.nom}
+          onAnnuler={() => ranger(annulation.id, false)}
+          onFermer={fermerAnnulation}
+        />
       )}
     </div>
   )
 }
 
-function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; attenue?: boolean }) {
+/** Section repliée : historique, indisponibles ou masqués. Absente si vide. */
+function Section({ titre, explication, evenements, onRanger }: {
+  titre: string
+  explication: string
+  evenements: Evenement[]
+  onRanger: (id: string, masque: boolean) => void
+}) {
+  const [ouvert, setOuvert] = useState(false)
+  if (evenements.length === 0) return null
+
+  return (
+    <section style={{ marginTop: 'var(--app-space-2)' }}>
+      <button
+        type="button"
+        onClick={() => setOuvert(o => !o)}
+        aria-expanded={ouvert}
+        style={{
+          width: '100%', minHeight: 44, display: 'flex', alignItems: 'center',
+          justifyContent: 'space-between', gap: 'var(--app-space-3)',
+          padding: '0 var(--app-space-1)', background: 'transparent', border: 'none',
+          cursor: 'pointer', color: 'var(--app-text-dim)', textAlign: 'left',
+          WebkitTapHighlightColor: 'transparent',
+        }}
+      >
+        <span style={{
+          fontSize: 'var(--app-text-xs)', fontWeight: 700, textTransform: 'uppercase',
+          letterSpacing: '0.06em',
+        }}>
+          {`${titre} (${evenements.length})`}
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+          style={{ transform: ouvert ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {ouvert && (
+        <div style={{ display: 'grid', gap: 'var(--app-space-3)', marginTop: 'var(--app-space-2)' }}>
+          <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)', margin: 0, lineHeight: 1.6 }}>
+            {explication}
+          </p>
+          {evenements.map(evenement => (
+            <CarteEvenement key={evenement.id} evenement={evenement} attenue onRanger={onRanger} />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Bandeau « Événement masqué · Annuler », en bas de l'écran, quelques secondes. */
+function Annulation({ nom, onAnnuler, onFermer }: { nom: string; onAnnuler: () => void; onFermer: () => void }) {
+  useEffect(() => {
+    const minuterie = setTimeout(onFermer, 6000)
+    return () => clearTimeout(minuterie)
+  }, [nom, onFermer])
+
+  return (
+    <div role="status" style={{
+      position: 'fixed', left: 'var(--app-space-4)', right: 'var(--app-space-4)',
+      bottom: 'calc(var(--app-nav-height) + env(safe-area-inset-bottom, 0px) + var(--app-space-3))',
+      zIndex: 60, maxWidth: 528, margin: '0 auto',
+      display: 'flex', alignItems: 'center', gap: 'var(--app-space-3)',
+      padding: 'var(--app-space-3) var(--app-space-4)',
+      borderRadius: 'var(--app-radius)', background: 'var(--app-bg-elev)',
+      border: '1px solid var(--app-border-strong)', boxShadow: 'var(--app-shadow)',
+    }}>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text)', overflowWrap: 'anywhere' }}>
+        {`« ${nom} » rangé dans Masqués.`}
+      </span>
+      <button type="button" onClick={onAnnuler} style={{
+        flexShrink: 0, minHeight: 36, padding: '0 var(--app-space-3)',
+        border: 'none', background: 'transparent', cursor: 'pointer',
+        color: 'var(--app-primary)', fontSize: 'var(--app-text-sm)', fontWeight: 700,
+      }}>
+        Annuler
+      </button>
+    </div>
+  )
+}
+
+/** Badge d'un événement : sa phase, ou ce qui le range dans l'historique. */
+function badgeDe(evenement: Evenement) {
   const phase = phaseDe(evenement.phase)
+  const neutre = { couleur: 'var(--app-text-muted)', fond: 'var(--app-surface-2)' }
+  if (evenement.annule) return { ...neutre, label: 'Annulé' }
+  if (evenement.passe) return evenement.phase >= DERNIERE_PHASE ? { ...phase, label: 'Terminé' } : { ...neutre, label: 'Non conclu' }
+  // Conclu, sortie à venir : « Terminé » se lirait comme une sortie passée.
+  if (evenement.phase >= DERNIERE_PHASE) return { ...phase, label: 'Décidé' }
+  return phase
+}
+
+function CarteEvenement({ evenement, attenue = false, onRanger }: {
+  evenement: Evenement
+  attenue?: boolean
+  onRanger: (id: string, masque: boolean) => void
+}) {
+  const badge = badgeDe(evenement)
   const etape = Math.min(Math.max(evenement.phase, 0), DERNIERE_PHASE)
   const avancement = (etape / DERNIERE_PHASE) * 100
 
@@ -205,6 +328,9 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
   const contexte = [evenement.groupName, evenement.dateLabel].filter(Boolean).join(' · ')
 
   return (
+    // Le bouton de rangement est à côté du lien, pas dedans : un bouton dans
+    // un lien n'est pas valide, et un appui manqué ouvrirait l'événement.
+    <div style={{ position: 'relative' }}>
     <Link
       href={`/app/evenements/${evenement.id}`}
       style={{
@@ -230,10 +356,10 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
         <span style={{
           flexShrink: 0,
           fontSize: 'var(--app-text-xs)', fontWeight: 700,
-          color: phase.couleur, background: phase.fond,
+          color: badge.couleur, background: badge.fond,
           padding: '4px 10px', borderRadius: 'var(--app-radius-full)',
         }}>
-          {phase.label}
+          {badge.label}
         </span>
       </div>
 
@@ -246,7 +372,7 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
         </p>
       )}
 
-      <div style={{ marginTop: 'var(--app-space-4)' }}>
+      <div style={{ marginTop: 'var(--app-space-4)', paddingRight: 96 }}>
         <div
           role="progressbar"
           aria-valuenow={etape}
@@ -272,7 +398,7 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
         </span>
       </div>
 
-      {(evenement.retour === 'a_donner' || evenement.retour === 'en_cours') && (
+      {retourAttendu(evenement) && (
         <p style={{
           display: 'flex', alignItems: 'center', gap: 8, margin: 'var(--app-space-3) 0 0',
           fontSize: 'var(--app-text-sm)', fontWeight: 700, color: 'var(--app-primary)',
@@ -283,6 +409,34 @@ function CarteEvenement({ evenement, attenue = false }: { evenement: Evenement; 
       )}
     </Carte>
     </Link>
+
+    <button
+      type="button"
+      onClick={() => onRanger(evenement.id, !evenement.masque)}
+      aria-label={evenement.masque ? `Remettre « ${evenement.name} » dans la liste` : `Masquer « ${evenement.name} »`}
+      style={{
+        position: 'absolute',
+        right: 'var(--app-space-2)',
+        // Aligné sur la barre d'avancement ; plus bas quand la ligne du retour
+        // s'ajoute sous la carte.
+        bottom: retourAttendu(evenement) ? 'calc(var(--app-space-4) + 30px)' : 'var(--app-space-2)',
+        minHeight: 40, padding: '0 var(--app-space-3)',
+        display: 'flex', alignItems: 'center', gap: 6,
+        border: 'none', borderRadius: 'var(--app-radius-sm)', background: 'transparent',
+        color: 'var(--app-text-dim)', fontSize: 'var(--app-text-xs)', fontWeight: 600,
+        cursor: 'pointer', opacity: attenue ? 0.85 : 1,
+        WebkitTapHighlightColor: 'transparent',
+      }}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {evenement.masque
+          ? <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>
+          : <><path d="M3 3l18 18" /><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>}
+      </svg>
+      {evenement.masque ? 'Remettre' : 'Masquer'}
+    </button>
+    </div>
   )
 }
 

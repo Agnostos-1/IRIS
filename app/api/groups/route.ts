@@ -94,20 +94,23 @@ export async function GET() {
     .from('groups')
     .select('id, name, description, created_at, group_members(user_id, status, users(id, display_name, email))')
     .eq('owner_id', user.id)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false })
 
   // Groupes dont je suis membre actif
   const { data: memberships } = await adminSupabase
     .from('group_members')
-    .select('group_id, groups(id, name, description, owner_id, group_members(user_id, status, users(id, display_name, email)))')
+    .select('group_id, groups(id, name, description, owner_id, deleted_at, group_members(user_id, status, users(id, display_name, email)))')
     .eq('user_id', user.id)
     .eq('status', 'active')
 
   return NextResponse.json({
     owned: (owned ?? []).map(sansAdresses),
-    memberships: (memberships ?? []).map(m => {
-      const groupe = m.groups as unknown as { id: string; group_members: unknown } | null
-      return { ...m, groups: groupe && sansAdresses(groupe) }
+    // Un groupe supprimé (archivé) n'est plus proposé.
+    memberships: (memberships ?? []).flatMap(m => {
+      const groupe = m.groups as unknown as { id: string; deleted_at: string | null; group_members: unknown } | null
+      if (groupe?.deleted_at) return []
+      return [{ ...m, groups: groupe && sansAdresses(groupe) }]
     }),
   })
 }

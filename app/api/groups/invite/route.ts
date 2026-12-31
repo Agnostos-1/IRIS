@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     .from('groups')
     .select('owner_id, name, invite_code')
     .eq('id', groupId)
+    .is('deleted_at', null)
     .single()
 
   if (!group || group.owner_id !== user.id) {

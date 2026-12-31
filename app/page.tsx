@@ -13,11 +13,22 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import ScrollToTop from '@/components/ScrollToTop'
 import type { CSSProperties } from 'react'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { estMobile } from '@/lib/appareil'
 
 export default async function HomePage() {
   // Détecte si l'utilisateur est connecté pour adapter la nav
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+
+  // Sur téléphone, l'accueil renvoie vers l'appli (décision du 31/12/2026) :
+  // le site n'est pas adapté aux petits écrans. Connecté, on ouvre l'appli ;
+  // sinon, sa page d'installation, d'où l'on peut aussi continuer dans le
+  // navigateur. Les autres pages du site restent accessibles.
+  if (estMobile((await headers()).get('user-agent'))) {
+    redirect(user ? '/app' : '/app/installer')
+  }
 
   const eyebrowStyle: CSSProperties = {
     color: '#7C3AED',

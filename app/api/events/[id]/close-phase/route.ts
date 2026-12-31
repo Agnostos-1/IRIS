@@ -121,6 +121,7 @@ export async function POST(
       .from('groups')
       .select('id, name')
       .eq('owner_id', user.id)
+      .is('deleted_at', null)
 
     return NextResponse.json({
       needsGroupAssignment: true,
@@ -147,7 +148,7 @@ export async function POST(
     } else {
       // On n'ajoute des membres qu'à un groupe qu'on possède, comme proposé plus haut.
       const { data: groupe } = await adminSupabase
-        .from('groups').select('id').eq('id', groupAction.groupId).eq('owner_id', user.id).maybeSingle()
+        .from('groups').select('id').eq('id', groupAction.groupId).eq('owner_id', user.id).is('deleted_at', null).maybeSingle()
       if (!groupe) return NextResponse.json({ error: 'Ce groupe est introuvable, ou tu n’en es pas propriétaire.' }, { status: 404 })
       targetGroupId = groupe.id
     }

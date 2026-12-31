@@ -50,6 +50,8 @@ export default async function GroupPage({
     .from('groups')
     .select('id, name, description, owner_id, created_at, vote_history, invite_code')
     .eq('id', id)
+    // Un groupe supprimé (archivé) n'a plus de page ; ses événements restent.
+    .is('deleted_at', null)
     .single()
 
   if (!group) notFound()

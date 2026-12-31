@@ -67,13 +67,18 @@ export async function GET(
   // Rᵢ par groupe pour tout le monde, y compris ceux du groupe "étranger" — je ne
   // gère jamais directement ce groupe, je décide juste qui participe à MON événement,
   // exactement comme pour n'importe quel groupe que j'administre moi-même.
-  const sourceGroupIds: string[] = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
-  const { data: sourceGroupsRaw } = sourceGroupIds.length > 0
+  const groupesDeLaSource: string[] = event.group_ids?.length ? event.group_ids : (event.group_id ? [event.group_id] : [])
+  const { data: sourceGroupsRaw } = groupesDeLaSource.length > 0
     ? await adminSupabase
         .from('groups')
         .select('id, name, group_members(user_id, status, users(id, display_name, email))')
-        .in('id', sourceGroupIds)
+        .in('id', groupesDeLaSource)
+        // Un groupe supprimé depuis n'est pas repris.
+        .is('deleted_at', null)
     : { data: [] }
+  // Retiré aussi des identifiants : l'appli dirait sinon « Un groupe dont tu ne
+  // fais pas partie n'est pas repris », ce qui serait faux.
+  const sourceGroupIds = groupesDeLaSource.filter(gid => (sourceGroupsRaw ?? []).some(g => g.id === gid))
 
   type RawMember = { user_id: string; status: string; users: { id: string; display_name: string | null; email: string } | null }
   const groupDetails = (sourceGroupsRaw ?? []).map(g => {

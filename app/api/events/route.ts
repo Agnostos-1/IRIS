@@ -11,7 +11,7 @@ import { NextResponse } from 'next/server'
 import { sendEventInviteEmail } from '@/lib/email/send'
 import { cheminInvitation } from '@/lib/invitation'
 import { groupesDe, refusAcces } from '@/lib/iris/acces-evenement'
-import { groupesOuJOrganise } from '@/lib/groupes'
+import { groupesOuJOrganise, sansGroupesArchives } from '@/lib/groupes'
 import { QUORUM_MAX, QUORUM_MIN, echeanceValide, quorumValide } from '@/lib/iris/quorum'
 
 export async function POST(request: Request) {
@@ -53,6 +53,8 @@ export async function POST(request: Request) {
   let miens: Set<string>
   try {
     miens = await groupesOuJOrganise(adminSupabase, groupIds, user.id)
+    // Un groupe supprimé depuis ne revient pas par la duplication.
+    groupesSource = await sansGroupesArchives(adminSupabase, groupesSource)
   } catch (e) {
     console.error('POST /api/events — groupes illisibles :', e)
     return NextResponse.json({ error: 'Vérification des groupes impossible. Réessaie.' }, { status: 500 })
