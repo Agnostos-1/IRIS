@@ -58,6 +58,7 @@ interface EventData {
   quorum:         number | null
   deadline:       string | null
   autoReminder:   boolean
+  emailQuorum?:   boolean
   revealAfterSubmit: boolean
   groupIds:       string[]
   createdBy:      string
@@ -1499,6 +1500,12 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                         onChange={e => setQuorumInput(e.target.value)}
                         style={{ ...inputStyle, width: '100%', boxSizing: 'border-box' }}
                       />
+                      {event.emailQuorum && deadlineInput && quorumInput && (
+                        <p style={{ fontSize: 11, color: '#64748B', margin: '5px 0 0', lineHeight: 1.5 }}>
+                          Le matin de la date limite, tu recevras un email : les dates qui atteignent le quorum,
+                          ou combien de personnes il manque. Rien n&apos;est annulé automatiquement.
+                        </p>
+                      )}
                     </div>
 
                     {/* Rappel auto */}

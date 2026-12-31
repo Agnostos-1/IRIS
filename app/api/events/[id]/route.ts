@@ -203,6 +203,8 @@ export async function GET(
       budgetVisible:    ev.budget_visible ?? true,
       budgetOverrunPct: budgetMontre ? (ev.budget_overrun_pct ?? 0) : null,
       quorum:           ev.quorum,
+      // L'organisateur reçoit-il un email de bilan à la date limite ?
+      emailQuorum:      ev.origine === 'site',
       deadline:         ev.deadline,
       autoReminder:     ev.auto_reminder ?? true,
       revealAfterSubmit: ev.reveal_after_submit ?? true,
@@ -298,6 +300,16 @@ export async function PATCH(
   if (budgetOverrunPct !== undefined) updatePayload.budget_overrun_pct = budgetOverrunPct
   if (openInvite !== undefined) updatePayload.open_invite = openInvite
   if (quorum !== undefined) updatePayload.quorum = quorum
+
+  // Date limite déplacée : le rappel à J-2 doit pouvoir repartir.
+  if (deadline) {
+    await adminSupabase
+      .from('events')
+      .update({ reminder_sent_at: null })
+      .eq('id', id)
+      .eq('created_by', user.id)
+      .neq('deadline', deadline)
+  }
 
   const { error } = await adminSupabase
     .from('events')

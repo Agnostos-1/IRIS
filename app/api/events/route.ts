@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const {
     name, description, groupIds, location, locationMode,
     extraEmails, openInvite, proposedDates, quorum, budgetGlobal, budgetOverrunPct, budgetVisible,
-    invitedMemberIds: conviesDemandes, sourceEventId, deadline,
+    invitedMemberIds: conviesDemandes, sourceEventId, deadline, origine,
   } = await request.json()
 
   if (!name?.trim())       return NextResponse.json({ error: 'Nom requis' }, { status: 400 })
@@ -97,6 +97,8 @@ export async function POST(request: Request) {
       budget_visible:     budgetVisible !== false,
       invited_member_ids: invitedMemberIds,
       created_by:     user.id,
+      // Décide de l'email de bilan du quorum (lib/email/bilan-quorum.ts).
+      origine:        origine === 'site' || origine === 'appli' ? origine : null,
     })
     .select('id, invite_code')
     .single()

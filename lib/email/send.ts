@@ -101,3 +101,41 @@ export async function sendDeadlineReminderEmail({
     html: wrapEmail(`Rappel — ${eventName}`, body, 'Indiquer mes disponibilités', eventUrl),
   })
 }
+
+/** Un nom d'événement est saisi librement : il ne doit pas injecter de HTML. */
+const echapper = (texte: string) => texte
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+export async function sendQuorumEmail({
+  to, eventName, eventUrl, deadlineLabel, quorum, dates,
+}: {
+  to: string; eventName: string; eventUrl: string; deadlineLabel: string; quorum: number
+  /** Dates proposées, de la plus à la moins suivie. */
+  dates: { libelle: string; total: number; peutEtre: number }[]
+}) {
+  const atteint = dates.some(d => d.total >= quorum)
+  const manque = quorum - Math.max(0, ...dates.map(d => d.total))
+  const nom = echapper(eventName)
+
+  const liste = dates.map(d => {
+    const detail = d.peutEtre > 0 ? `, dont ${d.peutEtre} peut-être` : ''
+    const texte = `${echapper(d.libelle)} : ${d.total} disponible${d.total > 1 ? 's' : ''}${detail}`
+    return `<li>${d.total >= quorum ? `<strong>${texte}</strong> (quorum atteint)` : texte}</li>`
+  }).join('')
+
+  const body = `
+    <p>La date limite de réponse pour <strong>${nom}</strong> est le <strong>${echapper(deadlineLabel)}</strong>.
+    Tu as demandé au moins ${quorum} personnes disponibles à une même date.</p>
+    <ul style="padding-left: 20px;">${liste}</ul>
+    ${atteint
+      ? `<p>Tu peux clôturer les disponibilités et retenir une date qui atteint le quorum.</p>`
+      : `<p>Il manque ${manque} personne${manque > 1 ? 's' : ''} pour la date la plus suivie. Tu peux relancer
+         le groupe, repousser la date limite, baisser le quorum ou annuler l'événement.</p>`}
+    <p>Rien ne se fait sans toi : l'événement reste ouvert tant que tu n'as pas décidé.</p>
+  `
+  return sendEmail({
+    to,
+    subject: atteint ? `Quorum atteint pour "${eventName}"` : `Quorum non atteint pour "${eventName}"`,
+    html: wrapEmail(atteint ? 'Le quorum est atteint' : 'Le quorum n’est pas atteint', body, "Ouvrir l'événement", eventUrl),
+  })
+}

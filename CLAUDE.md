@@ -193,7 +193,13 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   cochée **et** qu'une date limite de réponse est fixée (`lib/iris/quorum.ts`).
 - La route `close-phase` refuse la clôture (409) sous le quorum, même avec `force`.
   Rien n'est automatique à l'échéance : l'organisateur repousse la date limite, baisse
-  le quorum dans les réglages ou annule. Une annulation automatique reste à décider.
+  le quorum dans les réglages ou annule (décidé le 31/12/2026 : jamais d'annulation
+  automatique).
+- Email de bilan à l'organisateur le matin de la date limite, pour les événements créés
+  **sur le site seulement** (`events.origine`, `lib/email/bilan-quorum.ts`, tâche
+  quotidienne `/api/cron/reminders`). **SQL `supabase/sql/2026-12-31_email_quorum.sql` à
+  exécuter avant de déployer.** L'appli aura des notifications à la place : quorum,
+  changements de phase, réponse attendue, date qui approche, invitations.
 - Réglable à la création et dans les réglages, appli et site. Avant cette date, le site
   enregistrait le quorum sans que rien ne le lise.
 

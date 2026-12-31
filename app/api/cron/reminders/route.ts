@@ -8,11 +8,13 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendDeadlineReminderEmail } from '@/lib/email/send'
+import { envoyerBilansQuorum } from '@/lib/email/bilan-quorum'
 
 // ─── GET /api/cron/reminders ──────────────────────────────────────────────────
 // Déclenché quotidiennement par Vercel Cron (cf. vercel.json). Envoie un rappel
 // aux participants n'ayant pas encore soumis leurs disponibilités, pour tout
-// événement dont la deadline de réponse tombe dans exactement 2 jours.
+// événement dont la deadline de réponse tombe dans exactement 2 jours. Envoie
+// aussi le bilan du quorum aux organisateurs dont la date limite est arrivée.
 
 function daysUntil(dateStr: string): number {
   const target = new Date(dateStr)
@@ -30,6 +32,14 @@ export async function GET(request: Request) {
 
   const adminSupabase = createAdminClient()
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+
+  // D'abord et à part : une panne de l'un ne doit pas priver de l'autre.
+  let quorumEmailsSent = 0
+  try {
+    quorumEmailsSent = await envoyerBilansQuorum(adminSupabase, siteUrl)
+  } catch (e) {
+    console.error('Erreur bilans quorum:', e)
+  }
 
   const { data: candidates, error: candidatesError } = await adminSupabase
     .from('events')
@@ -96,9 +106,11 @@ export async function GET(request: Request) {
       ...pendingExtraEmails,
     ]
 
+    // Attendre l'envoi : Vercel peut geler la fonction dès la réponse rendue, et
+    // les emails encore en cours seraient perdus.
     for (const to of recipients) {
-      sendDeadlineReminderEmail({ to, eventName: event.name, eventUrl, deadlineLabel }).catch(() => {})
-      remindersSent++
+      const { ok } = await sendDeadlineReminderEmail({ to, eventName: event.name, eventUrl, deadlineLabel })
+      if (ok) remindersSent++
     }
 
     await adminSupabase
@@ -107,5 +119,5 @@ export async function GET(request: Request) {
       .eq('id', event.id)
   }
 
-  return NextResponse.json({ eventsProcessed: dueEvents.length, remindersSent })
+  return NextResponse.json({ eventsProcessed: dueEvents.length, remindersSent, quorumEmailsSent })
 }

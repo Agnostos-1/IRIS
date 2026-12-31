@@ -181,6 +181,7 @@ export async function creerEvenement(params: {
       sourceEventId:    params.sourceId ?? null,
       deadline:         params.echeance ?? null,
       quorum:           params.quorum ?? null,
+      origine:          'appli',
       budgetGlobal:     params.budgetGlobal?.montant ?? null,
       budgetOverrunPct: params.budgetGlobal?.depassement ?? 0,
       budgetVisible:    params.budgetGlobal?.visible ?? true,

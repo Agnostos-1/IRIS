@@ -488,6 +488,7 @@ function NewEventPageContent() {
         })),
         quorum:       quorumEnabled ? quorum : null,
         deadline:     quorumEnabled ? deadline : null,
+        origine:      'site',
         budgetGlobal: budget && budget > 0 ? budget : null,
         budgetOverrunPct: budget && budget > 0 ? (Number(budgetOverrunPct) || 0) / 100 : null,
         budgetVisible:    budget && budget > 0 ? budgetVisible : null,
@@ -1027,6 +1028,12 @@ function NewEventPageContent() {
                       style={{ ...inputStyle, width: 'auto', padding: '6px 10px', fontSize: 13 }}
                     />
                   </label>
+                )}
+                {quorumEnabled && (
+                  <p style={{ fontSize: 12, color: '#64748B', margin: '8px 0 0', lineHeight: 1.5 }}>
+                    Le matin de la date limite, tu recevras un email : les dates qui atteignent le quorum,
+                    ou combien de personnes il manque. Rien n&apos;est annulé automatiquement.
+                  </p>
                 )}
               </div>
               <Toggle value={quorumEnabled} onChange={setQuorumEnabled}/>
