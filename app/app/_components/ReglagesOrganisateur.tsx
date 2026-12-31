@@ -9,6 +9,9 @@
 
 import { useState } from 'react'
 import { Carte } from './Ecran'
+import { QUORUM_DEFAUT } from '../_lib/evenement'
+import { PHASE_DISPONIBILITES_CLOSES } from '../_lib/participation'
+import { QUORUM_MAX, QUORUM_MIN, quorumValide } from '@/lib/iris/quorum'
 import {
   PHASE_ANNULATION_BLOQUEE, annulerEvenement, dateVersChamp,
   enregistrerReglages, type ReglagesEvenement,
@@ -45,6 +48,8 @@ export default function ReglagesOrganisateur({
   // En mode « tu paies tout », le montant est obligatoire : le vider
   // reviendrait à changer de mode, ce que le serveur refuse.
   const budgetManquant = budgetGlobalActif && !(brouillon.budgetGlobal != null && brouillon.budgetGlobal > 0)
+  const quorumInvalide = brouillon.deadline !== null && brouillon.quorum !== null && !quorumValide(brouillon.quorum)
+  const bloque = budgetManquant || quorumInvalide
   const annulationPossible = phase < PHASE_ANNULATION_BLOQUEE
 
   function modifier(champs: Partial<ReglagesEvenement>) {
@@ -55,8 +60,11 @@ export default function ReglagesOrganisateur({
   async function enregistrer() {
     setSauvegarde({ nom: 'encours' })
     try {
-      await enregistrerReglages(evenementId, brouillon)
-      onEnregistre(brouillon)
+      // Le quorum ne vaut qu'avec une échéance : l'effacer l'efface aussi.
+      const reglages = { ...brouillon, quorum: brouillon.deadline ? brouillon.quorum : null }
+      await enregistrerReglages(evenementId, reglages)
+      setBrouillon(reglages)
+      onEnregistre(reglages)
       setSauvegarde({ nom: 'fait' })
       setTimeout(() => setSauvegarde({ nom: 'repos' }), 2200)
     } catch (e) {
@@ -157,6 +165,38 @@ export default function ReglagesOrganisateur({
             raisonDesactive="Fixe d'abord une échéance."
           />
 
+          {phase < PHASE_DISPONIBILITES_CLOSES && (
+            <div style={{ minWidth: 0, display: 'grid', gap: 'var(--app-space-3)' }}>
+              <Interrupteur
+                titre="Quorum"
+                aide="Nombre minimum de personnes disponibles à une même date. Tant qu'aucune date ne l'atteint, tu ne peux pas clôturer les disponibilités."
+                actif={brouillon.deadline !== null && brouillon.quorum !== null}
+                onChange={v => modifier({ quorum: v ? QUORUM_DEFAUT : null })}
+                desactive={!brouillon.deadline}
+                raisonDesactive="Fixe d'abord une échéance."
+              />
+              {brouillon.deadline !== null && brouillon.quorum !== null && (
+                <div>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Nombre minimum de personnes disponibles"
+                    min={QUORUM_MIN}
+                    max={QUORUM_MAX}
+                    value={brouillon.quorum || ''}
+                    onChange={e => modifier({ quorum: Number(e.target.value) || 0 })}
+                    style={champStyle}
+                  />
+                  {quorumInvalide && (
+                    <p style={{ fontSize: 'var(--app-text-xs)', color: 'var(--app-danger)', margin: '4px 0 0' }}>
+                      Entre {QUORUM_MIN} et {QUORUM_MAX} personnes, toi compris.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Seulement si tu paies pour tout le groupe : c'est le budget total de
               la sortie, pas un budget par personne. Sinon, chacun indique le sien
               avec ses disponibilités. */}
@@ -251,12 +291,12 @@ export default function ReglagesOrganisateur({
                   <button
                     type="button"
                     onClick={enregistrer}
-                    disabled={sauvegarde.nom === 'encours' || budgetManquant}
+                    disabled={sauvegarde.nom === 'encours' || bloque}
                     style={{
                       flex: 1, minWidth: 0,
                       borderRadius: 'var(--app-radius-sm)', border: 'none',
-                      background: sauvegarde.nom === 'encours' || budgetManquant ? 'var(--app-surface-2)' : 'var(--app-grad)',
-                      color: sauvegarde.nom === 'encours' || budgetManquant ? 'var(--app-text-dim)' : 'var(--app-on-primary)',
+                      background: sauvegarde.nom === 'encours' || bloque ? 'var(--app-surface-2)' : 'var(--app-grad)',
+                      color: sauvegarde.nom === 'encours' || bloque ? 'var(--app-text-dim)' : 'var(--app-on-primary)',
                       fontSize: 'var(--app-text-sm)', fontWeight: 700, cursor: 'pointer',
                     }}
                   >

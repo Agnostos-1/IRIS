@@ -186,6 +186,17 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 - Événements antérieurs à la règle : figés au premier affichage s'ils sont en phase 5 ;
   en phase 6 ou 7 sans version figée, recalculés à l'affichage, avec un avertissement.
 
+## Quorum (depuis le 31/12/2026)
+
+- Nombre minimum de personnes disponibles (sûr ou peut-être, réponse envoyée) à une
+  même date pour que cette date puisse être retenue. Il ne joue que si l'option est
+  cochée **et** qu'une date limite de réponse est fixée (`lib/iris/quorum.ts`).
+- La route `close-phase` refuse la clôture (409) sous le quorum, même avec `force`.
+  Rien n'est automatique à l'échéance : l'organisateur repousse la date limite, baisse
+  le quorum dans les réglages ou annule. Une annulation automatique reste à décider.
+- Réglable à la création et dans les réglages, appli et site. Avant cette date, le site
+  enregistrait le quorum sans que rien ne le lise.
+
 ## Repères techniques utiles
 
 - **Accès à un événement** (depuis le 22/12/2026) : les routes lisent la base avec le
@@ -198,6 +209,10 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   passer par `ajouterExtraEmail` (`lib/invitation.ts`), jamais par lecture puis
   réécriture de la liste : des jonctions simultanées (QR code) effaçaient des adresses,
   donc des accès.
+- **Groupes d'un événement** (depuis le 31/12/2026) : `POST /api/events` n'accepte que
+  les groupes possédés ou dont on est membre actif, et ceux de l'événement dupliqué ;
+  les conviés sont limités aux membres de ces groupes. À la clôture, on ne rattache des
+  personnes qu'à un groupe qu'on possède.
 - Moteur réel : `lib/iris/pareto-engine.ts` (scoring 5 facteurs + Rᵢ + filtre Pareto),
   `lib/iris/scenario-engine.ts` (génération combinatoire), `lib/iris/condorcet.ts` (vote).
   Bien distincts de l'ancien `lib/algorithm/*` (prototype v5, supprimé lors de la diffusion).

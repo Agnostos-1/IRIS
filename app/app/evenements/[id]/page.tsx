@@ -20,6 +20,7 @@ import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { euros } from '../../_components/Journee'
 import { DERNIERE_PHASE, phaseDe } from '../../_lib/phases'
 import { PHASE_FILTRE } from '../../_lib/filtre'
+import { disponiblesParDate, quorumActif } from '@/lib/iris/quorum'
 import { PHASE_VOTE } from '../../_lib/vote'
 import { PHASE_TERMINE } from '../../_lib/resultats'
 import { PHASE_SCENARIOS } from '../../_lib/scenarios'
@@ -40,6 +41,7 @@ type Evenement = {
   inviteCode: string | null
   createdBy: string
   openInvite: boolean
+  quorum: number | null
   autoReminder: boolean
   revealAfterSubmit: boolean
   /** L'organisateur paie pour tout le groupe (mode choisi à la création). */
@@ -57,6 +59,7 @@ type Disponibilite = {
   userId: string
   displayName: string
   submitted: boolean
+  statuses?: Record<string, string>
 }
 
 type Etat =
@@ -180,6 +183,7 @@ function Contenu({
   const jeParticipe = (evenement.myParticipation ?? 'participant') === 'participant'
   const dispoOuvertes = evenement.phase < PHASE_DISPONIBILITES_CLOSES
   const actif = !evenement.cancelledAt
+  const quorum = quorumActif(evenement)
 
   // Le lien d'invitation se place selon le moment : en tête juste après la
   // création, sous les actions tant qu'on peut encore répondre, en fin de page
@@ -408,6 +412,9 @@ function Contenu({
               {evenement.deadline && (
                 <Ligne cle="Échéance" valeur={formaterDate(evenement.deadline)} />
               )}
+              {quorum !== null && (
+                <Ligne cle="Quorum" valeur={`${quorum} personnes à une même date`} />
+              )}
               {budgetMedian !== null && (
                 <Ligne cle="Budget médian du groupe" valeur={`${budgetMedian} €`} />
               )}
@@ -437,6 +444,8 @@ function Contenu({
                     endTime: d.endTime ?? '18:00',
                   })
               .filter(c => c.date)}
+            quorum={quorum}
+            disponibles={disponiblesParDate(disponibilites)}
             onAvance={onRecharger}
           />
         )}
@@ -454,6 +463,7 @@ function Contenu({
               openInvite:        evenement.openInvite,
               budgetGlobal:      evenement.budgetGlobal,
               budgetOverrunPct:  evenement.budgetOverrunPct ?? 0,
+              quorum:            evenement.quorum,
             }}
             onEnregistre={reglages => onEvenementChange({ ...evenement, ...reglages })}
             onAnnule={() => onEvenementChange({ ...evenement, cancelledAt: new Date().toISOString() })}

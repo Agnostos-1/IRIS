@@ -11,6 +11,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/browser'
 import Image from 'next/image'
+import { QUORUM_MAX, QUORUM_MIN, disponiblesParDate, quorumActif } from '@/lib/iris/quorum'
 import Link from 'next/link'
 import InviteLinkBox from '@/components/InviteLinkBox'
 import AddressAutocomplete from '@/components/AddressAutocomplete'
@@ -140,6 +141,7 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
   const [budgetGlobalInput,  setBudgetGlobalInput]  = useState('')
   const [budgetOverrunInput, setBudgetOverrunInput] = useState('0')
   const [openInviteEdit,     setOpenInviteEdit]     = useState(false)
+  const [quorumInput,        setQuorumInput]        = useState('')
   const [savingEdit,    setSavingEdit]    = useState(false)
 
   // Invitation ouverte
@@ -200,6 +202,7 @@ export default function EventPage({ params }: { params: Promise<{ id: string }> 
     setBudgetGlobalInput(data.event.budgetGlobal != null ? String(data.event.budgetGlobal) : '')
     setBudgetOverrunInput(String(Math.round((data.event.budgetOverrunPct ?? 0) * 100)))
     setOpenInviteEdit(data.event.openInvite ?? false)
+    setQuorumInput(data.event.quorum && data.event.deadline ? String(data.event.quorum) : '')
 
     const mine = data.availabilities.find((a: Availability) => a.userId === user.id)
     if (mine) {
@@ -342,7 +345,12 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
   return { score, ok, cond, no }
 }
 
-  const bestDate = dates.reduce<DateSlot | null>((best, d) => {
+  // Seules les dates qui atteignent le quorum, s'il y en a un, peuvent être retenues.
+  const quorum = quorumActif(event)
+  const disponibles = disponiblesParDate(availabilities)
+  const datesPossibles = dates.filter(d => quorum === null || (disponibles[d.date] ?? 0) >= quorum)
+
+  const bestDate = datesPossibles.reduce<DateSlot | null>((best, d) => {
     if (!best) return d
     return dateScore(d.date).score > dateScore(best.date).score ? d : best
   }, null)
@@ -377,7 +385,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
   // Sauvegarde paramètres organisateur
   async function handleSaveEdit() {
     setSavingEdit(true)
-    await fetch(`/api/events/${eventId}`, {
+    const res = await fetch(`/api/events/${eventId}`, {
       method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -388,9 +396,15 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
 		budgetGlobal:       event!.budgetGlobal != null && budgetGlobalInput ? Number(budgetGlobalInput) : event!.budgetGlobal,
         budgetOverrunPct:   event!.budgetGlobal != null ? (Number(budgetOverrunInput) || 0) / 100 : undefined,
         openInvite:         openInviteEdit,
+        quorum:             quorumInput && deadlineInput ? Number(quorumInput) : null,
       }),
     })
     setSavingEdit(false)
+    if (!res.ok) {
+      const { error } = await res.json().catch(() => ({ error: null }))
+      alert(error ?? 'Erreur lors de l\'enregistrement.')
+      return
+    }
     setEditMode(false)
     await loadAll()
   }
@@ -484,6 +498,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
 	}
 
   const respondedCount = availabilities.filter(a => a.submitted).length
+  const peutCloturer = respondedCount > 0 && bestDate !== null
   const medianBudget = serverMedianBudget
   const totalCount     = availabilities.length
   const canSeeTable    = !revealAfter || hasSubmitted || isOrganizer
@@ -827,6 +842,7 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                 }}/>
               </div>
               <p style={{ fontSize: 10, color: '#94A3B8', margin: '4px 0 0' }}>
+                {quorum !== null && `Quorum : ${quorum} personnes disponibles à une même date. `}
                 Temps écoulé avant la deadline de réponse : {Math.round(deadlinePct)}% — clôture toujours manuelle par l'organisateur.
               </p>
             </div>
@@ -1468,6 +1484,23 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                       />
                     </div>
 
+                    {/* Quorum — sans effet sans date limite */}
+                    <div style={{ marginBottom: 12 }}>
+                      <label style={{
+                        fontSize: 12, fontWeight: 600, color: '#374151',
+                        display: 'flex', alignItems: 'center', marginBottom: 5,
+                      }}>
+                        Quorum (vide = aucun)
+                        <Tooltip text="Nombre minimum de personnes disponibles (sûr ou peut-être) à une même date. Tant qu'aucune date ne l'atteint, tu ne peux pas clôturer les disponibilités. Demande une date limite de réponse." />
+                      </label>
+                      <input type="number" min={QUORUM_MIN} max={QUORUM_MAX}
+                        value={deadlineInput ? quorumInput : ''} disabled={!deadlineInput}
+                        placeholder={deadlineInput ? '' : 'Fixe d\'abord une date limite'}
+                        onChange={e => setQuorumInput(e.target.value)}
+                        style={{ ...inputStyle, width: '100%', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
                     {/* Rappel auto */}
                     <div style={{
                       display: 'flex', alignItems: 'center', gap: 10,
@@ -1585,20 +1618,26 @@ function dateScore(date: string): { score: number; ok: number; cond: number; no:
                     et ouvrir officiellement la phase Activités.
                   </p>
                   <button onClick={handleClose}
-                    disabled={respondedCount === 0}
+                    disabled={!peutCloturer}
                     style={{
                       width: '100%', padding: '11px', borderRadius: 10, border: 'none',
-                      background: respondedCount > 0
+                      background: peutCloturer
                         ? 'linear-gradient(135deg, #0F766E, #0369A1)' : '#E2E8F0',
-                      color: respondedCount > 0 ? 'white' : '#94A3B8',
+                      color: peutCloturer ? 'white' : '#94A3B8',
                       fontSize: 13, fontWeight: 700,
-                      cursor: respondedCount > 0 ? 'pointer' : 'default',
+                      cursor: peutCloturer ? 'pointer' : 'default',
                     }}>
                     Clôturer les disponibilités et choisir la date →
                   </button>
                   {respondedCount === 0 && (
                     <p style={{ fontSize: 11, color: '#94A3B8', textAlign: 'center', marginTop: 5 }}>
                       En attente d'au moins une réponse.
+                    </p>
+                  )}
+                  {respondedCount > 0 && !peutCloturer && (
+                    <p style={{ fontSize: 11, color: '#B45309', textAlign: 'center', marginTop: 5, lineHeight: 1.5 }}>
+                      {`Aucune date n’atteint le quorum de ${quorum} personnes. `}Attends d&apos;autres réponses,
+                      repousse la date limite, baisse le quorum ou annule l&apos;événement.
                     </p>
                   )}
                 </div>

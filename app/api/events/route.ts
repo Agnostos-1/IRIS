@@ -10,7 +10,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { sendEventInviteEmail } from '@/lib/email/send'
 import { cheminInvitation } from '@/lib/invitation'
-import { refusAcces } from '@/lib/iris/acces-evenement'
+import { groupesDe, refusAcces } from '@/lib/iris/acces-evenement'
+import { groupesOuJOrganise } from '@/lib/groupes'
+import { QUORUM_MAX, QUORUM_MIN, echeanceValide, quorumValide } from '@/lib/iris/quorum'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -22,17 +24,51 @@ export async function POST(request: Request) {
   const {
     name, description, groupIds, location, locationMode,
     extraEmails, openInvite, proposedDates, quorum, budgetGlobal, budgetOverrunPct, budgetVisible,
-    invitedMemberIds, sourceEventId,
+    invitedMemberIds: conviesDemandes, sourceEventId, deadline,
   } = await request.json()
 
   if (!name?.trim())       return NextResponse.json({ error: 'Nom requis' }, { status: 400 })
-  if (!groupIds?.length)   return NextResponse.json({ error: 'Au moins un groupe requis' }, { status: 400 })
+  if (!Array.isArray(groupIds) || !groupIds.length)   return NextResponse.json({ error: 'Au moins un groupe requis' }, { status: 400 })
   if (!proposedDates?.length) return NextResponse.json({ error: 'Au moins une date requise' }, { status: 400 })
 
+  if (deadline && !echeanceValide(deadline)) return NextResponse.json({ error: 'Date limite de réponse invalide.' }, { status: 400 })
+  if (quorum != null) {
+    if (!quorumValide(quorum)) return NextResponse.json({ error: `Le quorum doit être compris entre ${QUORUM_MIN} et ${QUORUM_MAX} personnes.` }, { status: 400 })
+    if (!deadline) return NextResponse.json({ error: 'Le quorum demande une date limite de réponse.' }, { status: 400 })
+  }
+
   // Dupliquer copie les activités de la source : il faut pouvoir la lire.
+  let groupesSource: string[] = []
   if (sourceEventId) {
     const refus = await refusAcces(adminSupabase, sourceEventId, user)
     if (refus) return refus
+    const { data: source } = await adminSupabase
+      .from('events').select('group_id, group_ids').eq('id', sourceEventId).single()
+    if (source) groupesSource = groupesDe(source)
+  }
+
+  // Créer un événement convie les membres des groupes et leur écrit : seulement
+  // les groupes où j'organise, ou ceux de l'événement que je duplique (le site
+  // les reprend tous, même ceux dont je ne fais pas partie).
+  let miens: Set<string>
+  try {
+    miens = await groupesOuJOrganise(adminSupabase, groupIds, user.id)
+  } catch (e) {
+    console.error('POST /api/events — groupes illisibles :', e)
+    return NextResponse.json({ error: 'Vérification des groupes impossible. Réessaie.' }, { status: 500 })
+  }
+  if (groupIds.some((g: unknown) => typeof g !== 'string' || !(miens.has(g) || groupesSource.includes(g)))) {
+    return NextResponse.json({ error: 'Un des groupes choisis est introuvable.' }, { status: 404 })
+  }
+
+  // Même chose pour la liste des conviés : des membres de ces groupes, et moi.
+  let invitedMemberIds: string[] | null = null
+  if (Array.isArray(conviesDemandes)) {
+    const { data: membres, error: erreurMembres } = await adminSupabase
+      .from('group_members').select('user_id').in('group_id', groupIds)
+    if (erreurMembres) return NextResponse.json({ error: erreurMembres.message }, { status: 500 })
+    const possibles = new Set((membres ?? []).map((m: { user_id: string }) => m.user_id))
+    invitedMemberIds = [...new Set([user.id, ...conviesDemandes.filter((id: string) => possibles.has(id))])]
   }
 
   const primaryGroupId = groupIds[0]
@@ -50,11 +86,14 @@ export async function POST(request: Request) {
       open_invite:    openInvite || false,
       phase:          2,
       proposed_dates: proposedDates,
-      quorum:         quorum || null,
+      quorum:         quorum ?? null,
+      deadline:       deadline || null,
+      // Rappel à J-2, actif par défaut comme l'annoncent les réglages.
+      ...(deadline ? { auto_reminder: true } : {}),
       budget_global:      typeof budgetGlobal === 'number' && Number.isFinite(budgetGlobal) && budgetGlobal > 0 ? budgetGlobal : null,
       budget_overrun_pct: typeof budgetOverrunPct === 'number' ? Math.min(1, Math.max(0, budgetOverrunPct)) : 0,
       budget_visible:     budgetVisible !== false,
-      invited_member_ids: invitedMemberIds ?? null,
+      invited_member_ids: invitedMemberIds,
       created_by:     user.id,
     })
     .select('id, invite_code')

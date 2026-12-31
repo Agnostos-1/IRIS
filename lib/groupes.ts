@@ -94,6 +94,20 @@ export async function mesGroupes(admin: SupabaseClient, userId: string): Promise
   }))
 }
 
+/**
+ * Parmi ces groupes, ceux avec lesquels je peux organiser : je les possède ou
+ * j'en suis membre actif. Être seulement invité ne suffit pas.
+ */
+export async function groupesOuJOrganise(admin: SupabaseClient, groupIds: string[], userId: string): Promise<Set<string>> {
+  const [possedes, adhesions] = await Promise.all([
+    admin.from('groups').select('id').eq('owner_id', userId).in('id', groupIds),
+    admin.from('group_members').select('group_id').eq('user_id', userId).eq('status', 'active').in('group_id', groupIds),
+  ])
+  const erreur = possedes.error ?? adhesions.error
+  if (erreur) throw new Error(erreur.message)
+  return new Set([...(possedes.data ?? []).map(g => g.id), ...(adhesions.data ?? []).map(a => a.group_id)])
+}
+
 /** Personne d'un groupe, telle qu'on la choisit à la création d'un événement. */
 export interface PersonneDuGroupe {
   id: string

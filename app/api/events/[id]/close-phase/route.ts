@@ -7,6 +7,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { quorumActif } from '@/lib/iris/quorum'
 import { NextResponse } from 'next/server'
 
 export async function POST(
@@ -27,13 +28,32 @@ export async function POST(
   // Vérifie que l'appelant est bien l'organisateur
   const { data: ev } = await adminSupabase
     .from('events')
-    .select('created_by, phase, group_id, group_ids, invited_member_ids, extra_emails')
+    .select('created_by, phase, group_id, group_ids, invited_member_ids, extra_emails, quorum, deadline')
     .eq('id', id)
     .single()
 
   if (!ev) return NextResponse.json({ error: 'Introuvable' }, { status: 404 })
   if (ev.created_by !== user.id) return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
   if (ev.phase !== 2) return NextResponse.json({ error: 'Phase incorrecte' }, { status: 400 })
+
+  // Quorum (lib/iris/quorum.ts) : un vrai blocage, que « force » ne lève pas.
+  const quorum = quorumActif(ev)
+  if (quorum !== null) {
+    const { data: disponibles, error: erreurQuorum } = await adminSupabase
+      .from('availabilities')
+      .select('user_id')
+      .eq('event_id', id)
+      .eq('date', selectedDate?.date ?? '')
+      .eq('submitted', true)
+      .in('status', ['ok', 'cond'])
+    if (erreurQuorum) return NextResponse.json({ error: erreurQuorum.message }, { status: 500 })
+    const nombre = new Set((disponibles ?? []).map(r => r.user_id)).size
+    if (nombre < quorum) {
+      return NextResponse.json({
+        error: `Quorum non atteint à cette date : ${nombre} disponible${nombre > 1 ? 's' : ''} sur ${quorum} demandés. Repousse la date limite, baisse le quorum dans les réglages, ou annule l’événement.`,
+      }, { status: 409 })
+    }
+  }
 
   const groupIds: string[] = ev.group_ids?.length ? ev.group_ids : (ev.group_id ? [ev.group_id] : [])
   const { data: members } = groupIds.length > 0
@@ -125,7 +145,11 @@ export async function POST(
         group_id: targetGroupId, user_id: user.id, status: 'active', joined_at: new Date().toISOString(),
       })
     } else {
-      targetGroupId = groupAction.groupId
+      // On n'ajoute des membres qu'à un groupe qu'on possède, comme proposé plus haut.
+      const { data: groupe } = await adminSupabase
+        .from('groups').select('id').eq('id', groupAction.groupId).eq('owner_id', user.id).maybeSingle()
+      if (!groupe) return NextResponse.json({ error: 'Ce groupe est introuvable, ou tu n’en es pas propriétaire.' }, { status: 404 })
+      targetGroupId = groupe.id
     }
 
     const newMemberRows = extraIds.map(uid => ({

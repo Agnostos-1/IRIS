@@ -98,10 +98,8 @@ création, reprise d'un événement passé (voir « Fait depuis l'inventaire »)
 - **Personnes hors groupe, par email** : pas de saisie d'adresses dans l'appli
   (décidé le 31/12/2026). On mise sur le lien d'invitation, et le QR code en
   complément.
-- **Quorum** : pas repris. Le site l'enregistre (`events.quorum`) et promet
-  « participants minimum pour valider une date », mais aucune page ni aucun
-  calcul ne le lit. À retirer du site, ou à faire vraiment appliquer à la
-  clôture des disponibilités.
+
+Quorum : fait des deux côtés le 31/12/2026 (voir CLAUDE.md, « Quorum »).
 
 ### Invitation à un événement
 

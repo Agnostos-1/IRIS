@@ -221,6 +221,7 @@ function NewEventPageContent() {
   const [extraEmails,  setExtraEmails]  = useState<string[]>([])
   const [quorumEnabled, setQuorumEnabled] = useState(false)
   const [quorum,        setQuorum]        = useState(4)
+  const [deadline,      setDeadline]      = useState('')
   const [budgetEnabled, setBudgetEnabled] = useState(false)
   const [budgetInput,   setBudgetInput]   = useState('')
   const [budgetOverrunPct, setBudgetOverrunPct] = useState('0')
@@ -392,6 +393,11 @@ function NewEventPageContent() {
 	  if (!name.trim() || !dates.length) return
 	  setErrorMsg('')
 
+	  if (quorumEnabled && !deadline) {
+		setErrorMsg('Le quorum demande une date limite de réponse.')
+		return
+	  }
+
 	  const hasGroups = selectedGroups.size > 0
 	  const hasExtras = extraEmails.length > 0
 	  const enoughPax = extraEmails.length >= 2
@@ -481,6 +487,7 @@ function NewEventPageContent() {
           window:    windowMinutes(d.startTime, d.endTime),
         })),
         quorum:       quorumEnabled ? quorum : null,
+        deadline:     quorumEnabled ? deadline : null,
         budgetGlobal: budget && budget > 0 ? budget : null,
         budgetOverrunPct: budget && budget > 0 ? (Number(budgetOverrunPct) || 0) / 100 : null,
         budgetVisible:    budget && budget > 0 ? budgetVisible : null,
@@ -993,7 +1000,7 @@ function NewEventPageContent() {
                   <span style={{ fontSize: 13, fontWeight: 600, color: '#1E293B' }}>
                     Quorum minimum
                   </span>
-                  <Tooltip text="Nombre minimum de participants requis pour valider une date. Désactivé = toute date avec ≥ 1 participant est éligible." />
+                  <Tooltip text="Nombre minimum de personnes disponibles (sûr ou peut-être) à une même date. Tant qu'aucune date ne l'atteint, tu ne peux pas clôturer les disponibilités. Demande une date limite de réponse." />
                 </div>
                 <p style={{ fontSize: 12, color: '#94A3B8', margin: 0 }}>
                   Participants minimum pour valider une date.
@@ -1010,6 +1017,16 @@ function NewEventPageContent() {
                       {quorum}
                     </span>
                   </div>
+                )}
+                {quorumEnabled && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12, color: '#64748B' }}>
+                    Date limite de réponse
+                    <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      max={dates.map(d => d.date).sort()[0]}
+                      style={{ ...inputStyle, width: 'auto', padding: '6px 10px', fontSize: 13 }}
+                    />
+                  </label>
                 )}
               </div>
               <Toggle value={quorumEnabled} onChange={setQuorumEnabled}/>
@@ -1102,7 +1119,6 @@ function NewEventPageContent() {
                     fontSize: 12, color: '#713F12',
                   }}>
                     ⚠️ N'importe quel participant pourra agrandir la liste des invités.
-                    La validation du quorum se fera à la phase suivante.
                   </div>
                 )}
               </div>

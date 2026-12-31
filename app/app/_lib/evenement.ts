@@ -120,6 +120,7 @@ export type ModeleEvenement = {
   budgetGlobal: number | null
   budgetOverrunPct: number | null
   budgetVisible: boolean | null
+  quorum: number | null
   activityCount: number
 }
 
@@ -134,8 +135,7 @@ export async function chargerModele(id: string): Promise<ModeleEvenement> {
  * Crée un événement et renvoie son identifiant.
  *
  * La route n'exige que trois choses : un nom, au moins un groupe et au moins
- * une date. Tout le reste est facultatif. Le quorum du site n'est pas repris :
- * il est enregistré, mais rien ne s'en sert.
+ * une date. Tout le reste est facultatif.
  */
 export async function creerEvenement(params: {
   nom: string
@@ -151,6 +151,10 @@ export async function creerEvenement(params: {
    * Null : tous les membres des groupes, y compris ceux qui les rejoindront.
    */
   personnesConviees?: string[] | null
+  /** Date limite de réponse, AAAA-MM-JJ. */
+  echeance?: string | null
+  /** Demande une date limite (lib/iris/quorum.ts). */
+  quorum?: number | null
   /** Événement repris : ses activités sont copiées dans le nouveau. */
   sourceId?: string | null
   /**
@@ -175,6 +179,8 @@ export async function creerEvenement(params: {
       openInvite:       params.invitationOuverte ?? false,
       invitedMemberIds: params.personnesConviees ?? null,
       sourceEventId:    params.sourceId ?? null,
+      deadline:         params.echeance ?? null,
+      quorum:           params.quorum ?? null,
       budgetGlobal:     params.budgetGlobal?.montant ?? null,
       budgetOverrunPct: params.budgetGlobal?.depassement ?? 0,
       budgetVisible:    params.budgetGlobal?.visible ?? true,
@@ -194,6 +200,9 @@ export async function creerEvenement(params: {
   }
   return donnees.id as string
 }
+
+/** Valeur proposée quand on active le quorum, comme sur le site. */
+export const QUORUM_DEFAUT = 4
 
 /** Nombre maximal de dates proposées, comme sur le web. */
 export const MAX_CRENEAUX = 5

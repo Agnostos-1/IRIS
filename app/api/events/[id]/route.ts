@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { QUORUM_MAX, QUORUM_MIN, echeanceValide, quorumValide } from '@/lib/iris/quorum'
 import { dateRetenueDe, participation } from '@/lib/iris/participation'
 
 export async function GET(
@@ -253,7 +254,15 @@ export async function PATCH(
     return NextResponse.json({ ok: true })
   }
 
-  const { deadline, autoReminder, revealAfterSubmit, description, budgetGlobal, budgetOverrunPct, openInvite } = body
+  const { deadline, autoReminder, revealAfterSubmit, description, budgetGlobal, budgetOverrunPct, openInvite, quorum } = body
+
+  if (deadline && !echeanceValide(deadline)) {
+    return NextResponse.json({ error: 'Date limite de réponse invalide.' }, { status: 400 })
+  }
+  if (quorum != null) {
+    if (!quorumValide(quorum)) return NextResponse.json({ error: `Le quorum doit être compris entre ${QUORUM_MIN} et ${QUORUM_MAX} personnes.` }, { status: 400 })
+    if (!deadline) return NextResponse.json({ error: 'Le quorum demande une date limite de réponse.' }, { status: 400 })
+  }
 
   if (budgetGlobal !== undefined || budgetOverrunPct !== undefined) {
     const { data: actuel } = await adminSupabase
@@ -288,6 +297,7 @@ export async function PATCH(
   if (budgetGlobal !== undefined) updatePayload.budget_global = budgetGlobal
   if (budgetOverrunPct !== undefined) updatePayload.budget_overrun_pct = budgetOverrunPct
   if (openInvite !== undefined) updatePayload.open_invite = openInvite
+  if (quorum !== undefined) updatePayload.quorum = quorum
 
   const { error } = await adminSupabase
     .from('events')

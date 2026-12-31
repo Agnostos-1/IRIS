@@ -14,6 +14,8 @@ export type ReglagesEvenement = {
   openInvite: boolean
   budgetGlobal: number | null
   budgetOverrunPct: number
+  /** Sans effet tant qu'aucune échéance n'est fixée (lib/iris/quorum.ts). */
+  quorum: number | null
 }
 
 /**
@@ -42,6 +44,7 @@ export async function enregistrerReglages(
       openInvite:        reglages.openInvite,
       budgetGlobal:      reglages.budgetGlobal,
       budgetOverrunPct:  reglages.budgetOverrunPct,
+      quorum:            reglages.quorum,
     }),
   })
 

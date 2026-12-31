@@ -11,8 +11,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../_components/Ecran'
+import { QUORUM_MAX, QUORUM_MIN, quorumValide } from '@/lib/iris/quorum'
 import {
-  HEURE_DEBUT_DEFAUT, HEURE_FIN_DEFAUT, MAX_CRENEAUX, MODES_LIEU,
+  HEURE_DEBUT_DEFAUT, HEURE_FIN_DEFAUT, MAX_CRENEAUX, MODES_LIEU, QUORUM_DEFAUT,
   aujourdhui, creerEvenement, creerGroupe,
   chargerModele, chercherEvenements, fenetreMinutes, formaterLibelleDate, listerGroupes, personnesDe,
   type Creneau, type EvenementAReprendre, type Groupe, type ModeLieu, type Personne,
@@ -46,6 +47,9 @@ export default function NouvelEvenementApp() {
   const [depassement, setDepassement] = useState('0')
   const [budgetVisible, setBudgetVisible] = useState(true)
   const [invitationOuverte, setInvitationOuverte] = useState(false)
+  const [echeance, setEcheance] = useState('')
+  // Ne compte qu'avec une date limite ; 0 : champ vidé, à compléter.
+  const [quorum, setQuorum] = useState<number | null>(null)
   // Personnes écartées de cet événement ; vide, tous les membres sont conviés.
   const [exclus, setExclus] = useState<string[]>([])
   const [reprise, setReprise] = useState<Reprise | null>(null)
@@ -90,7 +94,8 @@ export default function NouvelEvenementApp() {
     groupeIds.length > 0 &&
     creneaux.length > 0 &&
     creneaux.every(c => fenetreMinutes(c.startTime, c.endTime) > 0) &&
-    (!jePaieTout || Number(montantBudget) > 0)
+    (!jePaieTout || Number(montantBudget) > 0) &&
+    (!echeance || quorum === null || quorumValide(quorum))
 
   const personnes = etat.nom === 'pret' ? personnesDe(etat.groupes, groupeIds) : []
 
@@ -107,6 +112,9 @@ export default function NouvelEvenementApp() {
     setModeLieu(modele.locationMode ?? 'zone')
     setLieu(modele.location ?? '')
     setInvitationOuverte(modele.openInvite ?? false)
+    // La date limite de l'ancien n'a plus de sens : le quorum attend la nouvelle.
+    setEcheance('')
+    setQuorum(modele.quorum)
     setJePaieTout(modele.budgetGlobal != null)
     setMontantBudget(modele.budgetGlobal != null ? String(modele.budgetGlobal) : '')
     setDepassement(String(Math.round((modele.budgetOverrunPct ?? 0) * 100)))
@@ -129,6 +137,8 @@ export default function NouvelEvenementApp() {
         personnesConviees: conviees.length < personnes.length
           ? [etat.moi, ...conviees.map(p => p.id)]
           : null,
+        echeance: echeance || null,
+        quorum: echeance ? quorum : null,
         sourceId: reprise?.id ?? null,
         budgetGlobal: jePaieTout
           ? {
@@ -361,6 +371,52 @@ export default function NouvelEvenementApp() {
                 ))}
               </div>
             )}
+          </Bloc>
+
+          <Bloc titre="Date limite de réponse, facultative">
+            <input
+              type="date"
+              aria-label="Date limite de réponse"
+              value={echeance}
+              min={aujourdhui()}
+              max={creneaux[0]?.date}
+              onChange={e => { setEnvoi({ nom: 'repos' }); setEcheance(e.target.value) }}
+              style={champStyle}
+            />
+            <Note>
+              Ceux qui n&apos;ont pas répondu reçoivent un rappel deux jours avant.
+              C&apos;est toi qui clôtures les disponibilités.
+            </Note>
+
+            <button
+              type="button"
+              aria-pressed={Boolean(echeance) && quorum !== null}
+              disabled={!echeance}
+              onClick={() => { setEnvoi({ nom: 'repos' }); setQuorum(q => q === null ? QUORUM_DEFAUT : null) }}
+              style={{
+                ...ligneACocher, marginTop: 'var(--app-space-3)',
+                opacity: echeance ? 1 : 0.5, cursor: echeance ? 'pointer' : 'default',
+              }}
+            >
+              <Coche actif={Boolean(echeance) && quorum !== null} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 'var(--app-text-sm)', color: 'var(--app-text)' }}>
+                Exiger un quorum
+              </span>
+            </button>
+            {echeance && quorum !== null && (
+              <input
+                type="number" inputMode="numeric" min={QUORUM_MIN} max={QUORUM_MAX}
+                aria-label="Nombre minimum de personnes disponibles"
+                value={quorum || ''}
+                onChange={e => { setEnvoi({ nom: 'repos' }); setQuorum(Number(e.target.value) || 0) }}
+                style={{ ...champStyle, marginTop: 'var(--app-space-2)' }}
+              />
+            )}
+            <Note>
+              {!echeance
+                ? 'Le quorum demande une date limite.'
+                : `Nombre minimum de personnes disponibles à une même date, toi compris (de ${QUORUM_MIN} à ${QUORUM_MAX}). Une date qui ne l\u2019atteint pas ne pourra pas être retenue.`}
+            </Note>
           </Bloc>
 
           <Bloc titre="Localisation, facultative">

@@ -34,18 +34,23 @@ type Etape =
  * la phase Disponibilités : seul le site pouvait le faire avancer.
  */
 export default function ClotureDePhase({
-  evenementId, phase, creneaux, onAvance,
+  evenementId, phase, creneaux, quorum, disponibles, onAvance,
 }: {
   evenementId: string
   phase: number
   creneaux: Creneau[]
+  /** Quorum à atteindre, ou null (lib/iris/quorum.ts). */
+  quorum: number | null
+  /** Personnes disponibles, par date. */
+  disponibles: Record<string, number>
   onAvance: () => void
 }) {
   const [etape, setEtape] = useState<Etape>({ nom: 'repos' })
   const [choisi, setChoisi] = useState<string>('')
   const [confirmeActivites, setConfirmeActivites] = useState(false)
 
-  const creneau = creneaux.find(c => c.date === choisi) ?? null
+  const atteint = (date: string) => quorum === null || (disponibles[date] ?? 0) >= quorum
+  const creneau = creneaux.find(c => c.date === choisi && atteint(c.date)) ?? null
 
   // Après un succès, l'état revient au repos AVANT de recharger l'événement.
   // Sans cela, « encours » survivait au changement de phase, et la carte
@@ -97,7 +102,19 @@ export default function ClotureDePhase({
         }}>
           Choisis la date retenue. Elle sera verrouillée, et l&apos;événement
           passera à la proposition d&apos;activités.
+          {quorum !== null && ` Quorum\u00a0: ${quorum} personnes disponibles à cette date.`}
         </p>
+
+        {quorum !== null && !creneaux.some(c => atteint(c.date)) && (
+          <p style={{
+            fontSize: 'var(--app-text-sm)', color: 'var(--app-warning)',
+            margin: '0 0 var(--app-space-3)', lineHeight: 1.5,
+          }}>
+            Aucune date n&apos;atteint encore le quorum. Tu peux attendre d&apos;autres
+            réponses, ou, dans les réglages plus bas, repousser l&apos;échéance,
+            baisser le quorum ou annuler l&apos;événement.
+          </p>
+        )}
 
         {etape.nom === 'rattachement' ? (
           <Rattachement
@@ -137,6 +154,7 @@ export default function ClotureDePhase({
                     key={c.date}
                     type="button"
                     aria-pressed={actif}
+                    disabled={!atteint(c.date)}
                     onClick={() => { setChoisi(c.date); setEtape({ nom: 'repos' }) }}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -147,10 +165,18 @@ export default function ClotureDePhase({
                       background: actif ? 'rgba(139, 92, 246, 0.14)' : 'transparent',
                       color: actif ? 'var(--app-text)' : 'var(--app-text-muted)',
                       fontSize: 'var(--app-text-sm)', fontWeight: actif ? 700 : 500,
-                      cursor: 'pointer', minWidth: 0,
+                      cursor: atteint(c.date) ? 'pointer' : 'default', minWidth: 0,
+                      opacity: atteint(c.date) ? 1 : 0.55,
                     }}
                   >
-                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{c.label}</span>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      {c.label}
+                      {quorum !== null && (
+                        <span style={{ display: 'block', fontSize: 'var(--app-text-xs)', fontWeight: 500, color: 'var(--app-text-dim)' }}>
+                          {`${disponibles[c.date] ?? 0} disponible${(disponibles[c.date] ?? 0) > 1 ? 's' : ''} sur ${quorum}`}
+                        </span>
+                      )}
+                    </span>
                     <span style={{ flexShrink: 0, fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)' }}>
                       {c.startTime} – {c.endTime}
                     </span>
