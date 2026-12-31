@@ -110,15 +110,16 @@ Quorum : fait des deux côtés le 31/12/2026 (voir CLAUDE.md, « Quorum »).
 
 ### Activités
 
-- Modifier une activité proposée : l'appli permet seulement d'ajouter et de
-  supprimer.
+- Modifier une activité proposée : fait dans l'appli le 31/12/2026. Reste au
+  site seul la coupure entre deux services (`break_start`, `break_end`), que
+  l'appli affiche et conserve. Ajout, modification et retrait suivent les mêmes
+  règles (`lib/iris/activites.ts`) : rien ne change une fois la liste validée,
+  et il faut participer pour proposer ou modifier.
 - Ajuster ses goûts pour cet événement seulement (`pref_overrides`) et lever
   une de ses contraintes pour une activité précise (`constraint_overrides`).
 - Ensuite, proposition de reporter ces ajustements dans le profil
   (`/api/events/[id]/pref-sync-check`) : sans objet tant que l'appli ne
   permet pas les ajustements.
-- Suggestions de sous-types existants (catalogue partagé,
-  `/api/activity-subtypes`) quand on propose une activité.
 
 ### Page de l'événement
 

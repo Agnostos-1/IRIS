@@ -9,9 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
-import { dateRetenueDe, participation, PHASE_DISPONIBILITES_CLOSES } from '@/lib/iris/participation'
-
-const PHASE_ACTIVITES = 3
+import { dateRetenueDe, participation } from '@/lib/iris/participation'
+import { enregistrerSousType, refusListeActivites } from '@/lib/iris/activites'
 
 // ─── GET /api/events/[id]/activities ─────────────────────────────────────────
 // Retourne :
@@ -266,29 +265,10 @@ export async function POST(
 
   const typeParent: string | null = body.type_parent?.trim() || null
 
-  // Plus de proposition une fois la liste validée (les scores deviennent alors
-  // visibles), ni de la part de qui ne participe plus après la clôture des
-  // disponibilités. Rien ne l'empêchait : n'importe quel compte pouvait
-  // ajouter une activité à n'importe quel événement, à n'importe quelle phase.
-  const { data: evenement } = await adminSupabase
-    .from('events').select('phase, created_by, selected_date').eq('id', eventId).single()
-  if (!evenement) return NextResponse.json({ error: 'Événement introuvable' }, { status: 404 })
-  if (evenement.phase > PHASE_ACTIVITES) {
-    return NextResponse.json({ error: 'La liste des activités est close.' }, { status: 409 })
-  }
-  if (evenement.phase >= PHASE_DISPONIBILITES_CLOSES) {
-    const { data: mesLignes } = await adminSupabase
-      .from('availabilities').select('date, status').eq('event_id', eventId).eq('user_id', user.id)
-    const statut = participation({
-      phase: evenement.phase,
-      organisateur: evenement.created_by === user.id,
-      dateRetenue: dateRetenueDe(evenement.selected_date),
-      lignes: mesLignes ?? [],
-    })
-    if (statut !== 'participant') {
-      return NextResponse.json({ error: 'Tu ne participes pas à cet événement : tu ne peux plus y proposer d\u2019activité.' }, { status: 403 })
-    }
-  }
+  // Rien ne l'empêchait : n'importe quel compte pouvait ajouter une activité à
+  // n'importe quel événement, à n'importe quelle phase.
+  const refusListe = await refusListeActivites(adminSupabase, eventId, user.id, true)
+  if (refusListe) return refusListe
 
   const { data, error } = await adminSupabase
     .from('activities')
@@ -331,34 +311,7 @@ export async function POST(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   // ── Sous-type : enregistrement dans le catalogue global + profil du créateur ──
-  if (typeParent) {
-    const subtypeName = body.type.trim()
-
-    // Ignore l'erreur de conflit d'unicité (le sous-type existe déjà — c'est le cas normal
-    // de réutilisation, pas une erreur) ; toute autre erreur est silencieuse mais tracée.
-    const { error: catalogError } = await adminSupabase
-      .from('activity_subtypes')
-      .insert({ parent_type: typeParent, name: subtypeName, created_by: user.id })
-    if (catalogError && catalogError.code !== '23505') {
-      console.error('Erreur enregistrement catalogue sous-types:', catalogError)
-    }
-
-    // Ajoute le sous-type au profil du créateur s'il n'y est pas déjà, avec héritage
-    // de la valeur du type parent (ou 50 si le parent lui-même n'est pas noté).
-    const { data: creatorProfile } = await adminSupabase
-      .from('users')
-      .select('activity_prefs')
-      .eq('id', user.id)
-      .single()
-    const prefs = (creatorProfile?.activity_prefs ?? {}) as Record<string, number>
-    if (prefs[subtypeName] === undefined) {
-      const inherited = prefs[typeParent] ?? 50
-      await adminSupabase
-        .from('users')
-        .update({ activity_prefs: { ...prefs, [subtypeName]: inherited } })
-        .eq('id', user.id)
-    }
-  }
+  if (typeParent) await enregistrerSousType(adminSupabase, user.id, typeParent, body.type.trim())
 
   return NextResponse.json({ activity: data })
 }

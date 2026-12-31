@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Carte } from '../../../_components/Ecran'
 import {
   AMBIANCES, CATEGORIES_ACTIVITE, CONTRAINTES_ACTIVITE, DUREES, JOURS, PHASE_ACTIVITES,
-  chargerActivites, formaterCout, formaterDuree, proposerActivite, supprimerActivite,
+  chargerActivites, contraintesDepuisBase, enregistrerActivite, formaterCout, formaterDuree, supprimerActivite,
   listerSousTypes, normaliserNomType, resoudreType,
   type Activite, type DonneesActivites, type Horaires, type SousType, type TypePrefereGroupe,
 } from '../../../_lib/activites'
@@ -29,6 +29,8 @@ export default function ActivitesApp() {
   const params = useParams<{ id: string }>()
   const [etat, setEtat] = useState<Etat>({ nom: 'chargement' })
   const [formulaireOuvert, setFormulaireOuvert] = useState(false)
+  // Un seul formulaire à la fois : l'ajout, ou l'activité modifiée.
+  const [enModification, setEnModification] = useState<string | null>(null)
 
   const charger = useCallback(async () => {
     try {
@@ -111,7 +113,7 @@ export default function ActivitesApp() {
             {jePeuxProposer && !formulaireOuvert && (
               <button
                 type="button"
-                onClick={() => setFormulaireOuvert(true)}
+                onClick={() => { setEnModification(null); setFormulaireOuvert(true) }}
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   minHeight: 50, borderRadius: 'var(--app-radius)',
@@ -133,7 +135,7 @@ export default function ActivitesApp() {
                 evenementId={params.id}
                 sousTypesConnus={donnees.sousTypesConnus}
                 onAnnule={() => setFormulaireOuvert(false)}
-                onCreee={() => { setFormulaireOuvert(false); charger() }}
+                onEnregistree={() => { setFormulaireOuvert(false); charger() }}
               />
             )}
 
@@ -158,12 +160,22 @@ export default function ActivitesApp() {
                 </p>
               </Carte>
             ) : (
-              donnees.activites.map(activite => (
+              donnees.activites.map(activite => jePeuxProposer && enModification === activite.id ? (
+                <Formulaire
+                  key={activite.id}
+                  evenementId={params.id}
+                  sousTypesConnus={donnees.sousTypesConnus}
+                  activite={activite}
+                  onAnnule={() => setEnModification(null)}
+                  onEnregistree={() => { setEnModification(null); charger() }}
+                />
+              ) : (
                 <CarteActivite
                   key={activite.id}
                   activite={activite}
                   estLaMienne={activite.suggested_by === donnees.monId}
                   suppressionPossible={phaseOuverte}
+                  onModifier={jePeuxProposer ? () => { setFormulaireOuvert(false); setEnModification(activite.id) } : null}
                   evenementId={params.id}
                   onSupprimee={charger}
                 />
@@ -230,12 +242,14 @@ function TypesPreferes({ types }: { types: TypePrefereGroupe[] }) {
 }
 
 function CarteActivite({
-  activite, estLaMienne, suppressionPossible, evenementId, onSupprimee,
+  activite, estLaMienne, suppressionPossible, evenementId, onModifier, onSupprimee,
 }: {
   activite: Activite
   estLaMienne: boolean
   suppressionPossible: boolean
   evenementId: string
+  /** null : je ne peux pas, ou plus, modifier. */
+  onModifier: (() => void) | null
   onSupprimee: () => void
 }) {
   const [confirme, setConfirme] = useState(false)
@@ -317,19 +331,16 @@ function CarteActivite({
       {estLaMienne && suppressionPossible && (
         <div style={{ marginTop: 'var(--app-space-3)' }}>
           {!confirme ? (
-            <button
-              type="button"
-              onClick={() => setConfirme(true)}
-              style={{
-                minHeight: 34, padding: '0 var(--app-space-3)',
-                borderRadius: 'var(--app-radius-full)',
-                border: '1px solid var(--app-border-strong)',
-                background: 'transparent', color: 'var(--app-text-dim)',
-                fontSize: 'var(--app-text-xs)', cursor: 'pointer',
-              }}
-            >
-              Retirer ma proposition
-            </button>
+            <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap' }}>
+              {onModifier && (
+                <button type="button" onClick={onModifier} style={{ ...boutonDiscret, color: 'var(--app-text)' }}>
+                  Modifier
+                </button>
+              )}
+              <button type="button" onClick={() => setConfirme(true)} style={boutonDiscret}>
+                Retirer ma proposition
+              </button>
+            </div>
           ) : (
             <div style={{ display: 'flex', gap: 'var(--app-space-2)', flexWrap: 'wrap' }}>
               <button
@@ -367,27 +378,32 @@ function CarteActivite({
 }
 
 function Formulaire({
-  evenementId, sousTypesConnus, onAnnule, onCreee,
+  evenementId, sousTypesConnus, activite, onAnnule, onEnregistree,
 }: {
   evenementId: string
   sousTypesConnus: string[]
+  /** Activité à modifier ; absente pour une nouvelle proposition. */
+  activite?: Activite
   onAnnule: () => void
-  onCreee: () => void
+  onEnregistree: () => void
 }) {
-  const [nom, setNom] = useState('')
-  const [parent, setParent] = useState('')
-  const [sousType, setSousType] = useState('')
+  const [nom, setNom] = useState(activite?.name ?? '')
+  const [parent, setParent] = useState(activite ? activite.type_parent ?? activite.type : '')
+  const [sousType, setSousType] = useState(activite?.type_parent ? activite.type : '')
   const [sousTypesProposes, setSousTypesProposes] = useState<SousType[]>([])
   const [detailsOuverts, setDetailsOuverts] = useState(false)
-  const [adresse, setAdresse] = useState<AdresseTrouvee | null>(null)
+  // Une adresse déjà enregistrée peut ne pas avoir de coordonnées.
+  const [adresse, setAdresse] = useState<{ libelle: string; lat: number | null; lng: number | null } | null>(
+    activite?.address ? { libelle: activite.address, lat: activite.address_lat, lng: activite.address_lng } : null
+  )
   const [requete, setRequete] = useState('')
   const [resultats, setResultats] = useState<AdresseTrouvee[]>([])
   const [rechercheEnCours, setRechercheEnCours] = useState(false)
-  const [duree, setDuree] = useState<number | null>(120)
-  const [cout, setCout] = useState('')
-  const [ambiance, setAmbiance] = useState(3)
-  const [horaires, setHoraires] = useState<Horaires>({})
-  const [contraintes, setContraintes] = useState<Set<string>>(new Set())
+  const [duree, setDuree] = useState<number | null>(activite ? activite.duration_minutes : 120)
+  const [cout, setCout] = useState(activite?.cost_per_person?.toString() ?? '')
+  const [ambiance, setAmbiance] = useState(activite?.social_level ?? 3)
+  const [horaires, setHoraires] = useState<Horaires>(activite?.opening_hours ?? {})
+  const [contraintes, setContraintes] = useState<Set<string>>(() => activite ? contraintesDepuisBase(activite) : new Set())
   const [envoi, setEnvoi] = useState<'repos' | 'encours' | string>('repos')
 
   // Types racine, plus les sous-types déjà créés ailleurs dans l'événement :
@@ -399,6 +415,17 @@ function Formulaire({
   const typesRacine = TYPES_ACTIVITE_PAR_DEFAUT.filter(
     t => !sousTypesConnus.includes(t.cle)
   )
+  // Un type personnalisé, créé sur le site, n'est pas dans la liste : sans cet
+  // ajout, l'activité modifiée paraîtrait sans type.
+  const typeEnregistre = activite ? activite.type_parent ?? activite.type : ''
+  if (typeEnregistre && !typesRacine.some(t => t.cle === typeEnregistre)) {
+    typesRacine.push({ cle: typeEnregistre, libelle: typeEnregistre })
+  }
+
+  // En modification, le type est déjà choisi : ses sous-types sont à proposer.
+  useEffect(() => {
+    if (typeEnregistre) listerSousTypes(typeEnregistre).then(setSousTypesProposes).catch(() => {})
+  }, [typeEnregistre])
 
   const { type, typeParent } = resoudreType(parent, sousType)
   const valide = nom.trim().length > 0 && parent.length > 0
@@ -419,7 +446,7 @@ function Formulaire({
     if (!valide) return
     setEnvoi('encours')
     try {
-      await proposerActivite(evenementId, {
+      await enregistrerActivite(evenementId, {
         nom,
         type,
         typeParent,
@@ -431,10 +458,10 @@ function Formulaire({
         ambiance,
         horaires,
         contraintesCochees: contraintes,
-      })
-      onCreee()
+      }, activite?.id)
+      onEnregistree()
     } catch (e) {
-      setEnvoi(e instanceof Error && e.message ? e.message : 'Proposition impossible.')
+      setEnvoi(e instanceof Error && e.message ? e.message : 'Enregistrement impossible.')
     }
   }
 
@@ -445,7 +472,7 @@ function Formulaire({
         letterSpacing: '0.06em', color: 'var(--app-text-dim)',
         margin: '0 0 var(--app-space-4)',
       }}>
-        Proposer une activité
+        {activite ? 'Modifier ma proposition' : 'Proposer une activité'}
       </h2>
 
       <input
@@ -878,7 +905,7 @@ function Formulaire({
           disabled={!valide || envoi === 'encours'}
           style={boutonPlein(valide && envoi !== 'encours')}
         >
-          {envoi === 'encours' ? 'Envoi…' : 'Proposer'}
+          {envoi === 'encours' ? 'Envoi…' : activite ? 'Enregistrer' : 'Proposer'}
         </button>
       </div>
     </Carte>
@@ -992,10 +1019,23 @@ function Ouverture({
             aria-label={`Fermeture ${j.libelle}`}
             style={{ ...champStyle, flex: '1 1 0', minWidth: 98, width: 'auto' }}
           />
+          {horaires[j.cle].break_start && horaires[j.cle].break_end && (
+            <span style={{ flexBasis: '100%', fontSize: 'var(--app-text-xs)', color: 'var(--app-text-dim)' }}>
+              {`Pause de ${horaires[j.cle].break_start} à ${horaires[j.cle].break_end}, conservée. Elle se règle sur le site.`}
+            </span>
+          )}
         </div>
       ))}
     </div>
   )
+}
+
+const boutonDiscret: React.CSSProperties = {
+  minHeight: 34, padding: '0 var(--app-space-3)',
+  borderRadius: 'var(--app-radius-full)',
+  border: '1px solid var(--app-border-strong)',
+  background: 'transparent', color: 'var(--app-text-dim)',
+  fontSize: 'var(--app-text-xs)', cursor: 'pointer',
 }
 
 const champStyle: React.CSSProperties = {

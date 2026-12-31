@@ -7,6 +7,8 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refusAcces } from '@/lib/iris/acces-evenement'
+import { enregistrerSousType, refusListeActivites } from '@/lib/iris/activites'
 import { NextResponse } from 'next/server'
 
 // PUT /api/events/[id]/activities/[activityId]
@@ -23,6 +25,9 @@ export async function PUT(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
+  const refus = await refusAcces(adminSupabase, eventId, user)
+  if (refus) return refus
+
   // Vérifie que l'activité appartient bien à cet utilisateur
   const { data: existing } = await adminSupabase
     .from('activities')
@@ -34,21 +39,27 @@ export async function PUT(
   if (!existing)                        return NextResponse.json({ error: 'Activité introuvable' },  { status: 404 })
   if (existing.suggested_by !== user.id) return NextResponse.json({ error: 'Non autorisé' },          { status: 403 })
 
+  const refusListe = await refusListeActivites(adminSupabase, eventId, user.id, true)
+  if (refusListe) return refusListe
+
   const body = await req.json()
 
   if (!body.name?.trim()) return NextResponse.json({ error: 'Nom requis' }, { status: 400 })
   if (!body.type?.trim()) return NextResponse.json({ error: 'Type requis' }, { status: 400 })
+
+  const typeParent: string | null = body.type_parent?.trim() || null
 
   const { data, error } = await adminSupabase
     .from('activities')
     .update({
       name:             body.name.trim(),
       type:             body.type.trim(),
+      type_parent:      typeParent,
       address:          body.address          ?? null,
       address_lat:      body.address_lat      ?? null,
       address_lng:      body.address_lng      ?? null,
       duration_minutes: body.duration_minutes ?? null,
-      cost_per_person:  body.cost_per_person  ?? 0,
+      cost_per_person:  body.cost_per_person  ?? null,
       opening_hours:    body.opening_hours    ?? null,
       social_level:     body.social_level     ?? 3,
       no_stairs:        body.no_stairs        ?? true,
@@ -76,11 +87,12 @@ export async function PUT(
     .single()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (typeParent) await enregistrerSousType(adminSupabase, user.id, typeParent, body.type.trim())
   return NextResponse.json({ activity: data })
 }
 
 // DELETE /api/events/[id]/activities/[activityId]
-// Supprime une activité (uniquement par son créateur, phase < 3)
+// Supprime une activité (uniquement par son créateur, tant que la liste est ouverte)
 
 export async function DELETE(
   _req: Request,
@@ -93,7 +105,9 @@ export async function DELETE(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
 
-  // Vérifie ownership et phase
+  const refus = await refusAcces(adminSupabase, eventId, user)
+  if (refus) return refus
+
   const { data: existing } = await adminSupabase
     .from('activities')
     .select('id, suggested_by, event_id')
@@ -104,16 +118,8 @@ export async function DELETE(
   if (!existing)                         return NextResponse.json({ error: 'Activité introuvable' }, { status: 404 })
   if (existing.suggested_by !== user.id) return NextResponse.json({ error: 'Non autorisé' },         { status: 403 })
 
-  // Vérifie que l'événement est encore en phase 1 ou 2
-  const { data: event } = await adminSupabase
-    .from('events')
-    .select('phase')
-    .eq('id', eventId)
-    .single()
-
-  if (event && event.phase >= 3) {
-    return NextResponse.json({ error: 'Phase clôturée — suppression impossible' }, { status: 400 })
-  }
+  const refusListe = await refusListeActivites(adminSupabase, eventId, user.id, false)
+  if (refusListe) return refusListe
 
   const { error } = await adminSupabase
     .from('activities')

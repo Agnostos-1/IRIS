@@ -16,6 +16,10 @@ export type Activite = {
   duration_minutes: number | null
   cost_per_person: number | null
   suggested_by: string
+  social_level: number | null
+  opening_hours: Horaires | null
+  /** Contraintes, telles qu'en base : voir contraintesDepuisBase. */
+  [contrainte: string]: unknown
 }
 
 export type TypePrefereGroupe = {
@@ -90,31 +94,36 @@ export async function chargerActivites(evenementId: string): Promise<DonneesActi
   }
 }
 
+/** Ce que saisit le formulaire, à l'ajout comme à la modification. */
+export type SaisieActivite = {
+  nom: string
+  type: string
+  typeParent: string | null
+  adresse: string | null
+  lat: number | null
+  lng: number | null
+  dureeMinutes: number | null
+  coutParPersonne: number | null
+  ambiance: number
+  horaires: Horaires
+  contraintesCochees: Set<string>
+}
+
 /**
- * Propose une activité.
+ * Propose une activité, ou modifie la mienne si `activiteId` est donné.
  *
  * La route n'exige que le nom et le type. Les contraintes sont néanmoins
  * toutes émises explicitement : voir contraintesVersBase, certains défauts de
  * la route contredisant le sens de la case correspondante.
  */
-export async function proposerActivite(
+export async function enregistrerActivite(
   evenementId: string,
-  activite: {
-    nom: string
-    type: string
-    typeParent: string | null
-    adresse: string | null
-    lat: number | null
-    lng: number | null
-    dureeMinutes: number | null
-    coutParPersonne: number | null
-    ambiance: number
-    horaires: Horaires
-    contraintesCochees: Set<string>
-  },
+  activite: SaisieActivite,
+  activiteId?: string,
 ): Promise<void> {
-  const reponse = await fetch(`/api/events/${evenementId}/activities`, {
-    method: 'POST',
+  const base = `/api/events/${evenementId}/activities`
+  const reponse = await fetch(activiteId ? `${base}/${activiteId}` : base, {
+    method: activiteId ? 'PUT' : 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: activite.nom.trim(),
@@ -134,7 +143,7 @@ export async function proposerActivite(
 
   if (!reponse.ok) {
     const donnees = await reponse.json().catch(() => ({}))
-    throw new Error(donnees.error ?? `Proposition impossible (${reponse.status}).`)
+    throw new Error(donnees.error ?? `Enregistrement impossible (${reponse.status}).`)
   }
 }
 
@@ -166,7 +175,8 @@ export const JOURS = [
   { cle: 'dim', libelle: 'Dim' },
 ]
 
-export type Horaires = Record<string, { open: string; close: string }>
+/** break_start et break_end : coupure entre deux services, saisie sur le site. */
+export type Horaires = Record<string, { open: string; close: string; break_start?: string; break_end?: string }>
 
 /**
  * Un objet vide signifie « ouvert sans restriction » : le moteur ne filtre
@@ -242,6 +252,13 @@ export function contraintesVersBase(cochees: Set<string>): Record<string, boolea
       c.champ,
       cochees.has(c.champ) ? c.cocheDonne : !c.cocheDonne,
     ])
+  )
+}
+
+/** Cases à cocher d'après une activité enregistrée : l'inverse de contraintesVersBase. */
+export function contraintesDepuisBase(activite: Activite): Set<string> {
+  return new Set(
+    CONTRAINTES_ACTIVITE.filter(c => activite[c.champ] === c.cocheDonne).map(c => c.champ)
   )
 }
 
