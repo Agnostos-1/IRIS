@@ -16,8 +16,12 @@ import { rappelerReponses, rappelerSorties, suivreVotes } from '@/lib/notificati
 // et demande d'avis le lendemain.
 
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization')
-  if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  // Sans secret, n'importe qui pourrait déclencher les envois en boucle : en
+  // production, la tâche refuse alors de tourner plutôt que de rester ouverte.
+  const secret = process.env.CRON_SECRET
+  const ouverte = !secret && process.env.NODE_ENV !== 'production'
+  if (!ouverte && (!secret || request.headers.get('authorization') !== `Bearer ${secret}`)) {
+    if (!secret) console.error('Tâche du matin refusée : CRON_SECRET absent.')
     return NextResponse.json({ error: 'Non autorisé' }, { status: 401 })
   }
 

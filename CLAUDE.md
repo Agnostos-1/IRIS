@@ -222,6 +222,9 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
 - **Un vote expiré est conclu par la tâche du matin** si personne n'a rouvert sa page
   (avant le 01/01/2027, il restait en suspens). Même calcul que la page :
   `lib/iris/conclusion-vote.ts`, partagé avec la route `vote`.
+- **`CRON_SECRET` est obligatoire en production** : sans lui, la tâche refuse de tourner.
+  Il manquait jusqu'au 01/01/2027, et l'adresse était ouverte à tous. Ne jamais l'appeler
+  en ligne pour un essai : elle envoie et conclut pour de vrai.
 - Qui a masqué un événement n'en reçoit plus ni notification ni rappel par email.
 - `lib/notifications/` : `types.ts` (types que chacun peut couper), `envoi.ts`
   (`notifier` : ne lève jamais, oublie les appareils disparus), `evenement.ts` (qui
