@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { prevenirApresReponse } from '@/lib/notifications/evenement'
 import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
 import { figerFiltre, lireFinalistes, oublierFinalistes } from '@/lib/iris/vote-finalists'
 import { generateEventScenarios, DBActivity, DBUser, DBAvailability, DateObj } from '@/lib/iris/scenario-engine'
@@ -203,6 +204,11 @@ export async function PATCH(
       console.error('[scenarios] filtre non figé à la validation', e)
       await oublierFinalistes(adminSupabase, eventId).catch(console.error)
     }
+    // Sans finaliste, l'organisateur ne peut que rouvrir les activités : c'est
+    // cette étape-là que les participants apprendront.
+    if (calcul.result.finalists.length > 0) {
+      prevenirApresReponse(adminSupabase, eventId, { nom: 'finalistes' }, user.id)
+    }
     return NextResponse.json({ ok: true, phase: 5 })
   }
 
@@ -238,6 +244,7 @@ export async function PATCH(
     // serait sans effet (remplacée à la prochaine validation, jamais servie
     // avant la phase 5) : un échec ici n'empêche pas le retour.
     await oublierFinalistes(adminSupabase, eventId).catch(e => console.error('Filtre figé non effacé :', e))
+    prevenirApresReponse(adminSupabase, eventId, { nom: 'reouverture' }, user.id)
     return NextResponse.json({ ok: true, phase: 3 })
   }
 

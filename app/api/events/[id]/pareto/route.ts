@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { prevenirApresReponse } from '@/lib/notifications/evenement'
 import { computeFairnessBreakdown, persistWinningScenario, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
 import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
 import { figerCalcul, figerFiltre, lireFinalistes, type FinalistesFiges } from '@/lib/iris/vote-finalists'
@@ -264,6 +265,9 @@ export async function PATCH(
       const message = e instanceof Error ? e.message : 'Erreur lors de l\'enregistrement du résultat.'
       return NextResponse.json({ error: message }, { status: 500 })
     }
+    prevenirApresReponse(adminSupabase, eventId, {
+      nom: 'resultat', activites: finalistes[0].scenario.activities.map(a => a.name),
+    }, user.id)
     return NextResponse.json({ ok: true, phase: 7 })
   }
 
@@ -281,6 +285,7 @@ export async function PATCH(
     .select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!ouvert?.length) return NextResponse.json({ error: 'L\u2019événement a avancé entre-temps. Recharge la page.' }, { status: 409 })
+  prevenirApresReponse(adminSupabase, eventId, { nom: 'vote' }, user.id)
   return NextResponse.json({ ok: true, phase: 6 })
 }
 

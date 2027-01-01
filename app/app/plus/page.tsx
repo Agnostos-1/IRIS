@@ -10,6 +10,7 @@
 import Link from 'next/link'
 import Ecran, { Carte } from '../_components/Ecran'
 import { CarteCompte, CarteEffacement, CarteMotDePasse } from '../_components/Compte'
+import { CarteNotifications } from '../_components/Notifications'
 import { useInstallation } from '../_lib/installation'
 import { choisirTheme, useTheme, type Theme } from '../_lib/theme'
 
@@ -23,6 +24,7 @@ export default function PlusApp() {
   return (
     <Ecran titre="Plus" sousTitre="Réglages et informations">
       <CarteCompte />
+      <CarteNotifications />
       <CarteMotDePasse />
       {(etat === 'proposable' || etat === 'manuelle') && (
         <Link href="/app/installer" style={{ display: 'block', textDecoration: 'none', marginBottom: 'var(--app-space-3)' }}>

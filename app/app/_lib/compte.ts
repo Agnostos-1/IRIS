@@ -9,6 +9,7 @@
 
 import { createClient } from '@/lib/supabase/browser'
 import type { ImpactEffacement } from '@/lib/effacement-profil'
+import { abonnementActuel, oublierAppareil, resynchroniserAbonnement } from './notifications'
 
 export type { ImpactEffacement }
 
@@ -23,13 +24,20 @@ export async function lireEmail(): Promise<string | null> {
 /**
  * Déconnecte ce téléphone seulement. Par défaut, Supabase ferme toutes les
  * sessions du compte, sur tous les appareils (c'est ce que fait le site) :
- * se déconnecter de l'appli ne doit pas déconnecter l'ordinateur.
+ * se déconnecter de l'appli ne doit pas déconnecter l'ordinateur. Ce téléphone
+ * ne reçoit plus non plus les notifications du compte.
  */
 export async function seDeconnecter(): Promise<void> {
+  const abonnement = await abonnementActuel().catch(() => null)
+  if (abonnement) await oublierAppareil(abonnement).catch(() => {})
   const { error } = await createClient().auth.signOut({ scope: 'local' })
   // Sans réseau, Supabase garde la session et renvoie l'erreur : le dire
   // plutôt que d'afficher la connexion à quelqu'un qui est encore connecté.
-  if (error) throw new Error('Déconnexion impossible : vérifie ta connexion internet.')
+  if (error) {
+    void resynchroniserAbonnement().catch(() => {})
+    throw new Error('Déconnexion impossible : vérifie ta connexion internet.')
+  }
+  await abonnement?.unsubscribe().catch(() => {})
 }
 
 export class ErreurMotDePasse extends Error {

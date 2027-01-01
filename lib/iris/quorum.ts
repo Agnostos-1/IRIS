@@ -32,6 +32,12 @@ export function echeanceValide(v: unknown): v is string {
   return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(new Date(v).getTime())
 }
 
+/** 2027-01-09 (heure éventuelle ignorée) → « samedi 9 janvier ». */
+export function formaterJour(date: string): string {
+  return new Date(`${date.slice(0, 10)}T00:00:00Z`)
+    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+}
+
 /** Disponible, sûr ou peut-être : la population que retient aussi participation(). */
 export const estDisponible = (statut: string | undefined) => statut === 'ok' || statut === 'cond'
 

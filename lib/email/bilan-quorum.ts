@@ -6,23 +6,20 @@
 // (at your option) any later version.
 
 // Bilan du quorum, envoyé à l'organisateur le matin de la date limite de
-// réponse. Événements créés sur le site seulement (décision du 31/12/2026) :
-// l'appli aura des notifications. Rien n'est clôturé ni annulé d'office.
+// réponse : par email s'il a créé l'événement sur le site, par notification
+// s'il l'a créé dans l'appli (décision du 31/12/2026). Rien n'est clôturé ni
+// annulé d'office.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { disponiblesParDate, quorumActif } from '@/lib/iris/quorum'
+import { disponiblesParDate, formaterJour, quorumActif } from '@/lib/iris/quorum'
 import { sendQuorumEmail } from '@/lib/email/send'
+import { notifier } from '@/lib/notifications/envoi'
 
 /** Jours de rattrapage, si le passage quotidien ou l'envoi a échoué. */
 const RATTRAPAGE_JOURS = 2
 
 const JOUR_MS = 86_400_000
 const jour = (d: string) => d.slice(0, 10)
-
-export function formaterJour(date: string): string {
-  return new Date(`${jour(date)}T00:00:00Z`)
-    .toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-}
 
 /** La date limite est-elle aujourd'hui, ou passée depuis peu ? */
 export function bilanDu(deadline: string, maintenant: Date): boolean {
@@ -31,18 +28,31 @@ export function bilanDu(deadline: string, maintenant: Date): boolean {
   return ecart >= 0 && ecart <= RATTRAPAGE_JOURS
 }
 
-export async function envoyerBilansQuorum(admin: SupabaseClient, siteUrl: string): Promise<number> {
+type DateSuivie = { libelle: string; total: number; peutEtre: number }
+
+/** Le bilan en une notification. `dates` : de la plus à la moins suivie. */
+function resume(quorum: number, dates: DateSuivie[]): string {
+  const meilleure = dates[0]
+  if (!meilleure || meilleure.total < quorum) {
+    const manque = quorum - (meilleure?.total ?? 0)
+    return `Quorum non atteint : il manque ${manque} personne${manque > 1 ? 's' : ''} pour la date la plus suivie.`
+  }
+  const detail = meilleure.peutEtre > 0 ? `, dont ${meilleure.peutEtre} peut-être` : ''
+  return `Quorum atteint : ${meilleure.libelle}, ${meilleure.total} disponibles${detail}. Tu peux clôturer.`
+}
+
+export async function envoyerBilansQuorum(admin: SupabaseClient, siteUrl: string): Promise<{ emails: number; notifications: number }> {
   const { data: evenements, error } = await admin
     .from('events')
-    .select('id, name, created_by, quorum, deadline, proposed_dates, bilan_quorum_pour')
+    .select('id, name, created_by, quorum, deadline, proposed_dates, bilan_quorum_pour, origine')
     .eq('phase', 2)
-    .eq('origine', 'site')
+    .in('origine', ['site', 'appli'])
     .is('cancelled_at', null)
     .not('quorum', 'is', null)
     .not('deadline', 'is', null)
   if (error) throw new Error(error.message)
 
-  let envoyes = 0
+  const envoyes = { emails: 0, notifications: 0 }
   for (const ev of evenements ?? []) {
     const quorum = quorumActif(ev)
     if (quorum === null || !bilanDu(ev.deadline, new Date())) continue
@@ -68,16 +78,27 @@ export async function envoyerBilansQuorum(admin: SupabaseClient, siteUrl: string
       .map(date => ({ libelle: formaterJour(date), total: total[date] ?? 0, peutEtre: peutEtre[date] ?? 0 }))
       .sort((a, b) => b.total - a.total)
 
-    const { ok } = await sendQuorumEmail({
-      to: organisateur.email,
-      eventName: ev.name,
-      eventUrl: `${siteUrl}/event/${ev.id}`,
-      deadlineLabel: formaterJour(ev.deadline),
-      quorum,
-      dates,
-    })
+    let ok: boolean
+    if (ev.origine === 'appli') {
+      ok = await notifier(admin, [ev.created_by], 'organisation', {
+        titre: ev.name,
+        corps: resume(quorum, dates),
+        url: `/app/evenements/${ev.id}`,
+        etiquette: `evenement-${ev.id}`,
+      }) > 0
+      if (ok) envoyes.notifications++
+    } else {
+      ({ ok } = await sendQuorumEmail({
+        to: organisateur.email,
+        eventName: ev.name,
+        eventUrl: `${siteUrl}/event/${ev.id}`,
+        deadlineLabel: formaterJour(ev.deadline),
+        quorum,
+        dates,
+      }))
+      if (ok) envoyes.emails++
+    }
     if (!ok) continue
-    envoyes++
     const { error: erreurMarque } = await admin
       .from('events').update({ bilan_quorum_pour: jour(ev.deadline) }).eq('id', ev.id)
     if (erreurMarque) console.error('Bilan quorum non marqué comme envoyé :', ev.id, erreurMarque.message)

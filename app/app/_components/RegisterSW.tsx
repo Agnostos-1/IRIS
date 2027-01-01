@@ -11,6 +11,7 @@ import { useEffect } from 'react'
 // Écoute la proposition d'installation de Chrome dès le chargement de l'appli,
 // avant l'affichage, pour pouvoir l'ouvrir plus tard (voir installation.ts).
 import '../_lib/installation'
+import { resynchroniserAbonnement } from '../_lib/notifications'
 
 /**
  * Enregistre le service worker de l'application.
@@ -27,10 +28,12 @@ export default function RegisterSW() {
 
     navigator.serviceWorker
       .register('/app/sw.js', { scope: '/app' })
+      .then(resynchroniserAbonnement)
       .catch(() => {
         // Échec sans conséquence : l'application reste utilisable, seule
         // l'installation sur l'écran d'accueil devient indisponible. Inutile
-        // d'alerter l'utilisateur, qui n'y peut rien.
+        // d'alerter l'utilisateur, qui n'y peut rien. De même si l'abonnement
+        // aux notifications n'a pas pu être rattaché (page de connexion).
       })
   }, [])
 

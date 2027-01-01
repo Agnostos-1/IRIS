@@ -195,13 +195,36 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   Rien n'est automatique à l'échéance : l'organisateur repousse la date limite, baisse
   le quorum dans les réglages ou annule (décidé le 31/12/2026 : jamais d'annulation
   automatique).
-- Email de bilan à l'organisateur le matin de la date limite, pour les événements créés
-  **sur le site seulement** (`events.origine`, `lib/email/bilan-quorum.ts`, tâche
-  quotidienne `/api/cron/reminders`). **SQL `supabase/sql/2026-12-31_email_quorum.sql` à
-  exécuter avant de déployer.** L'appli aura des notifications à la place : quorum,
-  changements de phase, réponse attendue, date qui approche, invitations.
+- Bilan à l'organisateur le matin de la date limite (`lib/email/bilan-quorum.ts`, tâche
+  quotidienne `/api/cron/reminders`) : par email si l'événement a été créé sur le site,
+  par notification s'il l'a été dans l'appli (`events.origine`, SQL
+  `supabase/sql/2026-12-31_email_quorum.sql`, exécuté).
 - Réglable à la création et dans les réglages, appli et site. Avant cette date, le site
   enregistrait le quorum sans que rien ne le lise.
+
+## Notifications de l'appli (depuis le 31/12/2026)
+
+- Table : `supabase/sql/2026-12-31_notifications.sql`, exécuté. Clés `VAPID_PUBLIC_KEY` et
+  `VAPID_PRIVATE_KEY` : ajoutées dans Vercel le 01/01/2027 (voir `.env.example`). Sans la
+  table ou les clés, rien ne casse : l'appli ne propose pas les notifications et rien n'est
+  envoyé. Changer les clés rend muets les appareils déjà abonnés.
+- **Fait (étape 1)** : date retenue, finalistes, vote ouvert, résultat, aucun vainqueur,
+  activités rouvertes, annulation, bilan du quorum. **À faire (étape 2)** : rappels
+  (réponse ou vote attendu, veille, retour après l'événement), invitations, « tout le
+  monde a répondu ».
+- `lib/notifications/` : `types.ts` (types que chacun peut couper), `envoi.ts`
+  (`notifier` : ne lève jamais, oublie les appareils disparus), `evenement.ts` (qui
+  prévenir et avec quels mots). Dans une route, appeler `prevenirApresReponse` **après**
+  l'écriture qui fait avancer l'événement, et seulement si une ligne a changé. L'auteur
+  de l'action n'est pas prévenu ; après la clôture, seuls les participants le sont.
+- L'adresse d'envoi vient du téléphone et notre serveur l'appelle : `adresseEnvoiValide`
+  n'accepte que les services de Google, Apple, Mozilla et Microsoft. Ne pas l'élargir.
+- Activation dans l'onglet Plus, et proposée sur la page d'un événement après une réponse
+  (`Notifications.tsx`), une fois la carte d'installation passée. La déconnexion oublie
+  l'appareil ; l'ouverture de l'appli le rattache au compte connecté. Sur iPhone, il faut
+  l'appli installée.
+- La page `/confidentialite`, encore à rédiger, devra mentionner les appareils abonnés.
+- Non vérifié sur téléphone.
 
 ## Groupes supprimés et événements masqués (depuis le 31/12/2026)
 

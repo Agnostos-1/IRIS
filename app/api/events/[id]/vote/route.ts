@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { prevenirApresReponse } from '@/lib/notifications/evenement'
 import type { DateObj } from '@/lib/iris/scenario-engine'
 import { persistWinningScenario, FinalisteFige, TransitionDejaFaite } from '@/lib/iris/pareto-engine'
 import { calculerFiltre, COLONNES_FILTRE } from '@/lib/iris/calcul-filtre'
@@ -92,7 +93,9 @@ async function tally(
   eventId: string,
   groupIds: string[],
   finalists: FinalisteFige[],
-  activeUserIds: string[]
+  activeUserIds: string[],
+  /** Personne dont la requête conclut le vote : elle voit le résultat à l'écran. */
+  auteurId: string,
 ) {
   const candidates = [...finalists.map(f => f.scenario.id), NONE_OPTION]
   const candidateLabels: Record<string, string> = Object.fromEntries(
@@ -142,7 +145,8 @@ async function tally(
     // Et les finalistes figés : le prochain tour de vote figera les siens.
     await oublierFinalistes(adminSupabase, eventId)
 
-    await adminSupabase
+    // Conditionné à la phase : deux conclusions simultanées ne préviennent qu'une fois.
+    const { data: conclu } = await adminSupabase
       .from('events')
       .update({
         phase: 3,
@@ -151,6 +155,9 @@ async function tally(
         updated_at: new Date().toISOString(),
       })
       .eq('id', eventId)
+      .eq('phase', PHASE_VOTE)
+      .select('id')
+    if (conclu?.length) prevenirApresReponse(adminSupabase, eventId, { nom: 'aucunVainqueur' }, auteurId)
     // On mène vers la page Résultats (qui explique la décision et le pourquoi),
     // pas directement vers Activités — personne ne doit atterrir là sans comprendre
     // que c'est le groupe qui a collectivement choisi de repartir de zéro.
@@ -165,6 +172,9 @@ async function tally(
     await persistWinningScenario(adminSupabase, eventId, groupIds, winning, {
       method: condorcet.method, pairwise: condorcet.pairwise, bordaScores: condorcet.bordaScores, candidates, candidateLabels,
     }, { expectedPhase: PHASE_VOTE })
+    prevenirApresReponse(adminSupabase, eventId, {
+      nom: 'resultat', activites: winning.scenario.activities.map(a => a.name),
+    }, auteurId)
   } catch (e) {
     // Déjà conclu par l'autre requête : même issue pour celle-ci.
     if (!(e instanceof TransitionDejaFaite)) throw e
@@ -227,7 +237,7 @@ export async function GET(
 
   if (shouldConclude) {
     try {
-      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds)
+      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds, user.id)
       return NextResponse.json({ concluded: true, redirectTo: outcome.redirectTo, currentUserId: user.id })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur lors de la clôture du vote.'
@@ -324,7 +334,7 @@ export async function POST(
 
   if (activeUserIds.length > 0 && votedCount >= activeUserIds.length) {
     try {
-      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds)
+      const outcome = await tally(adminSupabase, eventId, effectiveGroupIds, finalists, activeUserIds, user.id)
       return NextResponse.json({ ok: true, concluded: true, redirectTo: outcome.redirectTo })
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur lors de la clôture du vote.'

@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { quorumActif } from '@/lib/iris/quorum'
 import { NextResponse } from 'next/server'
+import { prevenirApresReponse } from '@/lib/notifications/evenement'
 
 export async function POST(
   req: Request,
@@ -173,5 +174,6 @@ export async function POST(
     .eq('id', id)
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  prevenirApresReponse(adminSupabase, id, { nom: 'activites', date: selectedDate.date }, user.id)
   return NextResponse.json({ ok: true })
 }

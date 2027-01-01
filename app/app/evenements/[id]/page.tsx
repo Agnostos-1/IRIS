@@ -15,6 +15,7 @@ import Invitation from '../../_components/Invitation'
 import InvitationProfil from '../../_components/InvitationProfil'
 import InvitationRetour from '../../_components/InvitationRetour'
 import InvitationInstallation from '../../_components/InvitationInstallation'
+import { InvitationNotifications } from '../../_components/Notifications'
 import ClotureDePhase from '../../_components/ClotureDePhase'
 import ReglagesOrganisateur from '../../_components/ReglagesOrganisateur'
 import { euros } from '../../_components/Journee'
@@ -382,6 +383,7 @@ function Contenu({
 
         {/* Arrivé par un lien d'invitation, dans le navigateur du téléphone : proposer l'appli, après les actions. */}
         <InvitationInstallation />
+        {actif && evenement.phase < PHASE_TERMINE && (jAiRepondu || jeSuisOrganisateur) && <InvitationNotifications />}
 
         {evenement.proposedDates.length > 0 && (
           <Bloc titre="Dates proposées">

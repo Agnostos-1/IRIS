@@ -58,7 +58,7 @@ export type EtatInstallation = 'dans_appli' | 'installee' | 'proposable' | 'manu
 
 export type Appareil = 'android' | 'iphone' | 'ordinateur'
 
-function dansAppli(): boolean {
+export function dansAppli(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }

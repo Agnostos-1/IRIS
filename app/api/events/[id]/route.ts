@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { prevenirApresReponse } from '@/lib/notifications/evenement'
 import { QUORUM_MAX, QUORUM_MIN, echeanceValide, quorumValide } from '@/lib/iris/quorum'
 import { dateRetenueDe, participation } from '@/lib/iris/participation'
 
@@ -247,12 +248,15 @@ export async function PATCH(
       return NextResponse.json({ error: 'Un événement ne peut plus être annulé une fois les scénarios calculés (Phase 5 et au-delà).' }, { status: 400 })
     }
 
-    const { error } = await adminSupabase
+    const { data: annule, error } = await adminSupabase
       .from('events')
       .update({ cancelled_at: new Date().toISOString() })
       .eq('id', id)
+      .is('cancelled_at', null)
+      .select('id')
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (annule?.length) prevenirApresReponse(adminSupabase, id, { nom: 'annulation' }, user.id)
     return NextResponse.json({ ok: true })
   }
 

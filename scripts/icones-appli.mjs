@@ -93,3 +93,10 @@ fs.writeFileSync(SORTIE_CSS, `/* Généré par scripts/icones-appli.mjs : ne pas
 }
 `)
 console.log(`${SORTIE_CSS} : logo ${COTE_DEMARRAGE} px, ${(webp.length / 1024).toFixed(1)} Ko, pupille à ${pourcent(pupilleX)} ${pourcent(pupilleY)}`)
+
+// Silhouette blanche des notifications : Android n'en garde que la forme
+// (transparence), dans la barre d'état. Une icône pleine y ferait un carré blanc.
+await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" stroke="#fff">
+  <circle cx="48" cy="48" r="37" stroke-width="10"/>
+  <circle cx="48" cy="48" r="15" fill="#fff" stroke="none"/>
+</svg>`)).png({ compressionLevel: 9 }).toFile(path.join(DOSSIER, 'badge-96.png'))

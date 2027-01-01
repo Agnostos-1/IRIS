@@ -34,9 +34,9 @@ export async function GET(request: Request) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
   // D'abord et à part : une panne de l'un ne doit pas priver de l'autre.
-  let quorumEmailsSent = 0
+  let quorumSent = { emails: 0, notifications: 0 }
   try {
-    quorumEmailsSent = await envoyerBilansQuorum(adminSupabase, siteUrl)
+    quorumSent = await envoyerBilansQuorum(adminSupabase, siteUrl)
   } catch (e) {
     console.error('Erreur bilans quorum:', e)
   }
@@ -119,5 +119,5 @@ export async function GET(request: Request) {
       .eq('id', event.id)
   }
 
-  return NextResponse.json({ eventsProcessed: dueEvents.length, remindersSent, quorumEmailsSent })
+  return NextResponse.json({ eventsProcessed: dueEvents.length, remindersSent, quorumSent })
 }

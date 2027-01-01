@@ -415,7 +415,7 @@ export default function NouvelEvenementApp() {
             <Note>
               {!echeance
                 ? 'Le quorum demande une date limite.'
-                : `Nombre minimum de personnes disponibles à une même date, toi compris (de ${QUORUM_MIN} à ${QUORUM_MAX}). Une date qui ne l\u2019atteint pas ne pourra pas être retenue.`}
+                : `Nombre minimum de personnes disponibles à une même date, toi compris (de ${QUORUM_MIN} à ${QUORUM_MAX}). Une date qui ne l\u2019atteint pas ne pourra pas être retenue. Le matin de la date limite, une notification te dit où tu en es, si tu les as activées.`}
             </Note>
           </Bloc>
 
