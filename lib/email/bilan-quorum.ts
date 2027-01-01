@@ -80,12 +80,12 @@ export async function envoyerBilansQuorum(admin: SupabaseClient, siteUrl: string
 
     let ok: boolean
     if (ev.origine === 'appli') {
-      ok = await notifier(admin, [ev.created_by], 'organisation', {
+      ok = (await notifier(admin, [ev.created_by], 'organisation', {
         titre: ev.name,
         corps: resume(quorum, dates),
         url: `/app/evenements/${ev.id}`,
         etiquette: `evenement-${ev.id}`,
-      }) > 0
+      })).size > 0
       if (ok) envoyes.notifications++
     } else {
       ({ ok } = await sendQuorumEmail({

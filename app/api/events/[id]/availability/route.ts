@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
+import { prevenirSiToutesReponses } from '@/lib/notifications/evenement'
 import { DATE_REGLAGES, PHASE_DISPONIBILITES_CLOSES, dateRetenueDe, participation } from '@/lib/iris/participation'
 
 /** Dernière phase où budget et adresse de départ restent modifiables. */
@@ -199,7 +200,7 @@ export async function POST(
   // Récupère les overrides déjà stockés pour les conserver sur chaque ligne
   const { data: existingRows } = await adminSupabase
     .from('availabilities')
-    .select('id, date, constraint_overrides, pref_overrides')
+    .select('id, date, constraint_overrides, pref_overrides, submitted')
     .eq('event_id', id)
     .eq('user_id', user.id)
 
@@ -254,6 +255,11 @@ export async function POST(
         .in('group_id', eventGroupIds)
         .eq('status', 'invited')
     }
+  }
+
+  // Première réponse envoyée seulement : en corriger une ne relance pas l'organisateur.
+  if (submitted && !(existingRows ?? []).some(r => r.submitted)) {
+    prevenirSiToutesReponses(adminSupabase, id, user.id)
   }
 
   return NextResponse.json({ ok: true })

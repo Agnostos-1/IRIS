@@ -8,8 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { sendEventInviteEmail } from '@/lib/email/send'
-import { cheminInvitation } from '@/lib/invitation'
+import { inviterAEvenement } from '@/lib/notifications/invitations'
 import { groupesDe, refusAcces } from '@/lib/iris/acces-evenement'
 import { groupesOuJOrganise, sansGroupesArchives } from '@/lib/groupes'
 import { QUORUM_MAX, QUORUM_MIN, echeanceValide, quorumValide } from '@/lib/iris/quorum'
@@ -128,11 +127,6 @@ export async function POST(request: Request) {
   // Notifie les participants qui n'auraient autrement aucun moyen de découvrir
   // l'événement avant leur prochaine connexion : membres réellement invités des
   // groupes concernés, et participants "extra" ajoutés directement par email.
-  const { data: inviter } = await adminSupabase
-    .from('users').select('display_name, email').eq('id', user.id).single()
-  const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitation(event.invite_code)}`
-
   let memberIds: string[] = invitedMemberIds ?? []
   if (!invitedMemberIds) {
     const { data: groupMembers } = await adminSupabase
@@ -141,25 +135,23 @@ export async function POST(request: Request) {
   }
   memberIds = memberIds.filter(id => id !== user.id)
 
-  if (memberIds.length > 0) {
-    const { data: members } = await adminSupabase
-      .from('users').select('email').in('id', memberIds)
-    for (const m of (members ?? [])) {
-      sendEventInviteEmail({
-        to: m.email, inviterName, eventName: name.trim(), joinUrl, isExistingUser: true,
-      }).catch(() => {})
-    }
+  const { data: membres } = memberIds.length > 0
+    ? await adminSupabase.from('users').select('id, email').in('id', memberIds)
+    : { data: [] }
+  const invites: { id?: string; email: string }[] = membres ?? []
+
+  const adresses: string[] = Array.isArray(extraEmails) ? extraEmails : []
+  if (adresses.length > 0) {
+    const { data: extras } = await adminSupabase
+      .from('users').select('id, email').in('email', adresses)
+    const parAdresse = new Map((extras ?? []).map(u => [u.email, u.id]))
+    invites.push(...adresses
+      .filter(email => !invites.some(i => i.email === email))
+      .map(email => ({ id: parAdresse.get(email), email })))
   }
-  if (extraEmails?.length > 0) {
-    const { data: extraExisting } = await adminSupabase
-      .from('users').select('email').in('email', extraEmails)
-    const existingEmails = new Set((extraExisting ?? []).map(u => u.email))
-    for (const email of extraEmails) {
-      sendEventInviteEmail({
-        to: email, inviterName, eventName: name.trim(), joinUrl, isExistingUser: existingEmails.has(email),
-      }).catch(() => {})
-    }
-  }
+  inviterAEvenement(adminSupabase, {
+    id: event.id, name: name.trim(), invite_code: event.invite_code, deadline: deadline || null,
+  }, user.id, invites)
 
   return NextResponse.json({ id: event.id, invite_code: event.invite_code })
 }

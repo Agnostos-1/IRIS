@@ -33,6 +33,10 @@ async function sendEmail({ to, subject, html }: { to: string; subject: string; h
   }
 }
 
+/** Les noms sont saisis librement : ils ne doivent pas injecter de HTML. */
+const echapper = (texte: string) => texte
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 function wrapEmail(title: string, bodyHtml: string, ctaLabel: string, ctaUrl: string): string {
   return `
     <div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px 24px; color: #1E293B;">
@@ -56,14 +60,14 @@ export async function sendGroupInviteEmail({
 }) {
   const subject = `${inviterName} t'invite à rejoindre "${groupName}" sur IRIS`
   const body = isExistingUser
-    ? `<p><strong>${inviterName}</strong> t'a ajouté au groupe <strong>${groupName}</strong> sur IRIS, l'outil de décision collective que tu utilises déjà.</p>
+    ? `<p><strong>${echapper(inviterName)}</strong> t'a ajouté au groupe <strong>${echapper(groupName)}</strong> sur IRIS, l'outil de décision collective que tu utilises déjà.</p>
        <p>Rejoins le groupe pour participer aux prochains événements planifiés avec ce groupe.</p>`
-    : `<p><strong>${inviterName}</strong> t'invite à rejoindre le groupe <strong>${groupName}</strong> sur IRIS,
+    : `<p><strong>${echapper(inviterName)}</strong> t'invite à rejoindre le groupe <strong>${echapper(groupName)}</strong> sur IRIS,
        un outil pour organiser des sorties et événements en groupe de façon équitable.</p>
        <p>Crée ton compte pour rejoindre le groupe et participer.</p>`
   return sendEmail({
     to, subject,
-    html: wrapEmail(`Invitation à rejoindre ${groupName}`, body, 'Rejoindre le groupe', joinUrl),
+    html: wrapEmail(`Invitation à rejoindre ${echapper(groupName)}`, body, 'Rejoindre le groupe', joinUrl),
   })
 }
 
@@ -74,14 +78,14 @@ export async function sendEventInviteEmail({
 }) {
   const subject = `${inviterName} t'invite à "${eventName}" sur IRIS`
   const body = isExistingUser
-    ? `<p><strong>${inviterName}</strong> t'invite à participer à <strong>${eventName}</strong> sur IRIS.</p>
+    ? `<p><strong>${echapper(inviterName)}</strong> t'invite à participer à <strong>${echapper(eventName)}</strong> sur IRIS.</p>
        <p>Indique tes disponibilités et tes préférences pour aider le groupe à trouver le meilleur créneau et les meilleures activités.</p>`
-    : `<p><strong>${inviterName}</strong> t'invite à participer à <strong>${eventName}</strong> sur IRIS,
+    : `<p><strong>${echapper(inviterName)}</strong> t'invite à participer à <strong>${echapper(eventName)}</strong> sur IRIS,
        un outil pour organiser des événements en groupe de façon équitable.</p>
        <p>Crée ton compte pour indiquer tes disponibilités et tes préférences.</p>`
   return sendEmail({
     to, subject,
-    html: wrapEmail(`Invitation à ${eventName}`, body, "Voir l'événement", joinUrl),
+    html: wrapEmail(`Invitation à ${echapper(eventName)}`, body, "Voir l'événement", joinUrl),
   })
 }
 
@@ -92,19 +96,15 @@ export async function sendDeadlineReminderEmail({
 }) {
   const subject = `Plus que 2 jours pour répondre à "${eventName}"`
   const body = `
-    <p>Tu n'as pas encore indiqué tes disponibilités pour <strong>${eventName}</strong> sur IRIS.</p>
-    <p>La date limite de réponse est fixée au <strong>${deadlineLabel}</strong> — réponds avant cette date
+    <p>Tu n'as pas encore indiqué tes disponibilités pour <strong>${echapper(eventName)}</strong> sur IRIS.</p>
+    <p>La date limite de réponse est fixée au <strong>${echapper(deadlineLabel)}</strong> — réponds avant cette date
     pour que ton avis compte dans le choix du groupe.</p>
   `
   return sendEmail({
     to, subject,
-    html: wrapEmail(`Rappel — ${eventName}`, body, 'Indiquer mes disponibilités', eventUrl),
+    html: wrapEmail(`Rappel — ${echapper(eventName)}`, body, 'Indiquer mes disponibilités', eventUrl),
   })
 }
-
-/** Un nom d'événement est saisi librement : il ne doit pas injecter de HTML. */
-const echapper = (texte: string) => texte
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export async function sendQuorumEmail({
   to, eventName, eventUrl, deadlineLabel, quorum, dates,

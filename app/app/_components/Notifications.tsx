@@ -58,7 +58,7 @@ export function CarteNotifications() {
       )}
       {etat === 'inactive' && (
         <>
-          <p style={texte}>Reçois une notification quand un événement avance : vote ouvert, résultat, activités à proposer.</p>
+          <p style={texte}>Reçois une notification quand on t’invite, quand c’est à toi de jouer et quand un événement avance.</p>
           <button type="button" disabled={encours} onClick={() => lancer(activer)}
             style={{ ...boutonPlein, marginTop: 'var(--app-space-4)' }}>
             {encours ? 'Activation…' : 'Activer les notifications'}

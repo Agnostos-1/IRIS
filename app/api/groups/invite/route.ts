@@ -8,8 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { sendGroupInviteEmail } from '@/lib/email/send'
-import { cheminInvitationGroupe } from '@/lib/invitation'
+import { inviterAuGroupe } from '@/lib/notifications/invitations'
 
 export async function POST(request: Request) {
   const supabase      = await createClient()
@@ -26,7 +25,7 @@ export async function POST(request: Request) {
   // Vérifie que l'appelant est bien owner du groupe
   const { data: group } = await adminSupabase
     .from('groups')
-    .select('owner_id, name, invite_code')
+    .select('id, owner_id, name, invite_code')
     .eq('id', groupId)
     .is('deleted_at', null)
     .single()
@@ -34,15 +33,6 @@ export async function POST(request: Request) {
   if (!group || group.owner_id !== user.id) {
     return NextResponse.json({ error: 'Non autorisé' }, { status: 403 })
   }
-
-  const { data: inviter } = await adminSupabase
-    .from('users')
-    .select('display_name, email')
-    .eq('id', user.id)
-    .single()
-  const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-  // Sous /app : le lien s'ouvre dans l'appli installée, et renvoie un ordinateur vers le site.
-  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitationGroupe(group.invite_code)}`
 
   // Cherche si cet email a déjà un compte IRIS
   const { data: existing } = await adminSupabase
@@ -74,18 +64,14 @@ export async function POST(request: Request) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-    sendGroupInviteEmail({
-      to: email, inviterName, groupName: group.name, joinUrl, isExistingUser: true,
-    }).catch(() => {})
+    inviterAuGroupe(adminSupabase, group, user.id, [{ id: existing.id, email }])
 
     return NextResponse.json({ existing: true })
   }
 
   // Email inconnu — aucune ligne à créer (rien à rattacher tant que la personne n'a
   // pas de compte) ; elle rejoindra le groupe elle-même via ce lien après inscription.
-  sendGroupInviteEmail({
-    to: email, inviterName, groupName: group.name, joinUrl, isExistingUser: false,
-  }).catch(() => {})
+  inviterAuGroupe(adminSupabase, group, user.id, [{ email }])
 
   return NextResponse.json({ existing: false, pending: true })
 }

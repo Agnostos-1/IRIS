@@ -8,8 +8,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
-import { sendGroupInviteEmail } from '@/lib/email/send'
-import { cheminInvitationGroupe } from '@/lib/invitation'
+import { inviterAuGroupe } from '@/lib/notifications/invitations'
 import { nomAffiche } from '@/lib/groupes'
 
 export async function POST(request: Request) {
@@ -41,11 +40,7 @@ export async function POST(request: Request) {
 
   // Invite les membres existants
   if (emails?.length > 0) {
-    const { data: inviter } = await adminSupabase
-      .from('users').select('display_name, email').eq('id', user.id).single()
-    const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-    const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitationGroupe(group.invite_code)}`
-
+    const invites: { id?: string; email: string }[] = []
     for (const email of emails) {
       const { data: existing } = await adminSupabase
         .from('users').select('id').eq('email', email).single()
@@ -54,10 +49,9 @@ export async function POST(request: Request) {
           group_id: group.id, user_id: existing.id, status: 'invited',
         })
       }
-      sendGroupInviteEmail({
-        to: email, inviterName, groupName: name.trim(), joinUrl, isExistingUser: !!existing,
-      }).catch(() => {})
+      invites.push({ id: existing?.id, email })
     }
+    inviterAuGroupe(adminSupabase, { ...group, name: name.trim() }, user.id, invites)
   }
 
   return NextResponse.json({ id: group.id })

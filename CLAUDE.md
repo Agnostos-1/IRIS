@@ -57,10 +57,9 @@ Le chantier email (Brevo → Resend) est bouclé de bout en bout :
   `NODE_ENV === 'development'` — silencieux sur Vercel (prod et preview), toujours
   disponible en local.
 
-**Reste à faire sur l'email** : les emails applicatifs (invitation groupe/événement,
-rappel J-2) ne sont toujours pas branchés — juste des entrées en base actuellement
-(`extra_emails`, `group_members`). Prochain chantier logique maintenant que le SMTP
-Resend + domaine sont opérationnels.
+**Emails applicatifs** : invitations (groupe, événement), rappel à J-2 et bilan du quorum
+sont branchés (`lib/email/send.ts`) ; voir « Notifications de l'appli » pour ce qui part par
+email ou par notification.
 
 ## URL Configuration Supabase (Authentication → URL Configuration)
 
@@ -147,8 +146,8 @@ lancement se fait en dialogue avec Iris, la mascotte (`docs/mascotte.md`,
 l'événement `/app/evenements/[id]/retour` (`RetourEvenement.tsx`,
 `lib/question-engine/retour.ts`, route `/api/events/[id]/retour`) : présence,
 une carte par activité du scénario retenu, avis d'ensemble, puis récapitulatif ;
-partie d'origine `retour` liée à l'événement ; **SQL
-`supabase/sql/2026-12-22_retour_evenement.sql` à exécuter avant de déployer** ;
+partie d'origine `retour` liée à l'événement ; SQL
+`supabase/sql/2026-12-22_retour_evenement.sql` exécuté ;
 test sur téléphone à faire. Décidé le 22/12/2026 : en v1, présence et
 satisfaction déclarées sont enregistrées sans effet sur le Rᵢ, pour comparer
 d'abord prédiction et vécu sur données réelles. La simulation a ajouté un 4e
@@ -208,10 +207,22 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   `VAPID_PRIVATE_KEY` : ajoutées dans Vercel le 01/01/2027 (voir `.env.example`). Sans la
   table ou les clés, rien ne casse : l'appli ne propose pas les notifications et rien n'est
   envoyé. Changer les clés rend muets les appareils déjà abonnés.
-- **Fait (étape 1)** : date retenue, finalistes, vote ouvert, résultat, aucun vainqueur,
-  activités rouvertes, annulation, bilan du quorum. **À faire (étape 2)** : rappels
-  (réponse ou vote attendu, veille, retour après l'événement), invitations, « tout le
-  monde a répondu ».
+- **Avancée** (type `etapes`) : date retenue, finalistes, vote ouvert, résultat, aucun
+  vainqueur, activités rouvertes, annulation.
+- **Organisation** : bilan du quorum ; « tous les invités ont répondu », à la première
+  réponse qui complète la liste. Les adresses invitées sans compte comptent comme
+  attendues, et l'arrivée de quelqu'un par le lien peut relancer le message.
+- **Invitations** à un événement ou à un groupe (`invitations.ts`) : l'email part toujours,
+  car il contient le lien ; la notification s'y ajoute pour qui a un compte. Les envois
+  passent par `after()` : lancés sans attendre, ils pouvaient se perdre.
+- **Rappels** de la tâche du matin (`rappels.ts`, `/api/cron/reminders`, 8 h UTC) : réponse
+  attendue à J-2 (notification si un appareil est joint, **sinon** email), vote à finir
+  dans moins d'un jour, veille de la sortie, avis à donner le lendemain. Hors J-2, rien
+  n'est enregistré : chaque rappel vise un jour précis et la tâche passe une fois par jour.
+- **Un vote expiré est conclu par la tâche du matin** si personne n'a rouvert sa page
+  (avant le 01/01/2027, il restait en suspens). Même calcul que la page :
+  `lib/iris/conclusion-vote.ts`, partagé avec la route `vote`.
+- Qui a masqué un événement n'en reçoit plus ni notification ni rappel par email.
 - `lib/notifications/` : `types.ts` (types que chacun peut couper), `envoi.ts`
   (`notifier` : ne lève jamais, oublie les appareils disparus), `evenement.ts` (qui
   prévenir et avec quels mots). Dans une route, appeler `prevenirApresReponse` **après**
@@ -224,7 +235,8 @@ scores lui déplaisent (mode classique ; le mode budget global pourra différer)
   l'appareil ; l'ouverture de l'appli le rattache au compte connecté. Sur iPhone, il faut
   l'appli installée.
 - La page `/confidentialite`, encore à rédiger, devra mentionner les appareils abonnés.
-- Non vérifié sur téléphone.
+- Essai d'envoi réussi sur le téléphone le 01/01/2027. Notifications d'étape, rappels et
+  invitations : vérifiés sur base simulée seulement.
 
 ## Groupes supprimés et événements masqués (depuis le 31/12/2026)
 

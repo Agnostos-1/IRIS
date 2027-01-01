@@ -9,8 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refusAcces } from '@/lib/iris/acces-evenement'
 import { NextResponse } from 'next/server'
-import { sendEventInviteEmail } from '@/lib/email/send'
-import { ajouterExtraEmail, cheminInvitation } from '@/lib/invitation'
+import { ajouterExtraEmail } from '@/lib/invitation'
+import { inviterAEvenement } from '@/lib/notifications/invitations'
 
 // ─── POST /api/events/[id]/invite ──────────────────────────────────────────────
 // Invitation par email directement à CET événement (pas au groupe) — n'a de sens
@@ -37,7 +37,7 @@ export async function POST(
 
   const { data: event } = await adminSupabase
     .from('events')
-    .select('created_by, open_invite, name, invite_code')
+    .select('id, created_by, open_invite, name, invite_code, deadline')
     .eq('id', eventId)
     .single()
 
@@ -68,14 +68,7 @@ export async function POST(
     .eq('email', clean)
     .maybeSingle()
 
-  const { data: inviter } = await adminSupabase
-    .from('users').select('display_name, email').eq('id', user.id).single()
-  const inviterName = inviter?.display_name ?? inviter?.email?.split('@')[0] ?? 'Un membre IRIS'
-  const joinUrl = `${(process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000')}${cheminInvitation(event.invite_code)}`
-
-  sendEventInviteEmail({
-    to: clean, inviterName, eventName: event.name, joinUrl, isExistingUser: !!existing,
-  }).catch(() => {})
+  inviterAEvenement(adminSupabase, event, user.id, [{ id: existing?.id, email: clean }])
 
   return NextResponse.json({ existing: !!existing })
 }

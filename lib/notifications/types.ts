@@ -9,6 +9,16 @@
 
 export const TYPES_NOTIFICATION = [
   {
+    cle: 'invitations',
+    titre: 'Invitations',
+    aide: 'Quand on t’invite à un événement ou dans un groupe.',
+  },
+  {
+    cle: 'rappels',
+    titre: 'Rappels',
+    aide: 'Réponse ou vote attendu, veille d’une sortie, avis à donner après.',
+  },
+  {
     cle: 'etapes',
     titre: 'Avancée des événements',
     aide: 'Activités à proposer, finalistes, vote ouvert, résultat, annulation.',
@@ -16,7 +26,7 @@ export const TYPES_NOTIFICATION = [
   {
     cle: 'organisation',
     titre: 'Événements que j’organise',
-    aide: 'Bilan du quorum, le matin de la date limite de réponse.',
+    aide: 'Quand tous les invités ont répondu, et bilan du quorum le matin de la date limite.',
   },
 ] as const
 

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   const joints = await envoyerAuxAppareils(admin, appareils ?? [], {
     titre: 'IRIS', corps: 'Les notifications fonctionnent sur cet appareil.', url: '/app/plus', etiquette: 'essai',
   })
-  if (joints === 0) {
+  if (joints.length === 0) {
     return NextResponse.json({ error: 'L’envoi a échoué. Désactive les notifications, puis réactive-les.' }, { status: 502 })
   }
   return NextResponse.json({ ok: true })

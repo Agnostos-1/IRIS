@@ -83,19 +83,24 @@ async function envoyerUn(
   return false
 }
 
-export async function envoyerAuxAppareils(
-  admin: SupabaseClient, abonnements: Abonnement[], message: MessageNotification,
-): Promise<number> {
-  if (!clePublique()) return 0
-  const envois = await Promise.all(abonnements.map(a => envoyerUn(admin, a, message)))
-  return envois.filter(Boolean).length
+const abreger = (texte: string, max: number) => texte.length > max ? `${texte.slice(0, max - 1).trimEnd()}…` : texte
+
+/** Renvoie les abonnements joints. */
+export async function envoyerAuxAppareils<A extends Abonnement>(
+  admin: SupabaseClient, abonnements: A[], message: MessageNotification,
+): Promise<A[]> {
+  if (!clePublique()) return []
+  // Les noms sont saisis librement, et un message trop long serait refusé.
+  const court = { ...message, titre: abreger(message.titre, 80), corps: abreger(message.corps, 240) }
+  const envois = await Promise.all(abonnements.map(a => envoyerUn(admin, a, court)))
+  return abonnements.filter((_, i) => envois[i])
 }
 
-/** Prévient ces personnes, sauf celles qui ont désactivé ce type. Renvoie le nombre d'appareils joints. */
+/** Prévient ces personnes, sauf celles qui ont désactivé ce type. Renvoie celles dont un appareil a été joint. */
 export async function notifier(
   admin: SupabaseClient, userIds: string[], type: TypeNotification, message: MessageNotification,
-): Promise<number> {
-  if (!clePublique() || userIds.length === 0) return 0
+): Promise<Set<string>> {
+  if (!clePublique() || userIds.length === 0) return new Set()
   const [{ data: abonnements, error: e1 }, { data: reglages, error: e2 }] = await Promise.all([
     admin.from('push_abonnements').select('user_id, endpoint, p256dh, auth').in('user_id', userIds),
     admin.from('notifications_reglages').select('user_id, desactivees').in('user_id', userIds),
@@ -103,8 +108,9 @@ export async function notifier(
   // Sans les réglages, on ignore qui a dit non : mieux vaut ne prévenir personne.
   if (e1 || e2) {
     console.error('Notifications : lecture impossible :', (e1 ?? e2)!.message)
-    return 0
+    return new Set()
   }
   const refus = new Set((reglages ?? []).filter(r => (r.desactivees ?? []).includes(type)).map(r => r.user_id))
-  return envoyerAuxAppareils(admin, (abonnements ?? []).filter(a => !refus.has(a.user_id)), message)
+  const joints = await envoyerAuxAppareils(admin, (abonnements ?? []).filter(a => !refus.has(a.user_id)), message)
+  return new Set(joints.map(a => a.user_id))
 }

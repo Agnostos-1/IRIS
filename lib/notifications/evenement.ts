@@ -36,7 +36,7 @@ function texte(etape: Etape): { corps: string; page: string } {
   }
 }
 
-type EvenementNotifie = {
+export type EvenementNotifie = {
   id: string; name: string; phase: number; created_by: string; selected_date: unknown
   group_id: string | null; group_ids: unknown; invited_member_ids: string[] | null; extra_emails: unknown
 }
@@ -44,8 +44,11 @@ type EvenementNotifie = {
 /**
  * Personnes concernées : avant la clôture des disponibilités, tous les invités ;
  * après, ceux qui participent encore (lib/iris/participation.ts).
+ * `sansCompte` : adresses invitées qui n'ont pas encore de compte.
  */
-export async function personnesConcernees(admin: SupabaseClient, ev: EvenementNotifie): Promise<string[]> {
+export async function personnesConcernees(
+  admin: SupabaseClient, ev: EvenementNotifie,
+): Promise<{ ids: string[]; sansCompte: string[] }> {
   const { data: lignes, error } = await admin
     .from('availabilities').select('user_id, date, status').eq('event_id', ev.id)
   if (error) throw new Error(error.message)
@@ -62,7 +65,7 @@ export async function personnesConcernees(admin: SupabaseClient, ev: EvenementNo
       })
       if (statut === 'participant') ids.add(userId)
     }
-    return [...ids]
+    return { ids: [...ids], sansCompte: [] }
   }
 
   for (const [userId, siennes] of parPersonne) {
@@ -77,26 +80,45 @@ export async function personnesConcernees(admin: SupabaseClient, ev: EvenementNo
     if (e) throw new Error(e.message)
     membres?.forEach(m => ids.add(m.user_id))
   }
-  const adresses = enTableau(ev.extra_emails)
-  if (adresses.length > 0) {
-    const { data: extras, error: e } = await admin.from('users').select('id').in('email', adresses)
+  let sansCompte = [...new Set(enTableau(ev.extra_emails).map(a => a.trim()))]
+  if (sansCompte.length > 0) {
+    // Casse ignorée, comme pour l'accès à l'événement.
+    const { data: extras, error: e } = await admin
+      .from('users').select('id, email').in('email', [...new Set(sansCompte.flatMap(a => [a, a.toLowerCase()]))])
     if (e) throw new Error(e.message)
     extras?.forEach(u => ids.add(u.id))
+    const avecCompte = new Set((extras ?? []).map(u => u.email?.toLowerCase()))
+    sansCompte = sansCompte.filter(a => !avecCompte.has(a.toLowerCase()))
   }
-  return [...ids]
+  return { ids: [...ids], sansCompte }
 }
 
-/** L'auteur de l'action n'est pas prévenu : il vient de la faire. */
+/** Retire celles qui ont masqué l'événement : elles ne veulent plus le voir. */
+export async function sansMasques(admin: SupabaseClient, evenementId: string, userIds: string[]): Promise<string[]> {
+  if (userIds.length === 0) return userIds
+  const { data, error } = await admin
+    .from('evenements_masques').select('user_id').eq('event_id', evenementId).in('user_id', userIds)
+  if (error) throw new Error(error.message)
+  const masques = new Set((data ?? []).map(m => m.user_id))
+  return userIds.filter(id => !masques.has(id))
+}
+
+async function lireEvenement(admin: SupabaseClient, id: string) {
+  const { data, error } = await admin
+    .from('events').select(`${COLONNES_ACCES}, name, phase, selected_date, cancelled_at`).eq('id', id).single()
+  if (error || !data) throw new Error(error?.message ?? 'Événement introuvable')
+  return data as unknown as EvenementNotifie & { cancelled_at: string | null }
+}
+
+/** L'auteur de l'action n'est pas prévenu : il vient de la faire. Aucun auteur pour la tâche du matin. */
 export async function prevenirEtape(
-  admin: SupabaseClient, evenementId: string, etape: Etape, auteurId: string,
-): Promise<number> {
-  const { data: ev, error } = await admin
-    .from('events').select(`${COLONNES_ACCES}, name, phase, selected_date`).eq('id', evenementId).single()
-  if (error || !ev) throw new Error(error?.message ?? 'Événement introuvable')
-  const evenement = ev as unknown as EvenementNotifie
-  const destinataires = (await personnesConcernees(admin, evenement)).filter(id => id !== auteurId)
+  admin: SupabaseClient, evenementId: string, etape: Etape, auteurId: string | null,
+): Promise<void> {
+  const evenement = await lireEvenement(admin, evenementId)
+  const { ids } = await personnesConcernees(admin, evenement)
+  const destinataires = await sansMasques(admin, evenementId, ids.filter(id => id !== auteurId))
   const { corps, page } = texte(etape)
-  return notifier(admin, destinataires, 'etapes', {
+  await notifier(admin, destinataires, 'etapes', {
     titre: evenement.name,
     corps,
     url: `/app/evenements/${evenement.id}${page}`,
@@ -109,13 +131,46 @@ export async function prevenirEtape(
  * la réponse : personne n'attend, et Vercel garde la fonction en vie jusqu'au bout.
  */
 export function prevenirApresReponse(
-  admin: SupabaseClient, evenementId: string, etape: Etape, auteurId: string,
+  admin: SupabaseClient, evenementId: string, etape: Etape, auteurId: string | null,
 ): void {
   after(async () => {
     try {
       await prevenirEtape(admin, evenementId, etape, auteurId)
     } catch (e) {
       console.error('Notification d’étape impossible :', evenementId, etape.nom, e)
+    }
+  })
+}
+
+/**
+ * Après une première réponse : prévient l'organisateur si plus personne
+ * d'autre n'est attendu. D'autres peuvent encore arriver par le lien
+ * d'invitation, ce que le message rappelle.
+ */
+export function prevenirSiToutesReponses(admin: SupabaseClient, evenementId: string, auteurId: string): void {
+  after(async () => {
+    try {
+      const ev = await lireEvenement(admin, evenementId)
+      // L'organisateur qui répond le dernier a la page sous les yeux.
+      if (ev.cancelled_at || ev.phase >= PHASE_DISPONIBILITES_CLOSES || ev.created_by === auteurId) return
+      const [{ ids, sansCompte }, { data: lignes, error }] = await Promise.all([
+        personnesConcernees(admin, ev),
+        admin.from('availabilities').select('user_id').eq('event_id', evenementId).eq('submitted', true),
+      ])
+      if (error) throw new Error(error.message)
+      const ontRepondu = new Set((lignes ?? []).map(l => l.user_id))
+      const attendus = ids.filter(id => !ontRepondu.has(id))
+      if (sansCompte.length > 0 || attendus.some(id => id !== ev.created_by)) return
+      await notifier(admin, await sansMasques(admin, evenementId, [ev.created_by]), 'organisation', {
+        titre: ev.name,
+        corps: attendus.length > 0
+          ? 'Tous les invités ont répondu. Il ne manque plus que ta réponse.'
+          : `Tous les invités ont répondu (${ids.length} réponses). Tu peux clôturer, ou attendre d’autres arrivées.`,
+        url: `/app/evenements/${evenementId}`,
+        etiquette: `evenement-${evenementId}`,
+      })
+    } catch (e) {
+      console.error('Notification « tous ont répondu » impossible :', evenementId, e)
     }
   })
 }
